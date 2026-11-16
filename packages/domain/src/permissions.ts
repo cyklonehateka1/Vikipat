@@ -1,16 +1,19 @@
-export const STAFF_ROLES = ['operations_supervisor', 'designer', 'production_operator', 'quality_control', 'dispatch'] as const;
+export const STAFF_ROLES = ['designer', 'office_assistant', 'secretary', 'production_operator'] as const;
 export type StaffRole = typeof STAFF_ROLES[number];
 export type Role = 'admin' | StaffRole;
-export const PERMISSIONS = ['operations.read', 'jobs.release', 'jobs.release_unpaid', 'jobs.assign', 'jobs.note', 'jobs.artwork', 'jobs.production', 'jobs.qc', 'jobs.dispatch', 'jobs.supervise', 'orders.manage', 'payments.record'] as const;
+export const PERMISSIONS = [
+  'operations.read', 'orders.manage', 'payments.record',
+  'jobs.design', 'jobs.review_internal', 'jobs.review_client',
+  'jobs.produce', 'jobs.finish', 'jobs.deliver', 'jobs.assign', 'jobs.note',
+] as const;
 export type Permission = typeof PERMISSIONS[number];
 
 const rolePermissions: Record<Role, readonly Permission[]> = {
   admin: PERMISSIONS,
-  operations_supervisor: PERMISSIONS,
-  designer: ['operations.read', 'jobs.note', 'jobs.artwork', 'orders.manage'],
-  production_operator: ['operations.read', 'jobs.note', 'jobs.production', 'orders.manage'],
-  quality_control: ['operations.read', 'jobs.note', 'jobs.qc', 'orders.manage'],
-  dispatch: ['operations.read', 'jobs.note', 'jobs.dispatch', 'orders.manage'],
+  designer: ['operations.read', 'jobs.design', 'jobs.review_internal', 'jobs.note'],
+  office_assistant: ['operations.read', 'orders.manage', 'jobs.deliver', 'jobs.note'],
+  secretary: ['operations.read', 'orders.manage', 'payments.record', 'jobs.review_client', 'jobs.note'],
+  production_operator: ['operations.read', 'jobs.produce', 'jobs.finish', 'jobs.deliver', 'jobs.note'],
 };
 export function isRole(role: string): role is Role {
   return Object.prototype.hasOwnProperty.call(rolePermissions, role);
@@ -20,4 +23,7 @@ export function permissionsForRole(role: string): readonly Permission[] {
 }
 export function hasPermission(role: string, permission: Permission): boolean {
   return permissionsForRole(role).includes(permission);
+}
+export function canActOnJob(user: {departmentId: string | null; strict: boolean}, job: {departmentId: string}): boolean {
+  return !user.strict || user.departmentId === job.departmentId;
 }
