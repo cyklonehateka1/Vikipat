@@ -38,7 +38,7 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
     return jobs.create({orderId, orderItemId: item.id, orderNumber: order.orderNumber,
       jobNumber: `${order.orderNumber}-J${String(index + 1).padStart(2, '0')}`,
       customerName: order.customerName, serviceCode: item.serviceCode, title: item.name,
-      quantity: item.quantity, stage: spec.needsDesign ? 'artwork_review' : 'intake',
+      quantity: item.quantity, stage: spec.needsDesign ? 'design' : 'intake',
       dueDate: order.promisedDate || '', specification: item.specification});
   });
   const created = await jobs.save(drafts);
@@ -46,7 +46,7 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
   const releaseNote = 'Production job released from order intake.' + (override?.reason ? ` (released unpaid: ${override.reason})` : '');
   await activity.save(created.map(job => activity.create({jobId: job.id, orderId, jobNumber: job.jobNumber,
     type: 'system', toStage: job.stage, note: releaseNote, actor})));
-  order.status = created.some(job => job.stage === 'artwork_review') ? 'artwork_review' : 'ready_for_production';
+  order.status = created.some(job => job.stage === 'design') ? 'artwork_review' : 'ready_for_production';
   await orders.save(order);
   const note = order.status === 'artwork_review' ? 'Artwork/design review is required before production.' : 'Order released into production intake.';
   await manager.getRepository(OrderStatusHistory).save({orderId, status: order.status, actor, customerVisible: true, note});

@@ -6,7 +6,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException,
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { createHmac, randomInt, randomUUID } from 'crypto';
-import { Between, Repository } from 'typeorm';
+import { Between, In, Repository } from 'typeorm';
 import { CreateGuestOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, OrderLineItemDto, UpdateProductionJobDto } from './dto';
 import { AttendanceRecord, AuditLog, Estimate, MaterialConsumption, MaterialItem, NotificationOutbox, Order, OrderItem, OrderRefund, OrderStatus, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, Product, ProductionJob, ProductionJobActivity, ProductionStage, ServicePriceRule, StockActivity } from './entities';
 import { NotificationService } from './notification.service';
@@ -82,7 +82,7 @@ export class OrderService implements OnApplicationBootstrap {
     dto.customerEmail=(dto.customerEmail||'').trim().toLowerCase();
     if(source==='online'&&!dto.customerEmail)throw new BadRequestException('Email is required for online orders');
     if(!dto.customerEmail&&!dto.customerPhone)throw new BadRequestException('Provide a customer email or phone number');
-    if(source==='online'&&(dto.items.some(l=>l.type==='custom')||dto.deliveryFeePesewas||dto.salesperson))throw new BadRequestException('Staff-only order fields are not accepted online');
+    if(source==='online'&&(dto.items.some(l=>['custom','customization','secretarial'].includes(l.type))||dto.deliveryFeePesewas||dto.salesperson))throw new BadRequestException('Staff-only order fields are not accepted online');
     if(source==='salesperson'&&!dto.salesperson?.trim())throw new BadRequestException('Enter the salesperson responsible for this order');
     if(dto.fulfilmentMethod&&!['pickup','delivery'].includes(dto.fulfilmentMethod))throw new BadRequestException('Choose pickup or delivery');
     if(dto.fulfilmentMethod==='delivery'&&!dto.deliveryAddress?.trim())throw new BadRequestException('A delivery address is required');
@@ -111,10 +111,10 @@ export class OrderService implements OnApplicationBootstrap {
           await stocks.save(stocks.create({productId:product.id,productName:product.name,previousStock,newStock:product.stock,reason:'Order placed',actorEmail:`order:${source}`}));
           subtotalPesewas+=totalPesewas;
           lines.push({kind:'product',productId:product.id,serviceCode:'',name:product.name,quantity:line.quantity,unitPricePesewas,totalPesewas,specification:JSON.stringify({unit:product.unit})});
-        }else if(line.type==='custom'){
+        }else if(['custom','customization','secretarial'].includes(line.type)){
           if(!line.unitPricePesewas)requiresReview=true;
           const total=(line.unitPricePesewas||0)*line.quantity;subtotalPesewas+=total;
-          lines.push({kind:'custom',productId:'',serviceCode:'custom',name:line.name!,quantity:line.quantity,unitPricePesewas:line.unitPricePesewas||0,totalPesewas:total,specification:JSON.stringify({description:line.description||'',artworkUrl:line.artworkUrl||'',artworkName:line.artworkName||'',manualQuote:true})});
+          lines.push({kind:line.type,productId:'',serviceCode:line.type,name:line.name!,quantity:line.quantity,unitPricePesewas:line.unitPricePesewas||0,totalPesewas:total,specification:JSON.stringify({description:line.description||'',artworkUrl:line.artworkUrl||'',artworkName:line.artworkName||'',manualQuote:true})});
         }else{
           const quote=await this.estimate({serviceCode:line.serviceCode!,width:line.width!,height:line.height!,unit:line.unit!,quantity:line.quantity,needsDesign:line.needsDesign,estimateId:line.estimateId,fingerprint:line.fingerprint,designFeePesewas:line.designFeePesewas},{priceBook,allowConfirmedDesignFee});
           await this.assertEstimateMatches(line,quote);
@@ -187,7 +187,7 @@ export class OrderService implements OnApplicationBootstrap {
   }
   /** Every custom/manual-quote line item — the only place a human types in a price — for owner review. */
   async flagCustomPricedItems(from?:string,to?:string){
-    const items=await this.items.find({where:{kind:'custom'}});
+    const items=await this.items.find({where:{kind:In(['custom','customization','secretarial'])}});
     if(!items.length)return[];
     const orders=await this.orders.find();
     const orderMap=new Map(orders.map(o=>[o.id,o]));
@@ -271,7 +271,7 @@ export class OrderService implements OnApplicationBootstrap {
       job.internalNote=dto.internalNote??job.internalNote;
       await jobs.save(job);
       let rollConsumptionGapNote='';
-      if(stageChanged&&dto.stage==='in_production'){
+      if(stageChanged&&dto.stage==='convert'){
         const alreadyConsumed=await manager.getRepository(MaterialConsumption).existsBy({jobId:job.id});
         if(!alreadyConsumed){
           const consumed=await computeRollConsumption(manager,job,actor);
@@ -346,7 +346,7 @@ export class OrderService implements OnApplicationBootstrap {
     ].filter(Boolean).join('\n');
   }
   private orderStatusForStage(stage:ProductionStage):OrderStatus|null{
-    const map:Partial<Record<ProductionStage,OrderStatus>>={artwork_review:'artwork_review',proofing:'awaiting_proof',production_ready:'ready_for_production',in_production:'in_production',quality_check:'quality_check',ready:'ready',fulfilled:'completed',blocked:'on_hold',cancelled:'cancelled'};
+    const map:Partial<Record<ProductionStage,OrderStatus>>={design:'artwork_review',internal_review:'artwork_review',client_review:'awaiting_proof',convert:'ready_for_production',print:'in_production',finishing:'in_production',produce:'in_production',in_progress:'in_production',deliver:'completed',blocked:'on_hold',cancelled:'cancelled'};
     return map[stage]||null;
   }
   private async uniqueNumber(){for(let i=0;i<10;i++){const value=`VP-${randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}`;if(!await this.orders.existsBy({orderNumber:value}))return value}throw new BadRequestException('Could not create order number')}

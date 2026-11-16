@@ -10,7 +10,7 @@ function fixture({ items = [], orders = [], history = [], activity = [], attenda
   const ordersRepo = {
     find: async ({ where } = {}) => orders.filter((o) => !where?.status || o.status === where.status),
   };
-  const itemsRepo = { find: async ({ where } = {}) => items.filter((i) => !where?.kind || i.kind === where.kind) };
+  const itemsRepo = { find: async ({ where } = {}) => items.filter((i) => !where?.kind || (where.kind?.value ? where.kind.value.includes(i.kind) : i.kind === where.kind)) };
   const historyRepo = { find: async ({ where } = {}) => history.filter((h) => !where?.orderId || h.orderId === where.orderId) };
   const jobActivityRepo = { find: async ({ where } = {}) => activity.filter((a) => !where?.type || a.type === where.type) };
   const jobsRepo = { find: async () => jobs };

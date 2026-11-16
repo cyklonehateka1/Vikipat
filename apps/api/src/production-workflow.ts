@@ -1,17 +1,21 @@
 import { hasPermission } from '@vikipat/domain';
 import type { ProductionStage } from './entities';
 
-// Blocked work restarts at artwork review so recovery cannot bypass checks.
+// TEMPORARY: minimal renamed-key version of the old flat machine, kept only
+// compiling until Task 5 replaces this whole file with the real
+// department-aware stage machines (STAGE_MACHINES, canLeaveProduceStage).
 const NEXT_STAGES: Record<ProductionStage, readonly ProductionStage[]> = {
-  intake: ['artwork_review', 'blocked', 'cancelled'],
-  artwork_review: ['proofing', 'production_ready', 'blocked', 'cancelled'],
-  proofing: ['artwork_review', 'production_ready', 'blocked', 'cancelled'],
-  production_ready: ['in_production', 'artwork_review', 'blocked', 'cancelled'],
-  in_production: ['quality_check', 'blocked', 'cancelled'],
-  quality_check: ['ready', 'in_production', 'blocked', 'cancelled'],
-  ready: ['fulfilled', 'quality_check', 'blocked', 'cancelled'],
-  fulfilled: [],
-  blocked: ['artwork_review', 'cancelled'],
+  intake: ['design', 'blocked', 'cancelled'],
+  design: ['internal_review', 'client_review', 'blocked', 'cancelled'],
+  internal_review: ['design', 'client_review', 'blocked', 'cancelled'],
+  client_review: ['convert', 'design', 'blocked', 'cancelled'],
+  convert: ['print', 'blocked', 'cancelled'],
+  print: ['finishing', 'convert', 'blocked', 'cancelled'],
+  finishing: ['deliver', 'print', 'blocked', 'cancelled'],
+  deliver: [],
+  produce: [],
+  in_progress: [],
+  blocked: ['design', 'cancelled'],
   cancelled: [],
 };
 
@@ -24,10 +28,10 @@ export function permittedProductionStages(stage: ProductionStage, role: string):
   return allowedProductionStages(stage).filter(next => {
     if (next === stage || role === 'admin') return true;
     if (next === 'cancelled') return false;
-    if (['intake', 'artwork_review', 'proofing'].includes(stage) || (stage === 'production_ready' && next === 'artwork_review')) return hasPermission(role, 'jobs.design');
-    if (['production_ready', 'in_production'].includes(stage)) return hasPermission(role, 'jobs.produce');
-    if (stage === 'quality_check') return hasPermission(role, 'jobs.note');
-    if (stage === 'ready') return hasPermission(role, 'jobs.deliver');
+    if (['intake', 'design', 'internal_review'].includes(stage) || (stage === 'client_review' && next === 'design')) return hasPermission(role, 'jobs.design');
+    if (['client_review', 'convert'].includes(stage)) return hasPermission(role, 'jobs.produce');
+    if (stage === 'print') return hasPermission(role, 'jobs.note');
+    if (stage === 'finishing') return hasPermission(role, 'jobs.deliver');
     return false;
   });
 }

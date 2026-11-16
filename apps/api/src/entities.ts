@@ -9,7 +9,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Update
 
 export type OrderSource = 'online' | 'walk_in' | 'salesperson';
 export type OrderStatus = 'pending_review' | 'awaiting_payment' | 'paid' | 'artwork_review' | 'awaiting_proof' | 'ready_for_production' | 'in_production' | 'quality_check' | 'ready' | 'out_for_delivery' | 'completed' | 'on_hold' | 'cancelled';
-export type ProductionStage = 'intake' | 'artwork_review' | 'proofing' | 'production_ready' | 'in_production' | 'quality_check' | 'ready' | 'fulfilled' | 'blocked' | 'cancelled';
+export type ProductionStage = 'intake' | 'design' | 'internal_review' | 'client_review' | 'convert' | 'print' | 'finishing' | 'produce' | 'in_progress' | 'deliver' | 'blocked' | 'cancelled';
 
 @Entity('service_price_rules')
 export class ServicePriceRule {
@@ -180,7 +180,7 @@ export class PaymentTransaction {
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Index() @Column() orderId!: string;
-  @Column({ default: 'large_format' }) kind!: 'large_format' | 'product' | 'custom';
+  @Column({ default: 'large_format' }) kind!: 'large_format' | 'product' | 'custom' | 'customization' | 'secretarial';
   @Column({ default: '' }) productId!: string;
   @Column() serviceCode!: string;
   @Column() name!: string;
@@ -208,6 +208,10 @@ export class ProductionJob {
   @Column({ default: '' }) dueDate!: string;
   @Column({ type: 'text', default: '{}' }) specification!: string;
   @Column({ default: '' }) internalNote!: string;
+  @Column() departmentId!: string;
+  @Column({ default: 'pending' }) internalApprovalStatus!: 'pending' | 'approved' | 'rejected';
+  @Column({ default: 'pending' }) clientApprovalStatus!: 'pending' | 'approved' | 'rejected';
+  @Column({ default: '' }) technique!: string;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
 }

@@ -31,8 +31,8 @@ export class LargeFormatEstimateDto {
 }
 
 export class OrderLineItemDto {
-  @IsIn(['large_format','product','custom']) type!: 'large_format'|'product'|'custom';
-  @ValidateIf(o=>o.type==='custom') @IsString() @Length(2,160) name?:string;
+  @IsIn(['large_format','product','custom','customization','secretarial']) type!: 'large_format'|'product'|'custom'|'customization'|'secretarial';
+  @ValidateIf(o=>['custom','customization','secretarial'].includes(o.type)) @IsString() @Length(2,160) name?:string;
   @IsOptional() @IsInt() @Min(1) @Max(100000000) unitPricePesewas?:number;
   @IsOptional() @StripTags() @IsString() @Length(0,2000) description?:string;
   @IsOptional() @IsUrl({require_protocol:true}) artworkUrl?:string;
@@ -98,7 +98,7 @@ export class VerifyTrackingOtpDto extends RequestTrackingOtpDto {
 }
 
 export const ORDER_STATUSES=['pending_review','awaiting_payment','paid','artwork_review','awaiting_proof','ready_for_production','in_production','quality_check','ready','out_for_delivery','completed','on_hold','cancelled'] as const;
-export const PRODUCTION_STAGES=['intake','artwork_review','proofing','production_ready','in_production','quality_check','ready','fulfilled','blocked','cancelled'] as const;
+export const PRODUCTION_STAGES=['intake','design','internal_review','client_review','convert','print','finishing','produce','in_progress','deliver','blocked','cancelled'] as const;
 export class UpdateOrderStatusDto {
   @IsIn(ORDER_STATUSES) status!: typeof ORDER_STATUSES[number];
   @IsOptional() @IsString() @Length(0,500) note?: string;
