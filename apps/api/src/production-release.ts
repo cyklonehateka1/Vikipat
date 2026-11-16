@@ -1,7 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { lockedFindOne } from './db';
-import { NotificationOutbox, Order, OrderItem, OrderStatusHistory, ProductionJob, ProductionJobActivity, ReleaseOverride, StoreSettings } from './entities';
+import { Department, NotificationOutbox, Order, OrderItem, OrderStatusHistory, ProductionJob, ProductionJobActivity, ReleaseOverride, StoreSettings } from './entities';
+import type { DepartmentCode } from './production-workflow';
+
+const DEPARTMENT_FOR_KIND: Record<string, DepartmentCode> = {
+  large_format: 'large_format', customization: 'customization_branding', secretarial: 'secretarial',
+  product: 'large_format', custom: 'large_format',
+};
 
 // The caller must own a transaction. All release entry points take this order lock.
 export async function releaseProductionJobs(manager: EntityManager, orderId: string, actor: string, override?: { reason: string }) {
@@ -26,6 +32,8 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
   }
   if (!items.length) throw new BadRequestException('An order must contain items before production release');
 
+  const departments = await manager.getRepository(Department).find();
+
   // Validate all specifications before starting writes; never silently price/release corrupt work.
   const drafts = items.map((item, index) => {
     let spec: {needsDesign?: boolean};
@@ -35,10 +43,12 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
     } catch {
       throw new BadRequestException(`Order item ${item.id} has an invalid specification`);
     }
+    const departmentCode = DEPARTMENT_FOR_KIND[item.kind] ?? 'large_format';
+    const departmentId = departments.find(d => d.code === departmentCode)!.id;
     return jobs.create({orderId, orderItemId: item.id, orderNumber: order.orderNumber,
       jobNumber: `${order.orderNumber}-J${String(index + 1).padStart(2, '0')}`,
       customerName: order.customerName, serviceCode: item.serviceCode, title: item.name,
-      quantity: item.quantity, stage: spec.needsDesign ? 'design' : 'intake',
+      quantity: item.quantity, stage: spec.needsDesign ? 'design' : 'intake', departmentId,
       dueDate: order.promisedDate || '', specification: item.specification});
   });
   const created = await jobs.save(drafts);
