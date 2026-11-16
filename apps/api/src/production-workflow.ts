@@ -22,12 +22,12 @@ export function allowedProductionStages(stage: ProductionStage): ProductionStage
 export function permittedProductionStages(stage: ProductionStage, role: string): ProductionStage[] {
   if (!hasPermission(role, 'operations.read')) return [];
   return allowedProductionStages(stage).filter(next => {
-    if (next === stage || hasPermission(role, 'jobs.supervise')) return true;
+    if (next === stage || role === 'admin') return true;
     if (next === 'cancelled') return false;
-    if (['intake', 'artwork_review', 'proofing'].includes(stage) || (stage === 'production_ready' && next === 'artwork_review')) return hasPermission(role, 'jobs.artwork');
-    if (['production_ready', 'in_production'].includes(stage)) return hasPermission(role, 'jobs.production');
-    if (stage === 'quality_check') return hasPermission(role, 'jobs.qc');
-    if (stage === 'ready') return hasPermission(role, 'jobs.dispatch');
+    if (['intake', 'artwork_review', 'proofing'].includes(stage) || (stage === 'production_ready' && next === 'artwork_review')) return hasPermission(role, 'jobs.design');
+    if (['production_ready', 'in_production'].includes(stage)) return hasPermission(role, 'jobs.produce');
+    if (stage === 'quality_check') return hasPermission(role, 'jobs.note');
+    if (stage === 'ready') return hasPermission(role, 'jobs.deliver');
     return false;
   });
 }

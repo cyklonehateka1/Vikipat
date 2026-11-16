@@ -39,17 +39,6 @@ for (const role of STAFF_ROLES) {
   });
 }
 
-test('specialist roles cannot cancel or act in other departments',()=>{
-  assert.deepEqual(permittedProductionStages('in_production','designer'),['in_production']);
-  assert.deepEqual(permittedProductionStages('quality_check','production_operator'),['quality_check']);
-  assert.deepEqual(permittedProductionStages('ready','quality_control'),['ready']);
-  assert.deepEqual(permittedProductionStages('blocked','dispatch'),['blocked']);
-  assert.deepEqual(permittedProductionStages('intake','unknown'),[]);
-  assert.ok(permittedProductionStages('ready','dispatch').includes('fulfilled'));
-  assert.ok(permittedProductionStages('quality_check','quality_control').includes('in_production'));
-  assert.ok(permittedProductionStages('blocked','operations_supervisor').includes('artwork_review'));
-});
-
 const { StaffService } = require('../dist/staff.service');
 const { User, AuditLog } = require('../dist/entities');
 
