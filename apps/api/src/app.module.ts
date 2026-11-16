@@ -18,6 +18,8 @@ import { CustomersPeopleAndRefunds1720000009000 } from './migrations/17200000090
 import { StaffAccessSchema1720000004000 } from './migrations/1720000004000-StaffAccessSchema';
 import { StaffController } from './staff.controller';
 import { StaffService } from './staff.service';
+import { FinanceVisibilityController } from './finance-visibility.controller';
+import { FinanceVisibilityService } from './finance-visibility.service';
 import { Module } from '@nestjs/common';
 import './env';
 import { APP_GUARD } from '@nestjs/core';
@@ -85,9 +87,10 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [CommerceController,StaffController, AuthController, AdminController, CatalogController, HealthController, QuoteController, CustomerOrderController, AdminOrderController, PricingAdminController, PaymentController, AdminPaymentController, PeopleController, AnalyticsController, CustomerController, MaterialController],
+  controllers: [CommerceController,StaffController, FinanceVisibilityController, AuthController, AdminController, CatalogController, HealthController, QuoteController, CustomerOrderController, AdminOrderController, PricingAdminController, PaymentController, AdminPaymentController, PeopleController, AnalyticsController, CustomerController, MaterialController],
   providers: [CommerceService,
     StaffService,
+    FinanceVisibilityService,
     AdminOnlyGuard,
     OperationsGuard,
     AuthService,
