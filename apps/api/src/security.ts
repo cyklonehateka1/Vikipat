@@ -6,7 +6,7 @@ import { Repository } from 'typeorm';
 import { isRole, permissionsForRole } from '@vikipat/domain';
 import { User } from './entities';
 
-export type AuthUser={id:string;email:string;name:string;role:string;permissions:readonly string[];csrf:string;tokenVersion:number;mustChangePassword:boolean};
+export type AuthUser={id:string;email:string;name:string;role:string;permissions:readonly string[];csrf:string;tokenVersion:number;mustChangePassword:boolean;departmentId:string|null;strict:boolean};
 declare module 'express-serve-static-core' { interface Request { user?:AuthUser } }
 
 @Injectable()
@@ -20,7 +20,7 @@ export class AuthGuard implements CanActivate {
       const payload=await this.jwt.verifyAsync<AuthUser>(token,{issuer:'vikipat-api',audience:'vikipat-admin'});
       const user=await this.users.findOneBy({id:payload.id});
       if(!user||user.tokenVersion!==payload.tokenVersion||!user.isActive||!isRole(user.role))throw new UnauthorizedException('Session is no longer valid');
-      request.user={...payload,email:user.email,name:user.name,role:user.role,permissions:permissionsForRole(user.role),mustChangePassword:user.mustChangePassword};
+      request.user={...payload,email:user.email,name:user.name,role:user.role,permissions:permissionsForRole(user.role),mustChangePassword:user.mustChangePassword,departmentId:user.departmentId,strict:user.strict};
       return true;
     }catch(error){
       if(error instanceof UnauthorizedException)throw error;

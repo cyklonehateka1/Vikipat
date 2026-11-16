@@ -1,6 +1,6 @@
 import { releaseProductionJobs } from './production-release';
 import { computeRollConsumption } from './roll-consumption';
-import { allowedProductionStages, permittedProductionStages } from './production-workflow';
+import { allowedProductionStages, canLeaveProduceStage, permittedProductionStages, type DepartmentCode } from './production-workflow';
 import { lockedFindOne } from './db';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnApplicationBootstrap, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -8,11 +8,11 @@ import { JwtService } from '@nestjs/jwt';
 import { createHmac, randomInt, randomUUID } from 'crypto';
 import { Between, In, Repository } from 'typeorm';
 import { CreateGuestOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, OrderLineItemDto, UpdateProductionJobDto } from './dto';
-import { AttendanceRecord, AuditLog, Estimate, MaterialConsumption, MaterialItem, NotificationOutbox, Order, OrderItem, OrderRefund, OrderStatus, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, Product, ProductionJob, ProductionJobActivity, ProductionStage, ServicePriceRule, StockActivity } from './entities';
+import { AttendanceRecord, AuditLog, Department, Estimate, MaterialConsumption, MaterialItem, NotificationOutbox, Order, OrderItem, OrderRefund, OrderStatus, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, Product, ProductionJob, ProductionJobActivity, ProductionStage, ServicePriceRule, StockActivity } from './entities';
 import { NotificationService } from './notification.service';
 import { PaymentService } from './payment.service';
 import { CustomerService } from './customer.service';
-import { hasPermission, priceBookForSource, type OrderSource, type PriceBookCode } from '@vikipat/domain';
+import { canActOnJob, hasPermission, priceBookForSource, type OrderSource, type PriceBookCode } from '@vikipat/domain';
 import { calculateLargeFormat } from '@vikipat/pricing-engine';
 import { matchesFixedSize, parseFixedSizes } from './material-sizes';
 import { dateOnly } from './finance';
@@ -27,7 +27,7 @@ const PUBLIC_STATUS:Record<OrderStatus,string>={pending_review:'Under review',aw
 
 @Injectable()
 export class OrderService implements OnApplicationBootstrap {
-  constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>){}
+  constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>,@InjectRepository(Department) private departments:Repository<Department>){}
   onApplicationBootstrap(){return this.seed()}
   async seed(){for(const [code,name,employee,marketer,walkIn] of RATE_SEED){if(!await this.rules.findOneBy({code}))await this.rules.save(this.rules.create({code,name,material:name,employeeRatePesewas:employee,marketerRatePesewas:marketer,walkInRatePesewas:walkIn,onlineRatePesewas:walkIn}))}}
   listRules(){return this.rules.find({where:{active:true},order:{name:'ASC'}})}
@@ -168,7 +168,13 @@ export class OrderService implements OnApplicationBootstrap {
   }
   async tracked(token:string|undefined){if(!token)throw new UnauthorizedException('Verification required');try{const p=await this.jwt.verifyAsync<{orderId:string,emailHash:string}>(token,{issuer:'vikipat-api',audience:'vikipat-order-tracking'});const order=await this.orders.findOneBy({id:p.orderId});if(!order||this.hmac(order.customerEmail)!==p.emailHash)throw new UnauthorizedException();return this.safeOrder(order)}catch{throw new UnauthorizedException('Tracking session expired')}}
   async list(){return this.orders.find({order:{createdAt:'DESC'},take:250})}
-  async listProductionJobs(role:string){const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});return jobs.map(job=>({...job,allowedStages:permittedProductionStages('large_format',job.stage,role)}))}
+  async listProductionJobs(actor:{role:string;departmentId:string|null;strict:boolean}){
+    const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});
+    const departments=new Map((await this.departments.find()).map(d=>[d.id,d.code as DepartmentCode]));
+    return jobs
+      .filter(job=>actor.role==='admin'||canActOnJob(actor,job))
+      .map(job=>({...job,allowedStages:permittedProductionStages(departments.get(job.departmentId)!,job.stage,actor.role)}));
+  }
   async listProductionIntake(){
     const orders=await this.orders.createQueryBuilder('order')
       .where("order.status NOT IN (:...statuses)",{statuses:['completed','cancelled']})
@@ -254,27 +260,54 @@ export class OrderService implements OnApplicationBootstrap {
    * what the customer actually paid.
    */
   async updateStatus(id:string,status:OrderStatus,note:string,customerVisible:boolean,actor:string){const order=await this.orders.findOneBy({id});if(!order)throw new NotFoundException('Order not found');if(status==='paid'&&order.paymentStatus!=='paid')throw new BadRequestException('Record a payment before marking an order paid');if(order.status==='cancelled'&&status!=='cancelled')throw new BadRequestException('Cancelled orders cannot be reopened here');order.status=status;await this.orders.save(order);await this.history.save(this.history.create({orderId:id,status,note,actor,customerVisible}));if(customerVisible){const payload={subject:`Vikipat order ${order.orderNumber}: ${PUBLIC_STATUS[status]}`,text:`Hello ${order.customerName}, your order ${order.orderNumber} is now ${PUBLIC_STATUS[status]}.${note?` ${note}`:''}`};await this.notifications.queueEmail(order,'order_status',payload);await this.notifications.queueWhatsApp(order,'order_status',payload)}return order}
-  async updateProductionJob(id:string,dto:UpdateProductionJobDto,actor:string,role:string){
+  async updateProductionJob(id:string,dto:UpdateProductionJobDto,actor:{email:string;role:string;departmentId:string|null;strict:boolean}){
     const result=await this.jobs.manager.transaction(async manager=>{
       const jobs=manager.getRepository(ProductionJob);
       const job=await lockedFindOne(manager,ProductionJob,{id});
       if(!job)throw new NotFoundException('Production job not found');
+      const department=await manager.getRepository(Department).findOne({where:{id:job.departmentId}});
+      if(!department)throw new NotFoundException('Job department not found');
+      if(actor.role!=='admin'&&!canActOnJob(actor,job))throw new ForbiddenException('This job belongs to another department');
+      const departmentCode=department.code as DepartmentCode;
       const previousStage=job.stage;
-      if(!allowedProductionStages('large_format',previousStage).includes(dto.stage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${dto.stage}. Refresh the job and choose an allowed stage.`);
-      if(!permittedProductionStages('large_format',previousStage,role).includes(dto.stage))throw new ForbiddenException('Your role cannot make this stage change');
-      if(((dto.assignedTo!==undefined&&dto.assignedTo!==job.assignedTo)||(dto.dueDate!==undefined&&dto.dueDate!==job.dueDate))&&!hasPermission(role,'jobs.assign'))throw new ForbiddenException('Job assignment permission required');
-      if(dto.internalNote!==undefined&&dto.internalNote!==job.internalNote&&!hasPermission(role,'jobs.note'))throw new ForbiddenException('Job note permission required');
-      const stageChanged=previousStage!==dto.stage;
-      job.stage=dto.stage;
+      let targetStage:ProductionStage;
+      if(dto.approvalGate){
+        if(dto.stage!==undefined&&dto.stage!==job.stage)throw new BadRequestException('An approval decision cannot also change the stage');
+        const gateStage=dto.approvalGate==='internal'?'internal_review':'client_review';
+        if(job.stage!==gateStage)throw new BadRequestException(`This job is not at ${gateStage}`);
+        const gatePermission=dto.approvalGate==='internal'?'jobs.review_internal':'jobs.review_client';
+        if(actor.role!=='admin'&&!hasPermission(actor.role,gatePermission))throw new ForbiddenException('Your role cannot resolve this approval gate');
+        if(dto.approved){
+          if(dto.approvalGate==='internal')job.internalApprovalStatus='approved';else job.clientApprovalStatus='approved';
+          const forward=allowedProductionStages(departmentCode,job.stage).find(stage=>stage!==job.stage&&stage!=='design'&&stage!=='blocked'&&stage!=='cancelled');
+          targetStage=forward??job.stage;
+        }else{
+          if(dto.approvalGate==='internal')job.internalApprovalStatus='pending';else job.clientApprovalStatus='pending';
+          targetStage='design';
+        }
+      }else{
+        if(dto.stage===undefined)throw new BadRequestException('A stage is required');
+        targetStage=dto.stage;
+        if(!allowedProductionStages(departmentCode,previousStage).includes(targetStage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${targetStage}. Refresh the job and choose an allowed stage.`);
+        if(!permittedProductionStages(departmentCode,previousStage,actor.role).includes(targetStage))throw new ForbiddenException('Your role cannot make this stage change');
+        if(previousStage==='produce'&&targetStage==='deliver'){
+          const spec=JSON.parse(job.specification||'{}') as {checklist?:Record<string,boolean>};
+          if(!canLeaveProduceStage(spec.checklist??{}))throw new BadRequestException('Cannot leave produce with an incomplete checklist');
+        }
+      }
+      if(((dto.assignedTo!==undefined&&dto.assignedTo!==job.assignedTo)||(dto.dueDate!==undefined&&dto.dueDate!==job.dueDate))&&!hasPermission(actor.role,'jobs.assign'))throw new ForbiddenException('Job assignment permission required');
+      if(dto.internalNote!==undefined&&dto.internalNote!==job.internalNote&&!hasPermission(actor.role,'jobs.note'))throw new ForbiddenException('Job note permission required');
+      const stageChanged=previousStage!==targetStage;
+      job.stage=targetStage;
       job.assignedTo=dto.assignedTo??job.assignedTo;
       job.dueDate=dto.dueDate??job.dueDate;
       job.internalNote=dto.internalNote??job.internalNote;
       await jobs.save(job);
       let rollConsumptionGapNote='';
-      if(stageChanged&&dto.stage==='convert'){
+      if(stageChanged&&job.stage==='convert'){
         const alreadyConsumed=await manager.getRepository(MaterialConsumption).existsBy({jobId:job.id});
         if(!alreadyConsumed){
-          const consumed=await computeRollConsumption(manager,job,actor);
+          const consumed=await computeRollConsumption(manager,job,actor.email);
           if(!consumed){
             // A roll exists for this service but none fit/had stock — flag the gap
             // rather than letting it surface later as an unexplained physical-count shortfall.
@@ -286,7 +319,7 @@ export class OrderService implements OnApplicationBootstrap {
       await manager.getRepository(ProductionJobActivity).save({
         jobId:job.id,orderId:job.orderId,jobNumber:job.jobNumber,
         type:stageChanged?'stage_change':'assignment',fromStage:previousStage,toStage:job.stage,
-        note:[dto.internalNote,rollConsumptionGapNote].filter(Boolean).join(' — ')||'',actor,
+        note:[dto.internalNote,rollConsumptionGapNote].filter(Boolean).join(' — ')||'',actor:actor.email,
       });
       const status=stageChanged?this.orderStatusForStage(job.stage):null;
       if(!status)return {job,notification:null};
@@ -298,7 +331,7 @@ export class OrderService implements OnApplicationBootstrap {
       await orders.save(order);
       // Customer messages use only public status text, never staff notes or assignments.
       const note=`Your order is now ${PUBLIC_STATUS[status]}.`;
-      await manager.getRepository(OrderStatusHistory).save({orderId:order.id,status,note,actor,customerVisible:true});
+      await manager.getRepository(OrderStatusHistory).save({orderId:order.id,status,note,actor:actor.email,customerVisible:true});
       return {job,notification:{order,payload:{subject:`Vikipat order ${order.orderNumber}: ${PUBLIC_STATUS[status]}`,text:`Hello ${order.customerName}, ${note}`}}};
     });
     if(result.notification){

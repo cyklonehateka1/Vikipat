@@ -51,16 +51,16 @@ test('staff role changes roll back with their audit record',async()=>{
       [User,{findOne:async()=>draft,save:async()=>draft}],
       [AuditLog,{save:async()=>{throw new Error('Audit unavailable')}}],
     ]);
-    const result=await fn({getRepository:entity=>repositories.get(entity)});
+    const result=await fn({connection:{options:{type:'sqlite'}},getRepository:entity=>repositories.get(entity)});
     Object.assign(state,draft);
     return result;
   }}});
-  await assert.rejects(service.update('staff',{role:'dispatch',isActive:false},'admin','admin@example.test'),/Audit unavailable/);
+  await assert.rejects(service.update('staff',{role:'production_operator',isActive:false},'admin','admin@example.test'),/Audit unavailable/);
   assert.deepEqual(state,original);
 });
 
 test('staff management cannot alter own access or an administrator account',async()=>{
-  const service=new StaffService({manager:{transaction:async fn=>fn({getRepository:()=>({findOne:async()=>({role:'admin'})})})}});
-  await assert.rejects(service.update('admin',{role:'dispatch',isActive:false},'admin','admin@example.test'),/own access/);
-  await assert.rejects(service.update('other-admin',{role:'dispatch',isActive:false},'admin','admin@example.test'),/Administrator accounts/);
+  const service=new StaffService({manager:{transaction:async fn=>fn({connection:{options:{type:'sqlite'}},getRepository:()=>({findOne:async()=>({role:'admin'})})})}});
+  await assert.rejects(service.update('admin',{role:'production_operator',isActive:false},'admin','admin@example.test'),/own access/);
+  await assert.rejects(service.update('other-admin',{role:'production_operator',isActive:false},'admin','admin@example.test'),/Administrator accounts/);
 });

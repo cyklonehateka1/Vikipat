@@ -2,10 +2,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 const { OrderService } = require('../dist/order.service');
-const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory } = require('../dist/entities');
+const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, MaterialConsumption } = require('../dist/entities');
 
-function fixture({ failAudit = false } = {}) {
-  const state = { job: { id: 'job', orderId: 'order', jobNumber: 'VP-J1', stage: 'intake', internalNote: '', assignedTo: '' }, order: { id: 'order', orderNumber: 'VP', customerName: 'Customer', status: 'paid' }, activity: [], history: [] };
+const admin = { email: 'staff', role: 'admin', departmentId: null, strict: true };
+
+function fixture({ failAudit = false, departmentCode = 'large_format' } = {}) {
+  const state = { job: { id: 'job', orderId: 'order', jobNumber: 'VP-J1', stage: 'intake', internalNote: '', assignedTo: '', departmentId: 'dept-lf', internalApprovalStatus: 'pending', clientApprovalStatus: 'pending', specification: '{}' }, order: { id: 'order', orderNumber: 'VP', customerName: 'Customer', status: 'paid' }, activity: [], history: [] };
   const messages = [];
   let committed = false;
   const jobs = { manager: { transaction: async fn => {
@@ -15,20 +17,22 @@ function fixture({ failAudit = false } = {}) {
       [Order, { findOne: async () => draft.order, save: async order => order }],
       [ProductionJobActivity, { save: async activity => { if (failAudit) throw new Error('audit failed'); draft.activity.push(activity); } }],
       [OrderStatusHistory, { save: async history => draft.history.push(history) }],
+      [Department, { findOne: async () => ({ id: draft.job.departmentId, code: departmentCode }) }],
+      [MaterialConsumption, { existsBy: async () => true }],
     ]);
-    const result = await fn({ getRepository: entity => repositories.get(entity) });
+    const result = await fn({ connection: { options: { type: 'sqlite' } }, getRepository: entity => repositories.get(entity) });
     Object.assign(state, draft);
     committed = true;
     return result;
   } } };
   const notify = async (...args) => { assert.equal(committed, true, 'notify only after commit'); messages.push(args); };
-  const service = new OrderService(null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify }, null);
+  const service = new OrderService(null, null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify });
   return { service, state, messages };
 }
 
 test('stage changes keep sensitive production notes in staff activity only', async () => {
   const { service, state, messages } = fixture();
-  await service.updateProductionJob('job', { stage: 'artwork_review', internalNote: 'PRIVATE: supplier cost 900', assignedTo: 'Private operator' }, 'staff', 'admin');
+  await service.updateProductionJob('job', { stage: 'design', internalNote: 'PRIVATE: supplier cost 900', assignedTo: 'Private operator' }, admin);
   assert.equal(state.activity[0].note, 'PRIVATE: supplier cost 900');
   assert.equal(state.job.internalNote, state.activity[0].note);
   assert.equal(state.order.status, 'artwork_review');
@@ -40,7 +44,7 @@ test('stage changes keep sensitive production notes in staff activity only', asy
 
 test('assignment and note edits do not change order status or send customer updates', async () => {
   const { service, state, messages } = fixture();
-  await service.updateProductionJob('job', { stage: 'intake', internalNote: 'Staff only', assignedTo: 'Designer' }, 'staff', 'admin');
+  await service.updateProductionJob('job', { stage: 'intake', internalNote: 'Staff only', assignedTo: 'Designer' }, admin);
   assert.equal(state.job.assignedTo, 'Designer');
   assert.equal(state.order.status, 'paid');
   assert.equal(state.history.length, 0);
@@ -50,8 +54,8 @@ test('assignment and note edits do not change order status or send customer upda
 
 test('retrying the same stage sends no duplicate customer update and allows clearing notes', async () => {
   const { service, state, messages } = fixture();
-  await service.updateProductionJob('job', { stage: 'artwork_review', internalNote: 'Private' }, 'staff', 'admin');
-  await service.updateProductionJob('job', { stage: 'artwork_review', internalNote: '' }, 'staff', 'admin');
+  await service.updateProductionJob('job', { stage: 'design', internalNote: 'Private' }, admin);
+  await service.updateProductionJob('job', { stage: 'design', internalNote: '' }, admin);
   assert.equal(state.job.internalNote, '');
   assert.equal(state.history.length, 1);
   assert.equal(messages.length, 2);
@@ -59,57 +63,59 @@ test('retrying the same stage sends no duplicate customer update and allows clea
 
 test('audit failure rolls back job updates and sends no notification', async () => {
   const { service, state, messages } = fixture({ failAudit: true });
-  await assert.rejects(service.updateProductionJob('job', { stage: 'artwork_review', internalNote: 'Private' }, 'staff', 'admin'), /audit failed/);
+  await assert.rejects(service.updateProductionJob('job', { stage: 'design', internalNote: 'Private' }, admin), /audit failed/);
   assert.equal(state.job.stage, 'intake');
   assert.equal(state.job.internalNote, '');
   assert.equal(state.history.length, 0);
   assert.equal(messages.length, 0);
 });
 
-for (const [from, to] of [['intake', 'fulfilled'], ['intake', 'in_production'], ['in_production', 'ready'], ['blocked', 'fulfilled'], ['fulfilled', 'in_production'], ['cancelled', 'intake']]) {
+for (const [from, to] of [['intake', 'deliver'], ['intake', 'convert'], ['convert', 'finishing'], ['blocked', 'deliver'], ['deliver', 'convert'], ['cancelled', 'intake']]) {
   test(`rejects ${from} -> ${to} without writes or notifications`, async () => {
     const { service, state, messages } = fixture();
     state.job.stage = from;
     const before = structuredClone(state);
-    await assert.rejects(service.updateProductionJob('job', { stage: to, internalNote: 'Invalid edit' }, 'staff', 'admin'), /Cannot move production job/);
+    await assert.rejects(service.updateProductionJob('job', { stage: to, internalNote: 'Invalid edit' }, admin), /Cannot move production job/);
     assert.deepEqual(state, before);
     assert.equal(messages.length, 0);
   });
 }
 
-for (const [from, to] of [['artwork_review', 'proofing'], ['proofing', 'artwork_review'], ['production_ready', 'in_production'], ['in_production', 'quality_check'], ['quality_check', 'in_production'], ['quality_check', 'ready'], ['ready', 'fulfilled'], ['blocked', 'artwork_review'], ['intake', 'cancelled']]) {
+for (const [from, to] of [['design', 'internal_review'], ['internal_review', 'design'], ['client_review', 'convert'], ['convert', 'print'], ['print', 'finishing'], ['print', 'deliver'], ['finishing', 'deliver'], ['blocked', 'design'], ['intake', 'cancelled']]) {
   test(`allows and audits ${from} -> ${to}`, async () => {
     const { service, state } = fixture();
     state.job.stage = from;
-    await service.updateProductionJob('job', { stage: to }, 'staff', 'admin');
+    await service.updateProductionJob('job', { stage: to }, admin);
     assert.equal(state.job.stage, to);
     assert.equal(state.activity[0].fromStage, from);
     assert.equal(state.activity[0].toStage, to);
-    assert.equal(state.activity[0].actor, 'staff', 'admin');
+    assert.equal(state.activity[0].actor, admin.email);
   });
 }
 
 test('completed jobs still allow staff-only assignment edits', async () => {
   const { service, state, messages } = fixture();
-  state.job.stage = 'fulfilled';
-  await service.updateProductionJob('job', { stage: 'fulfilled', assignedTo: 'Operator' }, 'staff', 'admin');
+  state.job.stage = 'deliver';
+  await service.updateProductionJob('job', { stage: 'deliver', assignedTo: 'Operator' }, admin);
   assert.equal(state.job.assignedTo, 'Operator');
   assert.equal(messages.length, 0);
 });
 
 test('job list exposes allowed stages from the server policy', async () => {
   const { service } = fixture();
-  service.jobs.find = async () => [{ id: 'done', stage: 'fulfilled' }, { id: 'qc', stage: 'quality_check' }];
-  const jobs = await service.listProductionJobs('admin');
-  assert.deepEqual(jobs[0].allowedStages, ['fulfilled']);
-  assert.deepEqual(jobs[1].allowedStages, ['quality_check', 'ready', 'in_production', 'blocked', 'cancelled']);
+  service.jobs.find = async () => [{ id: 'done', stage: 'deliver', departmentId: 'dept-lf' }, { id: 'printing', stage: 'print', departmentId: 'dept-lf' }];
+  service.departments = { find: async () => [{ id: 'dept-lf', code: 'large_format' }] };
+  const jobs = await service.listProductionJobs(admin);
+  assert.deepEqual(jobs[0].allowedStages, ['deliver']);
+  assert.deepEqual(jobs[1].allowedStages, ['print', 'finishing', 'deliver', 'blocked', 'cancelled']);
 });
 
-for (const dto of [{stage:'artwork_review',assignedTo:'Other'}, {stage:'artwork_review',dueDate:'2026-09-20'}]) {
+for (const dto of [{stage:'design',assignedTo:'Other'}, {stage:'design',dueDate:'2026-09-20'}]) {
   test('specialist cannot smuggle assignment changes with a permitted stage change',async()=>{
     const {service,state,messages}=fixture();
+    const designer = { email: 'designer', role: 'designer', departmentId: state.job.departmentId, strict: true };
     const before=structuredClone(state);
-    await assert.rejects(service.updateProductionJob('job',dto,'designer','designer'),/assignment permission/);
+    await assert.rejects(service.updateProductionJob('job',dto,designer),/assignment permission/);
     assert.deepEqual(state,before);
     assert.equal(messages.length,0);
   });
@@ -117,16 +123,45 @@ for (const dto of [{stage:'artwork_review',assignedTo:'Other'}, {stage:'artwork_
 
 test('specialist stage permission rejection rolls back every edit',async()=>{
   const {service,state,messages}=fixture();
-  state.job.stage='quality_check';
+  state.job.stage='client_review';
+  const operator = { email: 'operator', role: 'production_operator', departmentId: state.job.departmentId, strict: true };
   const before=structuredClone(state);
-  await assert.rejects(service.updateProductionJob('job',{stage:'ready',internalNote:'Private'},'operator','production_operator'),/Your role cannot/);
+  await assert.rejects(service.updateProductionJob('job',{stage:'design',internalNote:'Private'},operator),/Your role cannot/);
   assert.deepEqual(state,before);
   assert.equal(messages.length,0);
 });
 
 test('designer may move artwork and retain unchanged assignment metadata',async()=>{
   const {service,state}=fixture();
-  await service.updateProductionJob('job',{stage:'artwork_review',assignedTo:'',internalNote:'Reviewed'},'designer','designer');
-  assert.equal(state.job.stage,'artwork_review');
+  const designer = { email: 'designer', role: 'designer', departmentId: state.job.departmentId, strict: true };
+  await service.updateProductionJob('job',{stage:'design',assignedTo:'',internalNote:'Reviewed'},designer);
+  assert.equal(state.job.stage,'design');
   assert.equal(state.activity[0].actor,'designer');
+});
+
+test('a strict staff member from another department cannot change this job\'s stage', async () => {
+  const { service, state } = fixture();
+  const before = structuredClone(state);
+  const outsider = { email: 'outsider@vikipat.test', role: 'production_operator', departmentId: 'dept-other', strict: true };
+  await assert.rejects(service.updateProductionJob('job', { stage: 'intake' }, outsider), /department/);
+  assert.deepEqual(state, before);
+});
+
+test('rejecting client_review resets only client_review and sends the job back to design', async () => {
+  const { service, state } = fixture();
+  state.job.stage = 'client_review';
+  state.job.internalApprovalStatus = 'approved';
+  const secretary = { email: 'secretary@vikipat.test', role: 'secretary', departmentId: state.job.departmentId, strict: true };
+  await service.updateProductionJob('job', { approvalGate: 'client', approved: false }, secretary);
+  assert.equal(state.job.stage, 'design');
+  assert.equal(state.job.clientApprovalStatus, 'pending');
+  assert.equal(state.job.internalApprovalStatus, 'approved', 'the other gate is untouched');
+});
+
+test('customization produce cannot advance to deliver with an empty checklist', async () => {
+  const { service, state } = fixture({ departmentCode: 'customization_branding' });
+  state.job.stage = 'produce';
+  state.job.specification = JSON.stringify({ checklist: {} });
+  const operator = { email: 'op@vikipat.test', role: 'production_operator', departmentId: state.job.departmentId, strict: true };
+  await assert.rejects(service.updateProductionJob('job', { stage: 'deliver' }, operator), /checklist/);
 });

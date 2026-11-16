@@ -106,10 +106,12 @@ export class UpdateOrderStatusDto {
 }
 
 export class UpdateProductionJobDto {
-  @IsIn(PRODUCTION_STAGES) stage!: typeof PRODUCTION_STAGES[number];
+  @ValidateIf(o => o.approvalGate === undefined) @IsIn(PRODUCTION_STAGES) stage?: typeof PRODUCTION_STAGES[number];
   @IsOptional() @IsString() @Length(0,120) assignedTo?: string;
   @IsOptional() @IsString() @Length(0,40) dueDate?: string;
   @IsOptional() @IsString() @Length(0,500) internalNote?: string;
+  @IsOptional() @IsIn(['internal','client']) approvalGate?: 'internal'|'client';
+  @ValidateIf(o => o.approvalGate !== undefined) @IsBoolean() approved?: boolean;
 }
 
 export class AddProductionJobNoteDto {
