@@ -168,7 +168,7 @@ export class OrderService implements OnApplicationBootstrap {
   }
   async tracked(token:string|undefined){if(!token)throw new UnauthorizedException('Verification required');try{const p=await this.jwt.verifyAsync<{orderId:string,emailHash:string}>(token,{issuer:'vikipat-api',audience:'vikipat-order-tracking'});const order=await this.orders.findOneBy({id:p.orderId});if(!order||this.hmac(order.customerEmail)!==p.emailHash)throw new UnauthorizedException();return this.safeOrder(order)}catch{throw new UnauthorizedException('Tracking session expired')}}
   async list(){return this.orders.find({order:{createdAt:'DESC'},take:250})}
-  async listProductionJobs(role:string){const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});return jobs.map(job=>({...job,allowedStages:permittedProductionStages(job.stage,role)}))}
+  async listProductionJobs(role:string){const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});return jobs.map(job=>({...job,allowedStages:permittedProductionStages('large_format',job.stage,role)}))}
   async listProductionIntake(){
     const orders=await this.orders.createQueryBuilder('order')
       .where("order.status NOT IN (:...statuses)",{statuses:['completed','cancelled']})
@@ -260,8 +260,8 @@ export class OrderService implements OnApplicationBootstrap {
       const job=await lockedFindOne(manager,ProductionJob,{id});
       if(!job)throw new NotFoundException('Production job not found');
       const previousStage=job.stage;
-      if(!allowedProductionStages(previousStage).includes(dto.stage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${dto.stage}. Refresh the job and choose an allowed stage.`);
-      if(!permittedProductionStages(previousStage,role).includes(dto.stage))throw new ForbiddenException('Your role cannot make this stage change');
+      if(!allowedProductionStages('large_format',previousStage).includes(dto.stage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${dto.stage}. Refresh the job and choose an allowed stage.`);
+      if(!permittedProductionStages('large_format',previousStage,role).includes(dto.stage))throw new ForbiddenException('Your role cannot make this stage change');
       if(((dto.assignedTo!==undefined&&dto.assignedTo!==job.assignedTo)||(dto.dueDate!==undefined&&dto.dueDate!==job.dueDate))&&!hasPermission(role,'jobs.assign'))throw new ForbiddenException('Job assignment permission required');
       if(dto.internalNote!==undefined&&dto.internalNote!==job.internalNote&&!hasPermission(role,'jobs.note'))throw new ForbiddenException('Job note permission required');
       const stageChanged=previousStage!==dto.stage;
