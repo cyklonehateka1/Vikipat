@@ -6,7 +6,7 @@ import { lockedFindOne } from './db';
 import { AuditLog, User } from './entities';
 import { CreateStaffDto, UpdateStaffDto } from './staff.dto';
 
-const safeStaff = ({id, email, name, role, isActive, mustChangePassword}: User) => ({id, email, name, role, isActive, mustChangePassword});
+const safeStaff = ({id, email, name, role, isActive, mustChangePassword, departmentId, strict, financeWindowDays}: User) => ({id, email, name, role, isActive, mustChangePassword, departmentId, strict, financeWindowDays});
 
 @Injectable()
 export class StaffService {
@@ -18,10 +18,11 @@ export class StaffService {
 
   async create(dto: CreateStaffDto, actor: string) {
     const passwordHash = await hash(dto.temporaryPassword, 12);
+    const financeWindowDays = dto.role === 'secretary' ? dto.financeWindowDays ?? null : null;
     try {
       return await this.users.manager.transaction(async manager => {
         const users = manager.getRepository(User);
-        const user = await users.save(users.create({email: dto.email.trim().toLowerCase(), name: dto.name.trim(), role: dto.role, passwordHash, isActive: true, mustChangePassword: true}));
+        const user = await users.save(users.create({email: dto.email.trim().toLowerCase(), name: dto.name.trim(), role: dto.role, passwordHash, isActive: true, mustChangePassword: true, departmentId: dto.departmentId, strict: dto.strict, financeWindowDays}));
         await manager.getRepository(AuditLog).save({actorEmail: actor, action: 'staff_created', entity: 'user', entityId: user.id, details: JSON.stringify({email: user.email, role: user.role})});
         return safeStaff(user);
       });
@@ -33,18 +34,23 @@ export class StaffService {
 
   async update(id: string, dto: UpdateStaffDto, actorId: string, actor: string) {
     if (id === actorId) throw new BadRequestException('You cannot change your own access');
+    const financeWindowDays = dto.role === 'secretary' ? dto.financeWindowDays ?? null : null;
     return this.users.manager.transaction(async manager => {
       const users = manager.getRepository(User);
       const user = await lockedFindOne(manager, User, {id});
       if (!user) throw new NotFoundException('Staff account not found');
       if (user.role === 'admin') throw new BadRequestException('Administrator accounts cannot be changed in staff management');
-      const before = {role: user.role, isActive: user.isActive};
+      const before = {role: user.role, isActive: user.isActive, departmentId: user.departmentId, strict: user.strict, financeWindowDays: user.financeWindowDays};
       user.role = dto.role;
       user.isActive = dto.isActive;
-      if (before.role === user.role && before.isActive === user.isActive) return safeStaff(user);
+      user.departmentId = dto.departmentId;
+      user.strict = dto.strict;
+      user.financeWindowDays = financeWindowDays;
+      const after = {role: user.role, isActive: user.isActive, departmentId: user.departmentId, strict: user.strict, financeWindowDays: user.financeWindowDays};
+      if (JSON.stringify(before) === JSON.stringify(after)) return safeStaff(user);
       user.tokenVersion += 1;
       await users.save(user);
-      await manager.getRepository(AuditLog).save({actorEmail: actor, action: 'staff_access_updated', entity: 'user', entityId: id, details: JSON.stringify({before, after: {role: user.role, isActive: user.isActive}})});
+      await manager.getRepository(AuditLog).save({actorEmail: actor, action: 'staff_access_updated', entity: 'user', entityId: id, details: JSON.stringify({before, after})});
       return safeStaff(user);
     });
   }

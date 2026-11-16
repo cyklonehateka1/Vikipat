@@ -39,7 +39,7 @@ import { PaymentReconciliationService } from './payment-reconciliation.service';
 import { CustomerService } from './customer.service';
 import { MailService } from './mail.service';
 import { StorageService } from './storage.service';
-import { OrderRefund, BusinessPolicy, AttendanceRecord, AuditLog, Customer, Employee, Estimate, MaterialConsumption, MaterialItem, MaterialPhysicalCount, MaterialStockActivity, NotificationOutbox, Order, OrderItem, OrderStatusHistory, OrderTrackingOtp, PasswordResetToken, PaymentTransaction, PayrollRun, Payslip, PricingRuleDraft, Product, ProductionJob, ProductionJobActivity, QuoteRequest, ReleaseOverride, ServicePriceRule, ServicePriceRuleVersion, StockActivity, StoreSettings, User } from './entities';
+import { OrderRefund, BusinessPolicy, AttendanceRecord, AuditLog, Customer, Department, Employee, Estimate, MaterialConsumption, MaterialItem, MaterialPhysicalCount, MaterialStockActivity, NotificationOutbox, Order, OrderItem, OrderStatusHistory, OrderTrackingOtp, PasswordResetToken, PaymentTransaction, PayrollRun, Payslip, PricingRuleDraft, Product, ProductionJob, ProductionJobActivity, QuoteRequest, ReleaseOverride, ServicePriceRule, ServicePriceRuleVersion, StockActivity, StoreSettings, User } from './entities';
 import { PricingAdminController } from './pricing-admin.controller';
 import { AnalyticsController, CustomerController, PeopleController } from './people.controller';
 import { PeopleService } from './people.service';
@@ -51,7 +51,7 @@ import { OperationsJobsSchema1720000002000 } from './migrations/1720000002000-Op
 import { ProductionJobActivitySchema1720000003000 } from './migrations/1720000003000-ProductionJobActivitySchema';
 import { AdminOnlyGuard, OperationsGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
-const entities = [OrderRefund, BusinessPolicy,User, Product, StockActivity, StoreSettings, AuditLog, QuoteRequest, ServicePriceRule, ServicePriceRuleVersion, PricingRuleDraft, Estimate, Customer, Order, OrderItem, ProductionJob, ProductionJobActivity, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, NotificationOutbox, Employee, AttendanceRecord, PayrollRun, Payslip, PasswordResetToken, ReleaseOverride, MaterialItem, MaterialStockActivity, MaterialConsumption, MaterialPhysicalCount];
+const entities = [OrderRefund, BusinessPolicy,User, Product, StockActivity, StoreSettings, AuditLog, QuoteRequest, ServicePriceRule, ServicePriceRuleVersion, PricingRuleDraft, Estimate, Customer, Order, OrderItem, ProductionJob, ProductionJobActivity, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, NotificationOutbox, Employee, AttendanceRecord, PayrollRun, Payslip, PasswordResetToken, ReleaseOverride, MaterialItem, MaterialStockActivity, MaterialConsumption, MaterialPhysicalCount, Department];
 const database = process.env.DATABASE_DRIVER === 'sqlite'
   ? {
       type: 'sqlite' as const,
