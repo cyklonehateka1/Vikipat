@@ -23,13 +23,17 @@ const RATE_SEED=[
   ['ash-back-pvc','Ash Back / PVC',700,715,730],['white-back','White Back',220,235,260],['flag','Flag',540,550,580],
   ['cutting-sav','Cutting (SAV)',410,420,440],['cutting-tsav','Cutting (TSAV)',580,590,610],['cutting-only','Cutting Only',150,160,180],['photopaper','Photopaper',590,605,610],
 ] as const;
+const DEPARTMENT_SEED=[['large_format','Large Format Jobs'],['customization_branding','Customization & Branding'],['secretarial','Secretarial Service']] as const;
 const PUBLIC_STATUS:Record<OrderStatus,string>={pending_review:'Under review',awaiting_payment:'Awaiting payment',paid:'Payment received',artwork_review:'Artwork review',awaiting_proof:'Awaiting your approval',ready_for_production:'Ready for production',in_production:'In production',quality_check:'Quality check',ready:'Ready for pickup',out_for_delivery:'Out for delivery',completed:'Completed',on_hold:'On hold',cancelled:'Cancelled'};
 
 @Injectable()
 export class OrderService implements OnApplicationBootstrap {
   constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>,@InjectRepository(Department) private departments:Repository<Department>){}
   onApplicationBootstrap(){return this.seed()}
-  async seed(){for(const [code,name,employee,marketer,walkIn] of RATE_SEED){if(!await this.rules.findOneBy({code}))await this.rules.save(this.rules.create({code,name,material:name,employeeRatePesewas:employee,marketerRatePesewas:marketer,walkInRatePesewas:walkIn,onlineRatePesewas:walkIn}))}}
+  async seed(){
+    for(const [code,name,employee,marketer,walkIn] of RATE_SEED){if(!await this.rules.findOneBy({code}))await this.rules.save(this.rules.create({code,name,material:name,employeeRatePesewas:employee,marketerRatePesewas:marketer,walkInRatePesewas:walkIn,onlineRatePesewas:walkIn}))}
+    for(const [code,name] of DEPARTMENT_SEED){if(!await this.departments.findOneBy({code}))await this.departments.save(this.departments.create({code,name}))}
+  }
   listRules(){return this.rules.find({where:{active:true},order:{name:'ASC'}})}
   async estimate(dto:LargeFormatEstimateDto,context:{priceBook:PriceBookCode;allowConfirmedDesignFee:boolean}={priceBook:'online',allowConfirmedDesignFee:false}){
     const rule=await this.rules.findOneBy({code:dto.serviceCode,active:true}); if(!rule)throw new NotFoundException('Service is unavailable');
@@ -173,7 +177,7 @@ export class OrderService implements OnApplicationBootstrap {
     const departments=new Map((await this.departments.find()).map(d=>[d.id,d.code as DepartmentCode]));
     return jobs
       .filter(job=>actor.role==='admin'||canActOnJob(actor,job))
-      .map(job=>({...job,allowedStages:permittedProductionStages(departments.get(job.departmentId)!,job.stage,actor.role)}));
+      .map(job=>{const departmentCode=departments.get(job.departmentId);return {...job,allowedStages:departmentCode?permittedProductionStages(departmentCode,job.stage,actor.role):[]}});
   }
   async listProductionIntake(){
     const orders=await this.orders.createQueryBuilder('order')
@@ -242,13 +246,15 @@ export class OrderService implements OnApplicationBootstrap {
     const jobMap=new Map(jobs.map(j=>[j.id,j]));
     return uncovered.map(a=>({jobId:a.jobId,jobNumber:a.jobNumber,orderNumber:jobMap.get(a.jobId)?.orderNumber||'',occurredAt:a.createdAt,note:a.note}));
   }
-  async listProductionJobActivity(jobId:string){
+  async listProductionJobActivity(jobId:string,actor:{role:string;departmentId:string|null;strict:boolean}){
     const job=await this.jobs.findOneBy({id:jobId});if(!job)throw new NotFoundException('Production job not found');
+    if(actor.role!=='admin'&&!canActOnJob(actor,job))throw new ForbiddenException('This job belongs to another department');
     return this.jobActivity.find({where:{jobId},order:{createdAt:'DESC'},take:100});
   }
-  async addProductionJobNote(jobId:string,note:string,actor:string){
+  async addProductionJobNote(jobId:string,note:string,actor:{email:string;role:string;departmentId:string|null;strict:boolean}){
     const job=await this.jobs.findOneBy({id:jobId});if(!job)throw new NotFoundException('Production job not found');
-    return this.jobActivity.save(this.jobActivity.create({jobId:job.id,orderId:job.orderId,jobNumber:job.jobNumber,type:'note',note:note.trim(),actor}));
+    if(actor.role!=='admin'&&!canActOnJob(actor,job))throw new ForbiddenException('This job belongs to another department');
+    return this.jobActivity.save(this.jobActivity.create({jobId:job.id,orderId:job.orderId,jobNumber:job.jobNumber,type:'note',note:note.trim(),actor:actor.email}));
   }
   /**
    * The money itself is moved by an admin outside this system (Paystack
@@ -290,10 +296,22 @@ export class OrderService implements OnApplicationBootstrap {
         targetStage=dto.stage;
         if(!allowedProductionStages(departmentCode,previousStage).includes(targetStage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${targetStage}. Refresh the job and choose an allowed stage.`);
         if(!permittedProductionStages(departmentCode,previousStage,actor.role).includes(targetStage))throw new ForbiddenException('Your role cannot make this stage change');
+        if(dto.technique!==undefined||dto.checklist!==undefined){
+          if(!hasPermission(actor.role,'jobs.produce'))throw new ForbiddenException('Job production permission required');
+          const spec=JSON.parse(job.specification||'{}') as {checklist?:Record<string,boolean>;[key:string]:unknown};
+          if(dto.technique!==undefined)job.technique=dto.technique;
+          if(dto.checklist!==undefined)spec.checklist={...spec.checklist,...dto.checklist};
+          job.specification=JSON.stringify(spec);
+        }
         if(previousStage==='produce'&&targetStage==='deliver'){
           const spec=JSON.parse(job.specification||'{}') as {checklist?:Record<string,boolean>};
-          if(!canLeaveProduceStage(spec.checklist??{}))throw new BadRequestException('Cannot leave produce with an incomplete checklist');
+          if(!canLeaveProduceStage(job.technique,spec.checklist??{}))throw new BadRequestException('Cannot leave produce with an incomplete checklist');
         }
+        // Leaving an approval gate via a plain stage move keeps the status
+        // columns in sync with what the permission check already proved —
+        // only the gate's own resolver (checked above) can make this move.
+        if(previousStage==='internal_review')job.internalApprovalStatus=targetStage==='design'?'pending':'approved';
+        if(previousStage==='client_review')job.clientApprovalStatus=targetStage==='design'?'pending':'approved';
       }
       if(((dto.assignedTo!==undefined&&dto.assignedTo!==job.assignedTo)||(dto.dueDate!==undefined&&dto.dueDate!==job.dueDate))&&!hasPermission(actor.role,'jobs.assign'))throw new ForbiddenException('Job assignment permission required');
       if(dto.internalNote!==undefined&&dto.internalNote!==job.internalNote&&!hasPermission(actor.role,'jobs.note'))throw new ForbiddenException('Job note permission required');

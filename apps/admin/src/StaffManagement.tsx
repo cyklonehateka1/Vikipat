@@ -13,14 +13,15 @@ const descriptions: Record<string,string> = {
 const message = (error:unknown) => error instanceof Error ? error.message : 'Request failed. Please try again.';
 
 function StaffRow({person,roles,departments,onUpdate}:{person:Staff;roles:string[];departments:Department[];onUpdate:(person:Staff)=>void}) {
+  const initialDepartmentId = person.departmentId ?? departments[0]?.id ?? '';
   const [role,setRole] = useState(person.role);
   const [active,setActive] = useState(person.isActive);
-  const [departmentId,setDepartmentId] = useState(person.departmentId ?? departments[0]?.id ?? '');
+  const [departmentId,setDepartmentId] = useState(initialDepartmentId);
   const [strict,setStrict] = useState(person.strict);
   const [financeWindowDays,setFinanceWindowDays] = useState<number|null>(person.financeWindowDays);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  const changed = role !== person.role || active !== person.isActive || departmentId !== (person.departmentId ?? '') || strict !== person.strict || financeWindowDays !== person.financeWindowDays;
+  const changed = role !== person.role || active !== person.isActive || departmentId !== initialDepartmentId || strict !== person.strict || financeWindowDays !== person.financeWindowDays;
   async function save() {
     setBusy(true); setError('');
     try { onUpdate(await api.updateStaff<Staff>(person.id,{role,isActive:active,departmentId,strict,financeWindowDays:role==='secretary'?financeWindowDays:null})); }

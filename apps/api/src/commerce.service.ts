@@ -101,7 +101,7 @@ export class CommerceService {
       if(dto.cancelRemainingWork){
         if(order.status!=='completed')order.status='cancelled';
         const jobs=await m.getRepository(ProductionJob).findBy({orderId:id});
-        for(const job of jobs.filter(j=>!['fulfilled','cancelled'].includes(j.stage))){await m.getRepository(ProductionJobActivity).save({jobId:job.id,orderId:id,jobNumber:job.jobNumber,type:'stage_change',fromStage:job.stage,toStage:'cancelled',actor,note:'Remaining work cancelled when external refund was recorded.'});job.stage='cancelled';await m.getRepository(ProductionJob).save(job);}
+        for(const job of jobs.filter(j=>!['deliver','cancelled'].includes(j.stage))){await m.getRepository(ProductionJobActivity).save({jobId:job.id,orderId:id,jobNumber:job.jobNumber,type:'stage_change',fromStage:job.stage,toStage:'cancelled',actor,note:'Remaining work cancelled when external refund was recorded.'});job.stage='cancelled';await m.getRepository(ProductionJob).save(job);}
       }
       await m.getRepository(Order).save(order);
       await m.getRepository(AuditLog).save({actorEmail:actor,action:'external_refund_recorded',entity:'order',entityId:id,details:JSON.stringify(dto)});

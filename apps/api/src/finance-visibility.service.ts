@@ -12,7 +12,10 @@ export class FinanceVisibilityService {
     const since = new Date(Date.now() - actor.financeWindowDays * 86400000);
     const jobs = await this.jobs.find({where: {departmentId: actor.departmentId, createdAt: MoreThanOrEqual(since)}});
     const orderIds = [...new Set(jobs.map(j => j.orderId))];
-    const payments = orderIds.length ? await this.payments.find({where: {orderId: In(orderIds), createdAt: MoreThanOrEqual(since)}}) : [];
+    const payments = orderIds.length ? await this.payments.find({
+      where: {orderId: In(orderIds), status: 'paid', createdAt: MoreThanOrEqual(since)},
+      select: ['id', 'orderId', 'orderNumber', 'provider', 'amountPesewas', 'paidAt', 'currency', 'createdAt'],
+    }) : [];
     return {payments, revenuePesewas: payments.reduce((sum, p) => sum + p.amountPesewas, 0)};
   }
 }

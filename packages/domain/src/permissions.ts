@@ -5,14 +5,15 @@ export const PERMISSIONS = [
   'operations.read', 'orders.manage', 'payments.record',
   'jobs.design', 'jobs.review_internal', 'jobs.review_client',
   'jobs.produce', 'jobs.finish', 'jobs.deliver', 'jobs.assign', 'jobs.note',
+  'jobs.release', 'jobs.release_unpaid',
 ] as const;
 export type Permission = typeof PERMISSIONS[number];
 
 const rolePermissions: Record<Role, readonly Permission[]> = {
   admin: PERMISSIONS,
   designer: ['operations.read', 'jobs.design', 'jobs.review_internal', 'jobs.note'],
-  office_assistant: ['operations.read', 'orders.manage', 'jobs.deliver', 'jobs.note'],
-  secretary: ['operations.read', 'orders.manage', 'payments.record', 'jobs.review_client', 'jobs.note'],
+  office_assistant: ['operations.read', 'orders.manage', 'jobs.deliver', 'jobs.release', 'jobs.note'],
+  secretary: ['operations.read', 'orders.manage', 'payments.record', 'jobs.review_client', 'jobs.release', 'jobs.deliver', 'jobs.note'],
   production_operator: ['operations.read', 'jobs.produce', 'jobs.finish', 'jobs.deliver', 'jobs.note'],
 };
 export function isRole(role: string): role is Role {

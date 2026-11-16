@@ -110,6 +110,15 @@ test('job list exposes allowed stages from the server policy', async () => {
   assert.deepEqual(jobs[1].allowedStages, ['print', 'finishing', 'deliver', 'blocked', 'cancelled']);
 });
 
+test('a job whose department cannot be resolved does not crash the whole list', async () => {
+  const { service } = fixture();
+  service.jobs.find = async () => [{ id: 'orphan', stage: 'print', departmentId: 'dept-missing' }, { id: 'done', stage: 'deliver', departmentId: 'dept-lf' }];
+  service.departments = { find: async () => [{ id: 'dept-lf', code: 'large_format' }] };
+  const jobs = await service.listProductionJobs(admin);
+  assert.deepEqual(jobs[0].allowedStages, []);
+  assert.deepEqual(jobs[1].allowedStages, ['deliver']);
+});
+
 for (const dto of [{stage:'design',assignedTo:'Other'}, {stage:'design',dueDate:'2026-09-20'}]) {
   test('specialist cannot smuggle assignment changes with a permitted stage change',async()=>{
     const {service,state,messages}=fixture();
@@ -156,6 +165,39 @@ test('rejecting client_review resets only client_review and sends the job back t
   assert.equal(state.job.stage, 'design');
   assert.equal(state.job.clientApprovalStatus, 'pending');
   assert.equal(state.job.internalApprovalStatus, 'approved', 'the other gate is untouched');
+});
+
+test('rejecting client_review a second time after redo still only resets client_review, not a stale internal_review carryover', async () => {
+  const { service, state } = fixture();
+  state.job.stage = 'client_review';
+  state.job.internalApprovalStatus = 'approved';
+  const secretary = { email: 'secretary@vikipat.test', role: 'secretary', departmentId: state.job.departmentId, strict: true };
+  const designer = { email: 'designer@vikipat.test', role: 'designer', departmentId: state.job.departmentId, strict: true };
+  // First reject → redo (back at design) → resubmit for internal review → re-approve internal → reject again.
+  await service.updateProductionJob('job', { approvalGate: 'client', approved: false }, secretary);
+  assert.equal(state.job.stage, 'design');
+  await service.updateProductionJob('job', { stage: 'internal_review' }, designer);
+  await service.updateProductionJob('job', { approvalGate: 'internal', approved: true }, designer);
+  assert.equal(state.job.stage, 'client_review');
+  await service.updateProductionJob('job', { approvalGate: 'client', approved: false }, secretary);
+  assert.equal(state.job.stage, 'design');
+  assert.equal(state.job.clientApprovalStatus, 'pending');
+  assert.equal(state.job.internalApprovalStatus, 'approved', 'the second client rejection did not touch internal_review\'s status');
+});
+
+test('a non-strict production operator from another department may still change this job\'s stage', async () => {
+  const { service, state } = fixture();
+  state.job.stage = 'print';
+  const outsider = { email: 'loose@vikipat.test', role: 'production_operator', departmentId: 'dept-other', strict: false };
+  await service.updateProductionJob('job', { stage: 'finishing' }, outsider);
+  assert.equal(state.job.stage, 'finishing');
+});
+
+test('a non-strict designer working outside their department still cannot do production-operator work there', async () => {
+  const { service, state } = fixture();
+  state.job.stage = 'print';
+  const outsider = { email: 'loose-designer@vikipat.test', role: 'designer', departmentId: 'dept-other', strict: false };
+  await assert.rejects(service.updateProductionJob('job', { stage: 'finishing' }, outsider), /Your role cannot/);
 });
 
 test('customization produce cannot advance to deliver with an empty checklist', async () => {

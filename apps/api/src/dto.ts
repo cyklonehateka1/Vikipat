@@ -1,6 +1,7 @@
 import { ArrayMaxSize, ArrayMinSize, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { CATEGORIES } from './catalog.seed';
+import { TECHNIQUES } from './production-workflow';
 
 // Defensive only today (no dangerouslySetInnerHTML downstream), but free-text fields are
 // stripped of HTML tags at the DTO layer so future UI/PDF/email rendering never inherits a
@@ -112,6 +113,8 @@ export class UpdateProductionJobDto {
   @IsOptional() @IsString() @Length(0,500) internalNote?: string;
   @IsOptional() @IsIn(['internal','client']) approvalGate?: 'internal'|'client';
   @ValidateIf(o => o.approvalGate !== undefined) @IsBoolean() approved?: boolean;
+  @IsOptional() @IsIn(TECHNIQUES) technique?: string;
+  @IsOptional() checklist?: Record<string,boolean>;
 }
 
 export class AddProductionJobNoteDto {

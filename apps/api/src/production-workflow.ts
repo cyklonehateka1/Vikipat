@@ -55,13 +55,13 @@ const STAGE_ENTRY_PERMISSION: Partial<Record<ProductionStage, Parameters<typeof 
   print: 'jobs.produce',
   finishing: 'jobs.finish',
   produce: 'jobs.produce',
-  in_progress: 'jobs.produce',
+  in_progress: 'orders.manage',
   deliver: 'jobs.deliver',
 };
 
 function resolverStage(stage: ProductionStage, next: ProductionStage): ProductionStage {
-  if (APPROVAL_GATES.has(next)) return next;
   if (APPROVAL_GATES.has(stage)) return stage;
+  if (APPROVAL_GATES.has(next)) return next;
   return next;
 }
 
@@ -76,7 +76,21 @@ export function permittedProductionStages(department: DepartmentCode, stage: Pro
   });
 }
 
-export function canLeaveProduceStage(checklist: Record<string, boolean>): boolean {
-  const entries = Object.values(checklist ?? {});
-  return entries.length > 0 && entries.every(Boolean);
+// Simplified per-technique templates (no conditional branching on who presses
+// transfers/handles finishing — left to the builder per the design doc).
+const CHECKLIST_TEMPLATE: Record<string, readonly string[]> = {
+  dome: ['print', 'dieCut', 'applyDomeGel'],
+  engraving: ['finishing'],
+  sublimation: ['printSublimationPaper', 'heatPressTransfer', 'finishing'],
+  direct_uv: ['printOnProduct', 'finishing'],
+  uvdtf: ['printOnSticker', 'laminate', 'finishing'],
+  embroidery: ['digitizeDesign', 'embroider'],
+  dtf: ['convertDesign', 'print', 'pressOntoFabric', 'finishing'],
+};
+export const TECHNIQUES = Object.keys(CHECKLIST_TEMPLATE) as readonly string[];
+
+export function canLeaveProduceStage(technique: string, checklist: Record<string, boolean>): boolean {
+  const required = CHECKLIST_TEMPLATE[technique];
+  if (!required || required.length === 0) return false;
+  return required.every(item => checklist?.[item] === true);
 }

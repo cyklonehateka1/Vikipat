@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
 import { lockedFindOne } from './db';
@@ -6,6 +6,7 @@ import { dateOnly } from './finance';
 import { AdjustMaterialStockDto, CreateMaterialItemDto, LogMaterialConsumptionDto, UpdateMaterialItemDto } from './dto';
 import { MaterialConsumption, MaterialItem, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
 import { AuthService } from './auth.service';
+import { canActOnJob } from '@vikipat/domain';
 
 // Same try/catch-to-BadRequestException shape already used by AnalyticsService/PeopleService for dateOnly().
 function validDate(value: string): string {
@@ -87,20 +88,21 @@ export class MaterialService {
    * on one job shows up on that job's own record rather than being buried in
    * a period aggregate (see docs/superpowers/specs/2026-10-31-internal-controls-system.md).
    */
-  async logConsumption(jobId: string, dto: LogMaterialConsumptionDto, actor: string): Promise<MaterialConsumption> {
+  async logConsumption(jobId: string, dto: LogMaterialConsumptionDto, actor: {email: string; role: string; departmentId: string | null; strict: boolean}): Promise<MaterialConsumption> {
     return this.materials.manager.transaction(async (manager) => {
       const item = await lockedFindOne(manager, MaterialItem, { id: dto.materialItemId });
       if (!item) throw new NotFoundException('Material item not found');
       const job = await lockedFindOne(manager, ProductionJob, { id: jobId });
       if (!job) throw new NotFoundException('Production job not found');
+      if (actor.role !== 'admin' && !canActOnJob(actor, job)) throw new ForbiddenException('This job belongs to another department');
       if (dto.quantity > item.stockQuantity) throw new BadRequestException(`Only ${item.stockQuantity} ${item.unit} of "${item.name}" left in stock`);
       const previous = item.stockQuantity;
       item.stockQuantity -= dto.quantity;
       await manager.getRepository(MaterialItem).save(item);
       const stocks = manager.getRepository(MaterialStockActivity);
-      await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previous, newQuantity: item.stockQuantity, reason: `Job ${job.jobNumber}`, actorEmail: actor }));
+      await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previous, newQuantity: item.stockQuantity, reason: `Job ${job.jobNumber}`, actorEmail: actor.email }));
       const consumption = manager.getRepository(MaterialConsumption);
-      return consumption.save(consumption.create({ jobId, materialItemId: item.id, materialName: item.name, quantity: dto.quantity, unit: dto.unit, recordedBy: actor }));
+      return consumption.save(consumption.create({ jobId, materialItemId: item.id, materialName: item.name, quantity: dto.quantity, unit: dto.unit, recordedBy: actor.email }));
     });
   }
 

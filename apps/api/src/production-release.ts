@@ -44,7 +44,9 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
       throw new BadRequestException(`Order item ${item.id} has an invalid specification`);
     }
     const departmentCode = DEPARTMENT_FOR_KIND[item.kind] ?? 'large_format';
-    const departmentId = departments.find(d => d.code === departmentCode)!.id;
+    const department = departments.find(d => d.code === departmentCode);
+    if (!department) throw new BadRequestException(`The ${departmentCode} department has not been set up yet`);
+    const departmentId = department.id;
     return jobs.create({orderId, orderItemId: item.id, orderNumber: order.orderNumber,
       jobNumber: `${order.orderNumber}-J${String(index + 1).padStart(2, '0')}`,
       customerName: order.customerName, serviceCode: item.serviceCode, title: item.name,
