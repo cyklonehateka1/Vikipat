@@ -1,0 +1,202 @@
+- generic [active] [ref=f38e1]:
+  - generic [ref=f38e2]:
+    - banner [ref=f38e4]:
+      - generic [ref=f38e8]:
+        - link "The new architecture for agentic revenue is here" [ref=f38e9] [cursor=pointer]:
+          - /url: /architecture
+        - button "Dismiss banner" [ref=f38e13] [cursor=pointer]
+      - navigation [ref=f38e17]:
+        - generic [ref=f38e18]:
+          - generic [ref=f38e19]:
+            - link "Attio homepage" [ref=f38e20] [cursor=pointer]:
+              - /url: /
+            - navigation [ref=f38e29]:
+              - list [ref=f38e30]:
+                - listitem [ref=f38e31]:
+                  - button "Platform" [ref=f38e32] [cursor=pointer]
+                - listitem [ref=f38e36]:
+                  - button "Resources" [ref=f38e37] [cursor=pointer]
+                - listitem [ref=f38e41]:
+                  - link "Developers" [ref=f38e42] [cursor=pointer]:
+                    - /url: /platform/developers
+                - listitem [ref=f38e43]:
+                  - link "Customers" [ref=f38e44] [cursor=pointer]:
+                    - /url: /customers
+                - listitem [ref=f38e45]:
+                  - link "Pricing" [ref=f38e46] [cursor=pointer]:
+                    - /url: /pricing
+          - generic [ref=f38e47]:
+            - link "Sign in" [ref=f38e49] [cursor=pointer]:
+              - /url: /go/
+            - link "Start for free" [ref=f38e51] [cursor=pointer]:
+              - /url: /go/welcome/sign-in
+    - main [ref=f38e52]:
+      - generic [ref=f38e55]:
+        - paragraph [ref=f38e57]: "/ Status: 404"
+        - generic [ref=f38e59]:
+          - heading "Page not found." [level=1] [ref=f38e60]
+          - paragraph [ref=f38e61]: This page does not exist.
+        - generic [ref=f38e63]:
+          - paragraph [ref=f38e64]: Attio is an agentic CRM built for the next era of companies.
+          - paragraph [ref=f38e65]:
+            - link "Go to homepage" [ref=f38e66] [cursor=pointer]:
+              - /url: /
+    - contentinfo [ref=f38e67]:
+      - generic [ref=f38e70]:
+        - link "Attio homepage" [ref=f38e72] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f38e81]:
+          - generic [ref=f38e82]:
+            - heading "Platform" [level=2] [ref=f38e84]
+            - list [ref=f38e85]:
+              - listitem [ref=f38e86]:
+                - link "Refer a team New" [ref=f38e87] [cursor=pointer]:
+                  - /url: /refer
+                  - generic [ref=f38e88]: Refer a team
+                  - generic [ref=f38e89]: New
+              - listitem [ref=f38e90]:
+                - link "Changelog" [ref=f38e91] [cursor=pointer]:
+                  - /url: /changelog
+              - listitem [ref=f38e93]:
+                - link "Gmail extension" [ref=f38e94] [cursor=pointer]:
+                  - /url: https://chrome.google.com/webstore/detail/attio/legacbojjmajoedfolbjlekjjkepadph/
+              - listitem [ref=f38e98]:
+                - link "iOS app" [ref=f38e99] [cursor=pointer]:
+                  - /url: https://apps.apple.com/gb/app/attio/id1511545395
+              - listitem [ref=f38e103]:
+                - link "Android app" [ref=f38e104] [cursor=pointer]:
+                  - /url: https://play.google.com/store/apps/details?id=com.attio&gl=GB
+          - generic [ref=f38e108]:
+            - heading "Company" [level=2] [ref=f38e110]
+            - list [ref=f38e111]:
+              - listitem [ref=f38e112]:
+                - link "Customers" [ref=f38e113] [cursor=pointer]:
+                  - /url: /customers
+              - listitem [ref=f38e115]:
+                - link "Announcements" [ref=f38e116] [cursor=pointer]:
+                  - /url: /blog
+              - listitem [ref=f38e118]:
+                - link "Engineering blog New" [ref=f38e119] [cursor=pointer]:
+                  - /url: /engineering/blog
+                  - generic [ref=f38e120]: Engineering blog
+                  - generic [ref=f38e121]: New
+              - listitem [ref=f38e122]:
+                - link "Careers" [ref=f38e123] [cursor=pointer]:
+                  - /url: /careers
+              - listitem [ref=f38e125]:
+                - link "Manifesto" [ref=f38e126] [cursor=pointer]:
+                  - /url: /architecture
+              - listitem [ref=f38e128]:
+                - link "Brand" [ref=f38e129] [cursor=pointer]:
+                  - /url: /brand
+              - listitem [ref=f38e131]:
+                - link "Become a partner" [ref=f38e132] [cursor=pointer]:
+                  - /url: /partners
+          - generic [ref=f38e134]:
+            - heading "Import from" [level=2] [ref=f38e136]
+            - list [ref=f38e137]:
+              - listitem [ref=f38e138]:
+                - link "Salesforce" [ref=f38e139] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_salesforce
+              - listitem [ref=f38e141]:
+                - link "Hubspot" [ref=f38e142] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_hubspot
+              - listitem [ref=f38e144]:
+                - link "Pipedrive" [ref=f38e145] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_pipedrive
+              - listitem [ref=f38e147]:
+                - link "Zoho" [ref=f38e148] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_zoho
+              - listitem [ref=f38e150]:
+                - link "Excel" [ref=f38e151] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/import-data-into-attio?source=footer_excel
+              - listitem [ref=f38e153]:
+                - link "CSV" [ref=f38e154] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/import-data-into-attio?source=footer_csv
+          - generic [ref=f38e156]:
+            - heading "Attio for" [level=2] [ref=f38e158]
+            - list [ref=f38e159]:
+              - listitem [ref=f38e160]:
+                - link "Startups" [ref=f38e161] [cursor=pointer]:
+                  - /url: /solutions/startup-crm
+              - listitem [ref=f38e163]:
+                - link "Deal flow" [ref=f38e164] [cursor=pointer]:
+                  - /url: /solutions/deal-flow-management-software
+          - generic [ref=f38e166]:
+            - heading "Apps" [level=2] [ref=f38e168]
+            - list [ref=f38e169]:
+              - listitem [ref=f38e170]:
+                - link "Gmail" [ref=f38e171] [cursor=pointer]:
+                  - /url: https://attio.com/apps/gmail
+              - listitem [ref=f38e173]:
+                - link "Outlook" [ref=f38e174] [cursor=pointer]:
+                  - /url: https://attio.com/apps/outlook
+              - listitem [ref=f38e176]:
+                - link "Segment" [ref=f38e177] [cursor=pointer]:
+                  - /url: https://attio.com/apps/segment
+              - listitem [ref=f38e179]:
+                - link "Mailchimp" [ref=f38e180] [cursor=pointer]:
+                  - /url: https://attio.com/apps/mailchimp
+              - listitem [ref=f38e182]:
+                - link "Slack" [ref=f38e183] [cursor=pointer]:
+                  - /url: https://attio.com/apps/slack
+              - listitem [ref=f38e185]:
+                - link "Outreach" [ref=f38e186] [cursor=pointer]:
+                  - /url: https://attio.com/apps/outreach
+              - listitem [ref=f38e188]:
+                - link "Mixmax" [ref=f38e189] [cursor=pointer]:
+                  - /url: https://attio.com/apps/mixmax
+              - listitem [ref=f38e191]:
+                - link "Typeform" [ref=f38e192] [cursor=pointer]:
+                  - /url: https://attio.com/apps/typeform
+              - listitem [ref=f38e194]:
+                - link "Zapier" [ref=f38e195] [cursor=pointer]:
+                  - /url: https://attio.com/apps/zapier
+          - generic [ref=f38e197]:
+            - heading "Resources" [level=2] [ref=f38e199]
+            - list [ref=f38e200]:
+              - listitem [ref=f38e201]:
+                - link "Startup program" [ref=f38e202] [cursor=pointer]:
+                  - /url: /startups
+              - listitem [ref=f38e204]:
+                - link "Help center" [ref=f38e205] [cursor=pointer]:
+                  - /url: /help
+              - listitem [ref=f38e207]:
+                - link "Developers" [ref=f38e208] [cursor=pointer]:
+                  - /url: https://docs.attio.com/
+              - listitem [ref=f38e212]:
+                - link "System status" [ref=f38e213] [cursor=pointer]:
+                  - /url: https://status.attio.com/
+              - listitem [ref=f38e217]:
+                - link "Hire an expert" [ref=f38e218] [cursor=pointer]:
+                  - /url: /experts
+              - listitem [ref=f38e220]:
+                - link "Downloads" [ref=f38e221] [cursor=pointer]:
+                  - /url: /download
+              - listitem [ref=f38e223]:
+                - link "Trust Center" [ref=f38e224] [cursor=pointer]:
+                  - /url: https://trust.attio.com/
+      - generic [ref=f38e230]:
+        - generic [ref=f38e231]:
+          - link "Attio on LinkedIn" [ref=f38e232] [cursor=pointer]:
+            - /url: https://linkedin.com/company/attio
+          - link "Attio on X" [ref=f38e235] [cursor=pointer]:
+            - /url: https://twitter.com/attio
+          - link "Attio on Dribbble" [ref=f38e238] [cursor=pointer]:
+            - /url: https://dribbble.com/attio
+          - link "Attio on YouTube" [ref=f38e241] [cursor=pointer]:
+            - /url: https://www.youtube.com/@attioCRM
+        - generic [ref=f38e244]:
+          - paragraph [ref=f38e245]: © 2026 Attio Ltd. All rights reserved.
+          - generic [ref=f38e246]:
+            - link "Services Agreement" [ref=f38e247] [cursor=pointer]:
+              - /url: /legal/services-agreement
+            - link "Privacy Policy" [ref=f38e248] [cursor=pointer]:
+              - /url: /legal/privacy
+            - link "LLMs" [ref=f38e249] [cursor=pointer]:
+              - /url: https://attio.com/llms.txt
+            - button "Cookie settings" [ref=f38e250] [cursor=pointer]
+            - link "Your Privacy Choices" [ref=f38e251] [cursor=pointer]:
+              - /url: /privacy-preferences
+  - region "Notifications alt+T"
+  - alert [ref=f38e255]

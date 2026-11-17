@@ -1,0 +1,1046 @@
+- generic [active] [ref=f18e1]:
+  - generic [ref=f18e3]:
+    - complementary "Announcement" [ref=f18e4]:
+      - generic [ref=f18e6]:
+        - paragraph [ref=f18e7]:
+          - text: OpenRouter is now part of Stripe. Access, secure, and govern your AI workloads across every major model and provider.
+          - link [ref=f18e8] [cursor=pointer]:
+            - /url: https://openrouter.ai/
+            - text: Learn more
+            - generic [ref=f18e9]:
+              - text: ⁠
+              - generic [ref=f18e10]: ⁠
+        - button "Dismiss announcement" [ref=f18e16] [cursor=pointer]
+    - banner [ref=f18e19]:
+      - navigation [ref=f18e21]:
+        - link "Stripe homepage" [ref=f18e22] [cursor=pointer]:
+          - /url: /
+          - img "Stripe logo" [ref=f18e23]
+        - list [ref=f18e26]:
+          - listitem [ref=f18e27]:
+            - button "Products" [ref=f18e28] [cursor=pointer]
+          - listitem [ref=f18e32]:
+            - button "Solutions" [ref=f18e33] [cursor=pointer]
+          - listitem [ref=f18e37]:
+            - button "Developers" [ref=f18e38] [cursor=pointer]
+          - listitem [ref=f18e42]:
+            - button "Resources" [ref=f18e43] [cursor=pointer]
+          - listitem [ref=f18e47]:
+            - link "Pricing" [ref=f18e48] [cursor=pointer]:
+              - /url: /pricing
+        - generic: ⁠
+        - list:
+          - listitem [ref=f18e49]:
+            - link "Sign in" [ref=f18e50] [cursor=pointer]:
+              - /url: https://dashboard.stripe.com/login
+              - img:
+                - generic: Sign in
+          - listitem [ref=f18e52]:
+            - link [ref=f18e53] [cursor=pointer]:
+              - /url: /contact/sales
+              - text: Contact sales
+              - generic [ref=f18e54]: ⁠
+    - main [ref=f18e60]:
+      - generic [ref=f18e61]:
+        - generic [ref=f18e63]:
+          - generic [aria-hidden] [ref=f18e64]:
+            - text: "Global GDP running on Stripe:"
+            - generic [ref=f18e66]:
+              - generic [ref=f18e67]: "1"
+              - generic [ref=f18e68]: .
+              - generic [ref=f18e69]: "7"
+              - generic [ref=f18e70]: "5"
+              - generic [ref=f18e71]: "0"
+              - generic [ref=f18e72]: "8"
+              - generic [ref=f18e73]: "7"
+              - generic [ref=f18e74]: "1"
+              - generic [ref=f18e75]: "6"
+              - generic [ref=f18e76]: "9"
+              - generic [ref=f18e77]: "%"
+          - heading [level=1] [ref=f18e78]:
+            - emphasis [ref=f18e79]: Financial infrastructure to grow your revenue.
+            - generic [ref=f18e80]:
+              - text: Accept payments, handle business banking,
+              - superscript [ref=f18e81]: "1"
+              - text: and implement custom revenue models—from your first transaction to your billionth.
+          - heading [level=1] [aria-hidden] [ref=f18e82]:
+            - emphasis [ref=f18e83]: Financial infrastructure to grow your revenue.
+            - generic [ref=f18e84]:
+              - text: Accept payments, handle business banking,
+              - superscript [ref=f18e85]: "1"
+              - text: and implement custom revenue models—from your first transaction to your billionth.
+          - generic [ref=f18e86]:
+            - link [ref=f18e87] [cursor=pointer]:
+              - /url: https://dashboard.stripe.com/register
+              - text: Get started
+              - generic [ref=f18e88]: ⁠
+            - link "Sign up with Google" [ref=f18e94] [cursor=pointer]:
+              - /url: https://dashboard.stripe.com/login/oauth/google/init
+        - list [ref=f18e103]:
+          - listitem [ref=f18e104]:
+            - link [ref=f18e105] [cursor=pointer]:
+              - /url: /newsroom/news/stripe-openai-instant-checkout
+              - img "OpenAI" [ref=f18e107]
+          - listitem [ref=f18e110]:
+            - link [ref=f18e111] [cursor=pointer]:
+              - /url: /customers/amazon
+              - img "Amazon" [ref=f18e113]
+          - listitem [ref=f18e118]:
+            - link [ref=f18e119] [cursor=pointer]:
+              - /url: /newsroom/news/nvidia-collaboration-with-stripe
+              - img "Nvidia" [ref=f18e121]
+          - listitem [ref=f18e128]:
+            - link [ref=f18e129] [cursor=pointer]:
+              - /url: /newsroom/news/stripe-ford-agreement
+              - img "Ford" [ref=f18e131]
+          - listitem [ref=f18e137]:
+            - img "Coinbase" [ref=f18e139]
+          - listitem [ref=f18e142]:
+            - link [ref=f18e143] [cursor=pointer]:
+              - /url: /newsroom/news/google-and-stripe
+              - img "Google" [ref=f18e145]
+          - listitem [ref=f18e152]:
+            - link [ref=f18e153] [cursor=pointer]:
+              - /url: /customers/shopify
+              - img "Shopify" [ref=f18e155]
+          - listitem [ref=f18e161]:
+            - link [ref=f18e162] [cursor=pointer]:
+              - /url: /customers/mindbody
+              - img "Mindbody" [ref=f18e164]
+          - listitem [ref=f18e167]:
+            - img "MetLife" [ref=f18e169]
+          - listitem [ref=f18e175]:
+            - link [ref=f18e176] [cursor=pointer]:
+              - /url: /customers/ramp
+              - img "Ramp" [ref=f18e178]
+          - listitem [ref=f18e182]:
+            - img "Marriott" [ref=f18e184]
+          - listitem [ref=f18e188]:
+            - link [ref=f18e189] [cursor=pointer]:
+              - /url: /customers/figma
+              - img "Figma" [ref=f18e191]
+          - listitem [ref=f18e194]:
+            - link [ref=f18e195] [cursor=pointer]:
+              - /url: /customers/woo
+              - img "WooCommerce" [ref=f18e197]
+          - listitem [ref=f18e200]:
+            - link [ref=f18e201] [cursor=pointer]:
+              - /url: /customers/vercel
+              - img "Vercel" [ref=f18e203]
+          - listitem [ref=f18e206]:
+            - link [ref=f18e207] [cursor=pointer]:
+              - /url: /newsroom/news/stripe-and-uber
+              - img "Uber" [ref=f18e209]
+          - listitem [ref=f18e212]:
+            - link [ref=f18e213] [cursor=pointer]:
+              - /url: /customers/anthropic
+              - img "Anthropic" [ref=f18e215]
+          - listitem [ref=f18e223]:
+            - link [ref=f18e224] [cursor=pointer]:
+              - /url: /customers/brightwheel
+              - img "Brightwheel" [ref=f18e226]
+          - listitem [ref=f18e237]:
+            - link [ref=f18e238] [cursor=pointer]:
+              - /url: /customers/cursor
+              - img "Cursor" [ref=f18e240]
+          - listitem [ref=f18e248]:
+            - link [ref=f18e249] [cursor=pointer]:
+              - /url: /newsroom/news/stripe-openai-instant-checkout
+              - img "OpenAI" [ref=f18e251]
+          - listitem [ref=f18e254]:
+            - link [ref=f18e255] [cursor=pointer]:
+              - /url: /customers/amazon
+              - img "Amazon" [ref=f18e257]
+          - listitem [ref=f18e262]:
+            - link [ref=f18e263] [cursor=pointer]:
+              - /url: /newsroom/news/nvidia-collaboration-with-stripe
+              - img "Nvidia" [ref=f18e265]
+          - listitem [ref=f18e272]:
+            - link [ref=f18e273] [cursor=pointer]:
+              - /url: /newsroom/news/stripe-ford-agreement
+              - img "Ford" [ref=f18e275]
+          - listitem [ref=f18e281]:
+            - img "Coinbase" [ref=f18e283]
+          - listitem [ref=f18e286]:
+            - link [ref=f18e287] [cursor=pointer]:
+              - /url: /newsroom/news/google-and-stripe
+              - img "Google" [ref=f18e289]
+          - listitem [ref=f18e296]:
+            - link [ref=f18e297] [cursor=pointer]:
+              - /url: /customers/shopify
+              - img "Shopify" [ref=f18e299]
+          - listitem [ref=f18e305]:
+            - link [ref=f18e306] [cursor=pointer]:
+              - /url: /customers/mindbody
+              - img "Mindbody" [ref=f18e308]
+          - listitem [ref=f18e311]:
+            - img "MetLife" [ref=f18e313]
+          - listitem [ref=f18e319]:
+            - link [ref=f18e320] [cursor=pointer]:
+              - /url: /customers/ramp
+              - img "Ramp" [ref=f18e322]
+          - listitem [ref=f18e326]:
+            - img "Marriott" [ref=f18e328]
+          - listitem [ref=f18e332]:
+            - link [ref=f18e333] [cursor=pointer]:
+              - /url: /customers/figma
+              - img "Figma" [ref=f18e335]
+          - listitem [ref=f18e338]:
+            - link [ref=f18e339] [cursor=pointer]:
+              - /url: /customers/woo
+              - img "WooCommerce" [ref=f18e341]
+          - listitem [ref=f18e344]:
+            - link [ref=f18e345] [cursor=pointer]:
+              - /url: /customers/vercel
+              - img "Vercel" [ref=f18e347]
+          - listitem [ref=f18e350]:
+            - link [ref=f18e351] [cursor=pointer]:
+              - /url: /newsroom/news/stripe-and-uber
+              - img "Uber" [ref=f18e353]
+          - listitem [ref=f18e356]:
+            - link [ref=f18e357] [cursor=pointer]:
+              - /url: /customers/anthropic
+              - img "Anthropic" [ref=f18e359]
+          - listitem [ref=f18e367]:
+            - link [ref=f18e368] [cursor=pointer]:
+              - /url: /customers/brightwheel
+              - img "Brightwheel" [ref=f18e370]
+          - listitem [ref=f18e381]:
+            - link [ref=f18e382] [cursor=pointer]:
+              - /url: /customers/cursor
+              - img "Cursor" [ref=f18e384]
+      - generic [ref=f18e393]:
+        - generic [ref=f18e394]:
+          - heading "Flexible solutions for every business model." [level=2] [ref=f18e395]
+          - paragraph [ref=f18e396]: Grow your business with a comprehensive set of payments and financial tools⁠—⁠designed to work individually or together.
+        - generic [ref=f18e399]:
+          - button "Accept and optimize payments globally—online and in person" [ref=f18e400] [cursor=pointer]:
+            - generic:
+              - heading "Accept and optimize payments globally—online and in person" [level=3]
+          - button "Enable any billing model" [ref=f18e401] [cursor=pointer]:
+            - generic:
+              - heading "Enable any billing model" [level=3]
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - img "Usage-based billing panel for a Pro plan showing a token cost and usage meter, and a bar chart with the number of tokens used over the last 30 days.":
+                        - generic [aria-hidden]:
+                          - generic:
+                            - generic:
+                              - generic:
+                                - generic:
+                                  - generic: Pro Plan
+                                  - generic: Billed monthly
+                              - generic:
+                                - generic: Tokens
+                                - generic: $0.01 per 1,000 units
+                              - generic: Usage meter
+                        - generic [aria-hidden]:
+                          - generic:
+                            - generic:
+                              - generic: Tokens used in the last 30 days
+                              - generic: 1,500,000,000
+          - button "Monetize through agentic commerce" [ref=f18e402] [cursor=pointer]:
+            - generic:
+              - heading "Monetize through agentic commerce" [level=3]
+          - button "Create a card issuing program" [ref=f18e403] [cursor=pointer]:
+            - generic:
+              - heading "Create a card issuing program" [level=3]
+          - button "Access borderless money movement with stablecoins and crypto" [ref=f18e404] [cursor=pointer]:
+            - generic:
+              - heading "Access borderless money movement with stablecoins and crypto" [level=3]
+          - button "Embed payments in your platform" [ref=f18e405] [cursor=pointer]:
+            - generic:
+              - heading "Embed payments in your platform" [level=3]
+      - generic [ref=f18e411]:
+        - generic [ref=f18e412]:
+          - generic [ref=f18e413]: Building the economic infrastructure for AI
+          - link [ref=f18e414] [cursor=pointer]:
+            - /url: /sessions/2026?utm_medium=owned-surfaces&utm_source=9cb9&utm_campaign=GLOBAL_4301&utm_content=8a70&utm_term=5a728d3d167c
+            - text: Watch now
+            - generic [ref=f18e415]: ⁠
+        - img "Stripe Sessions logo" [ref=f18e422]
+      - generic [ref=f18e429]:
+        - heading "The backbone of global commerce" [level=2] [ref=f18e430]
+        - generic [ref=f18e431]:
+          - generic [ref=f18e432] [cursor=pointer]:
+            - button [ref=f18e433]:
+              - paragraph [ref=f18e434]: 135+
+            - generic [aria-hidden] [ref=f18e435]: currencies and payment methods supported
+          - generic [ref=f18e436] [cursor=pointer]:
+            - button [ref=f18e437]:
+              - paragraph [ref=f18e438]: $1.9T
+            - generic [aria-hidden] [ref=f18e439]: in payments volume processed in 2025
+          - generic [ref=f18e440] [cursor=pointer]:
+            - button [ref=f18e441]:
+              - paragraph [ref=f18e442]: 99.999%
+            - generic [ref=f18e443]:
+              - link "historical uptime":
+                - /url: https://status.stripe.com
+              - text: for Stripe services
+          - generic [ref=f18e444] [cursor=pointer]:
+            - button [ref=f18e445]:
+              - paragraph [ref=f18e446]: 200M+
+            - generic [aria-hidden] [ref=f18e447]: active subscriptions managed on Stripe Billing
+      - generic [ref=f18e450]:
+        - generic [ref=f18e451]:
+          - heading "Powering businesses of all sizes." [level=2] [ref=f18e452]
+          - paragraph [ref=f18e453]: Run your business on a reliable platform that adapts to your needs.
+        - separator [ref=f18e454]
+        - generic [ref=f18e455]:
+          - generic [ref=f18e456]:
+            - generic [ref=f18e457]:
+              - generic [ref=f18e458]:
+                - heading "Transform your enterprise with agile financial infrastructure" [level=3] [ref=f18e459]
+                - link [ref=f18e461] [cursor=pointer]:
+                  - /url: /enterprise
+                  - text: Stripe for enterprises
+                  - generic [ref=f18e462]: ⁠
+              - paragraph [ref=f18e468]: 50% of Fortune 100 companies have used Stripe to grow their businesses—from expanding internationally to reimagining the customer experience.
+            - generic [ref=f18e469]:
+              - generic [ref=f18e470]:
+                - generic [ref=f18e471]:
+                  - button [expanded] [ref=f18e477]:
+                    - heading "Hertz unifies commerce with Stripe." [level=3] [ref=f18e478]
+                  - link "Read Hertz's story" [ref=f18e480] [cursor=pointer]:
+                    - /url: /customers/hertz
+                    - generic [ref=f18e482]:
+                      - generic [ref=f18e483]: Read the story
+                      - generic [ref=f18e484]: ⁠
+                - region "Hertz unifies commerce with Stripe." [ref=f18e493]:
+                  - img "Aerial view of a street intersection where the crosswalks form a slanted parallelogram, imitating the Stripe logo." [ref=f18e496]
+                  - generic [ref=f18e497]:
+                    - generic [ref=f18e499]:
+                      - paragraph [ref=f18e500]: "160"
+                      - text: countries
+                    - generic [ref=f18e502]:
+                      - paragraph [ref=f18e503]: 11K+
+                      - text: locations globally
+                    - generic [ref=f18e505]:
+                      - paragraph [ref=f18e506]: Products used
+                      - text: Payments, Terminal, Connect, Radar, and Stripe Sigma
+                  - text: ⁠
+              - generic [ref=f18e507]:
+                - generic [ref=f18e508] [cursor=pointer]:
+                  - button [ref=f18e513]:
+                    - heading "URBN consolidates $5 billion in online and in-store revenue onto Stripe." [level=3] [ref=f18e514]
+                  - link "Read URBN's story" [ref=f18e516]:
+                    - /url: /customers/urbn
+                    - generic [ref=f18e518]:
+                      - generic [ref=f18e519]: Read the story
+                      - generic [ref=f18e520]: ⁠
+                - region "URBN consolidates $5 billion in online and in-store revenue onto Stripe.":
+                  - img "Exterior view of a clothing boutique with a large window display showcasing garments, where the window frame forms Stripe's parallelogram logo." [ref=f18e531]
+                  - generic [ref=f18e532]:
+                    - generic [ref=f18e534]:
+                      - paragraph [ref=f18e535]: 5+
+                      - text: consumer brands in retailer portfolio
+                    - generic [ref=f18e537]:
+                      - paragraph [ref=f18e538]: 700+
+                      - text: store locations
+                    - generic [ref=f18e540]:
+                      - paragraph [ref=f18e541]: Products used
+                      - text: Payments, Terminal, Connect, Stripe Sigma, Radar, and Link
+                  - text: ⁠
+              - generic [ref=f18e542]:
+                - generic [ref=f18e543] [cursor=pointer]:
+                  - button [ref=f18e549]:
+                    - heading "Instacart powers online grocery delivery with Stripe." [level=3] [ref=f18e550]
+                  - link "Read Instacart's story" [ref=f18e552]:
+                    - /url: /customers/instacart
+                    - generic [ref=f18e554]:
+                      - generic [ref=f18e555]: Read the story
+                      - generic [ref=f18e556]: ⁠
+                - region "Instacart powers online grocery delivery with Stripe.":
+                  - img "Overhead view of a door stoop with a grocery delivery bag containing flowers, bread, olive oil, and produce, where the bag's shape forms Stripe's parallelogram logo." [ref=f18e567]
+                  - generic [ref=f18e568]:
+                    - generic [ref=f18e570]:
+                      - paragraph [ref=f18e571]: 600K+
+                      - text: shoppers
+                    - generic [ref=f18e573]:
+                      - paragraph [ref=f18e574]: 1.8K
+                      - text: retail partners across nearly 100K stores
+                    - generic [ref=f18e576]:
+                      - paragraph [ref=f18e577]: Products used
+                      - text: Payments, Connect, Data Pipeline, and Issuing
+                  - text: ⁠
+              - generic [ref=f18e578]:
+                - generic [ref=f18e579] [cursor=pointer]:
+                  - button [ref=f18e587]:
+                    - heading "Le Monde improves local and international payments with Stripe." [level=3] [ref=f18e588]
+                  - link "Read LeMonde's story" [ref=f18e590]:
+                    - /url: /customers/le-monde
+                    - generic [ref=f18e592]:
+                      - generic [ref=f18e593]: Read the story
+                      - generic [ref=f18e594]: ⁠
+                - region "Le Monde improves local and international payments with Stripe.":
+                  - img "Street view of a traditional Parisian newspaper kiosk with yellow-framed windows displaying publications, where the window frame forms Stripe's parallelogram logo." [ref=f18e605]
+                  - generic [ref=f18e606]:
+                    - generic [ref=f18e608]:
+                      - paragraph [ref=f18e609]: 100%
+                      - text: of digital and print payments powered by Stripe
+                    - generic [ref=f18e611]:
+                      - paragraph [ref=f18e612]: Less than 3 months
+                      - text: to implement and go live
+                    - generic [ref=f18e614]:
+                      - paragraph [ref=f18e615]: Products used
+                      - text: Payments, Stripe Sigma, and Radar
+                  - text: ⁠
+            - generic [ref=f18e616]:
+              - generic [ref=f18e617]: Realize value faster with dedicated experts
+              - generic [ref=f18e618]:
+                - generic [ref=f18e619]:
+                  - generic [ref=f18e626]:
+                    - heading "Professional services." [level=4] [ref=f18e627]
+                    - paragraph [ref=f18e628]: Get tailored guidance from Stripe on implementation, complex integrations, or major migrations.
+                  - link [ref=f18e630] [cursor=pointer]:
+                    - /url: /professional-services
+                    - text: View services
+                    - generic [ref=f18e631]:
+                      - text: ⁠
+                      - generic [ref=f18e632]: ⁠
+                - generic [ref=f18e638]:
+                  - generic [ref=f18e644]:
+                    - heading "Stripe-certified experts." [level=4] [ref=f18e645]
+                    - paragraph [ref=f18e646]: Work with a Stripe consulting partner that can integrate and deploy Stripe solutions on your behalf.
+                  - link [ref=f18e648] [cursor=pointer]:
+                    - /url: /partners
+                    - text: View partners
+                    - generic [ref=f18e649]:
+                      - text: ⁠
+                      - generic [ref=f18e650]: ⁠
+                - generic [ref=f18e656]:
+                  - generic [ref=f18e662]:
+                    - heading "Support plans." [level=4] [ref=f18e663]
+                    - paragraph [ref=f18e664]: Receive ongoing assistance and day-to-day support for technical questions with tiered plans based on your needs.
+                  - link [ref=f18e666] [cursor=pointer]:
+                    - /url: /support-plans
+                    - text: View plans
+                    - generic [ref=f18e667]:
+                      - text: ⁠
+                      - generic [ref=f18e668]: ⁠
+          - generic [ref=f18e674]:
+            - generic [ref=f18e675]:
+              - generic [ref=f18e676]:
+                - heading "Build a foundation for your startup that enables faster growth" [level=3] [ref=f18e677]
+                - link [ref=f18e679] [cursor=pointer]:
+                  - /url: /startups
+                  - text: Stripe for startups
+                  - generic [ref=f18e680]: ⁠
+              - paragraph [ref=f18e686]: From stablecoin pioneers to 88% of the Forbes AI 50, Stripe helps startups build what’s next on easy-to-integrate financial infrastructure.
+            - region "Customer stories" [ref=f18e687]:
+              - group [ref=f18e688]:
+                - button "Previous customer story" [disabled] [ref=f18e689]
+                - button "Next customer story" [ref=f18e692] [cursor=pointer]
+              - list [ref=f18e696]:
+                - listitem:
+                  - link [ref=f18e698] [cursor=pointer]:
+                    - /url: /customers/lovable
+                    - generic:
+                      - img "Lovable logo"
+                    - heading "Lovable grows into a vibe-coding juggernaut with Stripe." [level=4] [ref=f18e700]
+                    - generic [ref=f18e701]:
+                      - text: Read Lovable’s story
+                      - generic [ref=f18e702]:
+                        - text: ⁠
+                        - generic [ref=f18e703]: ⁠
+                - listitem:
+                  - link [ref=f18e710] [cursor=pointer]:
+                    - /url: /customers/gamma
+                    - generic:
+                      - img "Gamma logo"
+                    - heading "Gamma expands to $100M ARR and 70 million users with Stripe." [level=4] [ref=f18e712]
+                    - generic [ref=f18e713]:
+                      - text: Read Gamma’s story
+                      - generic [ref=f18e714]:
+                        - text: ⁠
+                        - generic [ref=f18e715]: ⁠
+                - listitem:
+                  - link [ref=f18e722] [cursor=pointer]:
+                    - /url: /customers/runway
+                    - generic:
+                      - img "Runway logo"
+                    - heading "Runway protects developer time with no-code solutions from Stripe." [level=4] [ref=f18e724]
+                    - generic [ref=f18e725]:
+                      - text: Read Runway’s story
+                      - generic [ref=f18e726]:
+                        - text: ⁠
+                        - generic [ref=f18e727]: ⁠
+                - listitem:
+                  - link [ref=f18e734] [cursor=pointer]:
+                    - /url: /customers/supabase
+                    - generic:
+                      - img "Supabase logo"
+                    - heading "Supabase delivers its backend-as-a-service to 150 countries with Stripe." [level=4] [ref=f18e736]
+                    - generic [ref=f18e737]:
+                      - text: Read Supabase’s story
+                      - generic [ref=f18e738]:
+                        - text: ⁠
+                        - generic [ref=f18e739]: ⁠
+                - listitem:
+                  - link [ref=f18e746] [cursor=pointer]:
+                    - /url: /customers/linear
+                    - generic:
+                      - img "Linear logo"
+                    - heading "Linear partners with Stripe to handle billing and payments." [level=4] [ref=f18e748]
+                    - generic [ref=f18e749]:
+                      - text: Read Linear’s story
+                      - generic [ref=f18e750]:
+                        - text: ⁠
+                        - generic [ref=f18e751]: ⁠
+                - listitem:
+                  - link [ref=f18e758] [cursor=pointer]:
+                    - /url: /customers/elevenlabs
+                    - generic:
+                      - img "ElevenLabs logo"
+                    - heading "ElevenLabs grows into a $3B AI audio leader with Stripe." [level=4] [ref=f18e760]
+                    - generic [ref=f18e761]:
+                      - text: Watch the video
+                      - generic [ref=f18e762]:
+                        - text: ⁠
+                        - generic [ref=f18e763]: ⁠
+                - listitem:
+                  - link [ref=f18e770] [cursor=pointer]:
+                    - /url: /customers/browserbase
+                    - generic:
+                      - img "Browserbase logo"
+                    - heading "Browserbase offers usage-based billing for an AI agent browser with Stripe." [level=4] [ref=f18e772]
+                    - generic [ref=f18e773]:
+                      - text: Read Browserbase’s story
+                      - generic [ref=f18e774]:
+                        - text: ⁠
+                        - generic [ref=f18e775]: ⁠
+                - listitem:
+                  - link [ref=f18e782] [cursor=pointer]:
+                    - /url: /customers/decagon
+                    - generic:
+                      - img "Decagon logo"
+                    - heading "Decagon decreases support costs by 65% with Stripe-integrated agents." [level=4] [ref=f18e784]
+                    - generic [ref=f18e785]:
+                      - text: Read Decagon’s story
+                      - generic [ref=f18e786]:
+                        - text: ⁠
+                        - generic [ref=f18e787]: ⁠
+            - generic [ref=f18e793]:
+              - link [ref=f18e794] [cursor=pointer]:
+                - /url: /startups#application
+                - generic [ref=f18e796]:
+                  - generic [ref=f18e797]:
+                    - heading "Stripe Startups program." [level=4] [ref=f18e798]
+                    - paragraph [ref=f18e799]: Access financial benefits, a focused community, and expert resources to help you grow your business.
+                  - generic [ref=f18e800]:
+                    - text: Apply now
+                    - generic [ref=f18e801]:
+                      - text: ⁠
+                      - generic [ref=f18e802]: ⁠
+              - link [ref=f18e809] [cursor=pointer]:
+                - /url: /atlas
+                - generic [ref=f18e811]:
+                  - generic [ref=f18e812]:
+                    - heading "Stripe Atlas." [level=4] [ref=f18e813]
+                    - paragraph [ref=f18e814]: Incorporate and get everything you need to fundraise, bank, and accept payments in two business days.
+                  - generic [ref=f18e815]:
+                    - text: Start your company
+                    - generic [ref=f18e816]:
+                      - text: ⁠
+                      - generic [ref=f18e817]: ⁠
+          - generic [ref=f18e824]:
+            - generic [ref=f18e825]:
+              - generic [ref=f18e826]:
+                - heading "Make your SaaS platform a complete financial operating system" [level=3] [ref=f18e827]
+                - link [ref=f18e829] [cursor=pointer]:
+                  - /url: /use-cases/platforms
+                  - text: Stripe for platforms
+                  - generic [ref=f18e830]: ⁠
+              - paragraph [ref=f18e836]: From the Fortune 100 to the Forbes Cloud 100, vertical SaaS platforms use Stripe to expand their product offerings with embedded payments and financial services.
+            - generic [ref=f18e841]:
+              - generic [ref=f18e842]:
+                - generic [ref=f18e847]:
+                  - heading "Get to market faster." [level=4] [ref=f18e848]
+                  - paragraph [ref=f18e849]: Launch and scale payments products with lower operational overhead using embedded components and no-code tools.
+                - link [ref=f18e851] [cursor=pointer]:
+                  - /url: /guides/best-practices-for-launching-and-scaling-platform-payments
+                  - text: Read the guide
+                  - generic [ref=f18e852]:
+                    - text: ⁠
+                    - generic [ref=f18e853]: ⁠
+              - generic [ref=f18e859]:
+                - generic [ref=f18e863]:
+                  - heading "Grow new lines of revenue." [level=4] [ref=f18e864]
+                  - paragraph [ref=f18e865]: Monetize platform transactions—including payments, card interchange, and financing fees.
+                - link [ref=f18e867] [cursor=pointer]:
+                  - /url: /guides/introduction-to-monetizing-payments
+                  - text: Read the guide
+                  - generic [ref=f18e868]:
+                    - text: ⁠
+                    - generic [ref=f18e869]: ⁠
+              - generic [ref=f18e875]:
+                - generic [ref=f18e879]:
+                  - heading "Manage platform risk." [level=4] [ref=f18e880]
+                  - paragraph [ref=f18e881]: Stay ahead of global regulations with tools for compliance, credit risk, fraud prevention, and account security.
+                - link [ref=f18e883] [cursor=pointer]:
+                  - /url: /guides/introduction-to-risk-management
+                  - text: Read the guide
+                  - generic [ref=f18e884]:
+                    - text: ⁠
+                    - generic [ref=f18e885]: ⁠
+            - generic [ref=f18e891]:
+              - generic [ref=f18e893]:
+                - generic [ref=f18e894]:
+                  - generic [ref=f18e896]: With Stripe, we have a global technology partner to help our customers—from Canadian yoga studios to British boxing classes—keep growing and evolving in a new wellness world.
+                  - generic [ref=f18e897]: Kurtis Moyer, Lead Product Manager of Payments, Mindbody
+                  - link [ref=f18e898] [cursor=pointer]:
+                    - /url: /customers/mindbody
+                    - text: Read the story
+                    - generic [ref=f18e899]:
+                      - text: ⁠
+                      - generic [ref=f18e900]: ⁠
+                - generic [ref=f18e906]:
+                  - generic [ref=f18e908]: Without Stripe, it would have taken significant time and engineering effort to offer these resources to our customers. The financial infrastructure Stripe offers is incredibly valuable to Jobber, and we look forward to seeing what comes next.
+                  - generic [ref=f18e909]: Laura Collinson, Director of Fintech, Jobber
+                  - link [ref=f18e910] [cursor=pointer]:
+                    - /url: /customers/jobber
+                    - text: Read the story
+                    - generic [ref=f18e911]:
+                      - text: ⁠
+                      - generic [ref=f18e912]: ⁠
+                - generic [ref=f18e918]:
+                  - generic [ref=f18e920]: Stripe makes the subscriptions and payment piece really easy for everyone involved. And that helps us make it easy for writers and other creators to do the work they want to do on Substack and get paid for it.
+                  - generic [ref=f18e921]: Seth McMillan, Engineering Manager, Substack
+                  - link [ref=f18e922] [cursor=pointer]:
+                    - /url: /customers/substack
+                    - text: Read the story
+                    - generic [ref=f18e923]:
+                      - text: ⁠
+                      - generic [ref=f18e924]: ⁠
+                - generic [ref=f18e930]:
+                  - generic [ref=f18e932]: Stripe offers an enterprise-grade infrastructure that puts our customers on the cutting edge of modern payments technology. The combination of Terminal and Connect is a powerful integrated solution.
+                  - generic [ref=f18e933]: Dax Dasilva, Founder and CEO, Lightspeed
+                  - link [ref=f18e934] [cursor=pointer]:
+                    - /url: /customers/lightspeed-terminal
+                    - text: Read the story
+                    - generic [ref=f18e935]:
+                      - text: ⁠
+                      - generic [ref=f18e936]: ⁠
+              - generic [ref=f18e946]:
+                - button "Show testimonial from Mindbody" [ref=f18e947]
+                - button "Show testimonial from Jobber" [ref=f18e952] [cursor=pointer]
+                - button "Show testimonial from Substack" [ref=f18e957] [cursor=pointer]
+                - button "Show testimonial from Lightspeed" [ref=f18e963] [cursor=pointer]
+      - generic [ref=f18e970]:
+        - generic [ref=f18e971]:
+          - generic [ref=f18e972]:
+            - heading "Reliable, extensible infrastructure for every stack." [level=2] [ref=f18e973]
+            - paragraph [ref=f18e974]: Adapt Stripe to your business needs with flexible integration options.
+          - generic [ref=f18e975]:
+            - link [ref=f18e976] [cursor=pointer]:
+              - /url: https://docs.stripe.com/development
+              - text: View developer docs
+              - generic [ref=f18e977]: ⁠
+            - link "View Stripe’s GitHub" [ref=f18e983] [cursor=pointer]:
+              - /url: https://github.com/stripe
+        - separator [ref=f18e984]
+        - generic [ref=f18e985]:
+          - generic [ref=f18e987]:
+            - heading "Connect to existing systems." [level=3] [ref=f18e988]
+            - paragraph [ref=f18e989]: Orchestrate payments across multiple processors, build custom workflows, and connect to third parties using APIs, partner apps, or prebuilt integrations.
+          - generic [ref=f18e991]:
+            - generic [ref=f18e992]:
+              - heading "Scale with confidence." [level=3] [ref=f18e993]
+              - paragraph [ref=f18e994]: Handle thousands of transactions per second with consistent speed and reliability, even during peak traffic periods.
+            - generic [ref=f18e995]:
+              - generic [ref=f18e996]:
+                - heading "500M+" [level=4] [ref=f18e997]
+                - paragraph [ref=f18e998]: API requests per day
+              - generic [ref=f18e999]:
+                - heading "10K+" [level=4] [ref=f18e1000]
+                - paragraph [ref=f18e1001]: API requests per second
+              - generic [ref=f18e1002]:
+                - heading "150K+" [level=4] [ref=f18e1003]
+                - paragraph [ref=f18e1004]: transactions per minute
+          - generic [ref=f18e1005]:
+            - generic [ref=f18e1006]:
+              - heading "Choose an integration path." [level=3] [ref=f18e1007]
+              - paragraph [ref=f18e1008]: With AI-powered support, rich documentation, and built-in debugging tools, you can quickly get started with the best option for your business.
+            - generic [ref=f18e1009]:
+              - generic [ref=f18e1010]:
+                - generic [ref=f18e1013]:
+                  - heading "Don’t code?" [level=4] [ref=f18e1014]
+                  - paragraph [ref=f18e1015]: Set up billing, take in-person payments, or share a payment link—right from the Stripe Dashboard, no code required.
+                - link [ref=f18e1017] [cursor=pointer]:
+                  - /url: https://docs.stripe.com/no-code
+                  - text: Explore no-code
+                  - generic [ref=f18e1018]:
+                    - text: ⁠
+                    - generic [ref=f18e1019]: ⁠
+              - generic [ref=f18e1025]:
+                - generic [ref=f18e1028]:
+                  - heading "Use a pre-integrated platform." [level=4] [ref=f18e1029]
+                  - paragraph [ref=f18e1030]: Browse our directory of platforms that integrate Stripe with website-building tools.
+                - link [ref=f18e1032] [cursor=pointer]:
+                  - /url: https://marketplace.stripe.com/
+                  - text: See directory
+                  - generic [ref=f18e1033]:
+                    - text: ⁠
+                    - generic [ref=f18e1034]: ⁠
+              - generic [ref=f18e1040]:
+                - generic [ref=f18e1043]:
+                  - heading "Build your own integration." [level=4] [ref=f18e1044]
+                  - paragraph [ref=f18e1045]: Use our SDKs, APIs, MCP server, and AI developer tools to build and maintain your own integration with Stripe.
+                - link [ref=f18e1047] [cursor=pointer]:
+                  - /url: https://docs.stripe.com/development
+                  - text: Get started
+                  - generic [ref=f18e1048]:
+                    - text: ⁠
+                    - generic [ref=f18e1049]: ⁠
+      - generic [ref=f18e1057]:
+        - region "What’s happening" [ref=f18e1058]:
+          - generic [ref=f18e1059]:
+            - generic [ref=f18e1060]:
+              - heading "What’s happening" [level=2] [ref=f18e1061]
+              - paragraph [ref=f18e1062]: See the latest from Stripe.
+            - group "Carousel navigation" [ref=f18e1063]:
+              - button "Previous slide" [ref=f18e1064] [cursor=pointer]
+              - button "Next slide" [ref=f18e1067] [cursor=pointer]
+          - generic [ref=f18e1072]:
+            - generic [ref=f18e1073]:
+              - generic [ref=f18e1074]:
+                - heading "Businesses on Stripe generated $1.9T in 2025." [level=3] [ref=f18e1075]
+                - paragraph [ref=f18e1076]: Our annual letter explores the trends defining the internet economy—including steeper growth for newer businesses, faster international expansion, stablecoin progress, agentic commerce, and more.
+              - link [ref=f18e1077] [cursor=pointer]:
+                - /url: /annual-updates/2025
+                - text: Read the letter
+                - generic [ref=f18e1078]: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: 150K+ users have their best day ever on Stripe.
+                - paragraph: From Black Friday through Cyber Monday 2025, Stripe processed more than $40B for businesses while maintaining a 99.9999% uptime.
+              - link:
+                - /url: /newsroom/news/bfcm2025
+                - text: See the numbers
+                - generic: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: Tidemark’s vertical and SMB SaaS benchmark report.
+                - paragraph: Learn what’s driving growth in vertical SaaS in 2025—going multiproduct, embedding fintech, and integrating AI into the core of their products.
+              - link:
+                - /url: /lp/vertical-saas-benchmark-2025?utm_medium=owned-surfaces&utm_source=33d6&utm_campaign=GLOBAL_4250&utm_content=819a&utm_term=a6a6d7b23e01
+                - text: Get the data
+                - generic: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: Shopify’s Tobi Lütke sits down with John Collison.
+                - paragraph: Hear them discuss the choices that shaped Shopify and Stripe, the future of commerce, and their advice for founders.
+              - link:
+                - /url: https://www.youtube.com/watch?v=eMSqlQMk480
+                - text: Watch video
+                - generic: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: New tools to process payments outside app stores.
+                - paragraph: New regulations mean new opportunities. Read how Stripe can help you process payments outside of the iOS and Android app stores, giving you more control and helping grow your revenue.
+              - link:
+                - /url: /use-cases/in-app-payments
+                - text: Learn how
+                - generic: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: Crypto.com partners with Stripe to enable better crypto payments.
+                - paragraph: Learn how the partnership can help you tap into a new global customer base by letting customers pay with their crypto balance directly at checkout.
+              - link:
+                - /url: /customers/crypto-com-spotlight
+                - text: View announcement
+                - generic: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: Make your products shoppable through AI platforms.
+                - paragraph: Find out how the Agentic Commerce Protocol (ACP) allows any business to accept purchases from AI platforms without requiring any major technical changes.
+              - link:
+                - /url: /blog/introducing-our-agentic-commerce-solutions
+                - text: Read more
+                - generic: ⁠
+            - generic [aria-hidden]:
+              - generic:
+                - heading [level=3]: How leading retailers unify customer experiences and drive growth.
+                - paragraph: Get insights into how other brands have unified their online and in-store experiences and optimized their checkouts for a seamless shopping experience.
+              - link:
+                - /url: /lp/how-retailers-drive-growth
+                - text: Get the report
+                - generic: ⁠
+          - generic [ref=f18e1084]: "Item 1 of 8: Businesses on Stripe generated $1.9T in 2025."
+          - text: ⁠ ⁠ ⁠ ⁠ ⁠ ⁠ ⁠ ⁠
+        - generic [ref=f18e1085]:
+          - generic [ref=f18e1086]:
+            - heading "Book of the week" [level=3] [ref=f18e1087]
+            - paragraph [ref=f18e1088]: Entrepreneurship starts with ideas.
+          - generic [ref=f18e1101]:
+            - generic [ref=f18e1102]:
+              - heading [level=4]
+            - generic [ref=f18e1103]:
+              - paragraph [ref=f18e1104]: "For more ideas on economic progress and technological advancement, see our in-house publications:"
+              - generic [ref=f18e1105]:
+                - link "Stripe Press" [ref=f18e1106] [cursor=pointer]:
+                  - /url: https://press.stripe.com/
+                - link "Works in Progress" [ref=f18e1115] [cursor=pointer]:
+                  - /url: https://worksinprogress.co/
+      - generic [ref=f18e1120]:
+        - generic [ref=f18e1121]:
+          - generic [ref=f18e1122]:
+            - generic [ref=f18e1123]: Ready to get started?
+            - paragraph [ref=f18e1124]: Create an account instantly, or contact us to design a custom package for your business.
+          - generic [ref=f18e1125]:
+            - link [ref=f18e1126] [cursor=pointer]:
+              - /url: https://dashboard.stripe.com/register
+              - text: Start now
+              - generic [ref=f18e1127]: ⁠
+            - link "Contact sales" [ref=f18e1133] [cursor=pointer]:
+              - /url: /contact/sales
+        - generic [ref=f18e1134]:
+          - generic [ref=f18e1136]:
+            - generic [ref=f18e1143]:
+              - heading "See what you’ll pay" [level=4] [ref=f18e1144]
+              - paragraph [ref=f18e1145]: Integrated per-transaction pricing with no hidden fees.
+            - link [ref=f18e1147] [cursor=pointer]:
+              - /url: /pricing
+              - text: Pricing details
+              - generic [ref=f18e1148]:
+                - text: ⁠
+                - generic [ref=f18e1149]: ⁠
+          - generic [ref=f18e1156]:
+            - generic [ref=f18e1162]:
+              - heading "Start building" [level=4] [ref=f18e1163]
+              - paragraph [ref=f18e1164]: Get up and running with Stripe in as little as 10 minutes.
+            - link [ref=f18e1166] [cursor=pointer]:
+              - /url: https://docs.stripe.com/get-started
+              - text: Integration options
+              - generic [ref=f18e1167]:
+                - text: ⁠
+                - generic [ref=f18e1168]: ⁠
+      - paragraph [ref=f18e1177]:
+        - superscript [ref=f18e1178]: "1"
+        - text: Stripe Treasury includes various distinct Stripe products. See applicable
+        - link "product terms" [ref=f18e1179] [cursor=pointer]:
+          - /url: /legal/ssa
+        - text: . Stripe is not a bank. Checking accounts are provided exclusively by Fifth Third Bank, National Association, Member FDIC. Deposits are insured through Fifth Third Bank.
+    - contentinfo [ref=f18e1180]:
+      - generic [ref=f18e1181]:
+        - generic [ref=f18e1182]:
+          - generic [ref=f18e1184]:
+            - generic [ref=f18e1185]: Products and pricing
+            - link "Pricing" [ref=f18e1186] [cursor=pointer]:
+              - /url: /pricing
+            - link "Atlas" [ref=f18e1187] [cursor=pointer]:
+              - /url: /atlas
+            - link "Authorization Boost" [ref=f18e1188] [cursor=pointer]:
+              - /url: /authorization-boost
+            - link "Billing" [ref=f18e1189] [cursor=pointer]:
+              - /url: /billing
+            - link "Capital" [ref=f18e1190] [cursor=pointer]:
+              - /url: /capital
+            - link "Capital for platforms" [ref=f18e1191] [cursor=pointer]:
+              - /url: /capital/platforms
+            - link "Checkout" [ref=f18e1192] [cursor=pointer]:
+              - /url: /payments/checkout
+            - link "Climate" [ref=f18e1193] [cursor=pointer]:
+              - /url: /climate
+            - link "Connect" [ref=f18e1194] [cursor=pointer]:
+              - /url: /connect
+            - link "Crypto" [ref=f18e1195] [cursor=pointer]:
+              - /url: /use-cases/crypto
+            - link "Crypto Onramp" [ref=f18e1196] [cursor=pointer]:
+              - /url: /crypto-onramp
+            - link "Data Pipeline" [ref=f18e1197] [cursor=pointer]:
+              - /url: /data-pipeline
+            - link "Elements" [ref=f18e1198] [cursor=pointer]:
+              - /url: /payments/elements
+            - link "Financial Connections" [ref=f18e1199] [cursor=pointer]:
+              - /url: /financial-connections
+            - link "Global Payouts" [ref=f18e1200] [cursor=pointer]:
+              - /url: /payouts
+            - link "Identity" [ref=f18e1201] [cursor=pointer]:
+              - /url: /identity
+            - link "Invoicing" [ref=f18e1202] [cursor=pointer]:
+              - /url: /invoicing
+            - link "Issuing" [ref=f18e1203] [cursor=pointer]:
+              - /url: /issuing
+            - link "Link" [ref=f18e1204] [cursor=pointer]:
+              - /url: /payments/link
+            - link "Managed Payments" [ref=f18e1205] [cursor=pointer]:
+              - /url: /managed-payments
+            - link "Payment links" [ref=f18e1206] [cursor=pointer]:
+              - /url: /payments/payment-links
+            - link "Payment methods" [ref=f18e1207] [cursor=pointer]:
+              - /url: /payments/payment-methods
+            - link "Payments" [ref=f18e1208] [cursor=pointer]:
+              - /url: /payments
+            - link "Radar" [ref=f18e1209] [cursor=pointer]:
+              - /url: /radar
+            - link "Revenue Recognition" [ref=f18e1210] [cursor=pointer]:
+              - /url: /revenue-recognition
+            - link "Stripe Sigma" [ref=f18e1211] [cursor=pointer]:
+              - /url: /sigma
+            - link "Subscriptions" [ref=f18e1212] [cursor=pointer]:
+              - /url: /billing/subscriptions
+            - link "Tax" [ref=f18e1213] [cursor=pointer]:
+              - /url: /tax
+            - link "Terminal" [ref=f18e1214] [cursor=pointer]:
+              - /url: /terminal
+            - link "Treasury" [ref=f18e1215] [cursor=pointer]:
+              - /url: /treasury
+            - link "Treasury for platforms" [ref=f18e1216] [cursor=pointer]:
+              - /url: /treasury/platforms
+            - link "Usage-based billing" [ref=f18e1217] [cursor=pointer]:
+              - /url: /billing/usage-based-billing
+          - generic [ref=f18e1218]:
+            - generic [ref=f18e1219]:
+              - generic [ref=f18e1220]: Solutions
+              - link "Enterprises" [ref=f18e1221] [cursor=pointer]:
+                - /url: /enterprise
+              - link "Startups" [ref=f18e1222] [cursor=pointer]:
+                - /url: /startups
+              - link "Agentic commerce" [ref=f18e1223] [cursor=pointer]:
+                - /url: /use-cases/agentic-commerce
+              - link "Crypto" [ref=f18e1224] [cursor=pointer]:
+                - /url: /use-cases/crypto
+              - link "Ecommerce" [ref=f18e1225] [cursor=pointer]:
+                - /url: /use-cases/ecommerce
+              - link "Embedded finance" [ref=f18e1226] [cursor=pointer]:
+                - /url: /use-cases/embedded-finance
+              - link "Finance automation" [ref=f18e1227] [cursor=pointer]:
+                - /url: /use-cases/finance-automation
+              - link "Global businesses" [ref=f18e1228] [cursor=pointer]:
+                - /url: /use-cases/global-businesses
+              - link "In-app payments" [ref=f18e1229] [cursor=pointer]:
+                - /url: /use-cases/in-app-payments
+              - link "Marketplaces" [ref=f18e1230] [cursor=pointer]:
+                - /url: /use-cases/marketplaces
+              - link "Money management" [ref=f18e1231] [cursor=pointer]:
+                - /url: /money-management/availability
+              - link "Platforms" [ref=f18e1232] [cursor=pointer]:
+                - /url: /use-cases/platforms
+              - link "SaaS" [ref=f18e1233] [cursor=pointer]:
+                - /url: /use-cases/saas
+              - link "AI companies" [ref=f18e1234] [cursor=pointer]:
+                - /url: /use-cases/ai
+              - link "Creator economy" [ref=f18e1235] [cursor=pointer]:
+                - /url: /use-cases/creator-economy
+              - link "Fintech" [ref=f18e1236] [cursor=pointer]:
+                - /url: /industries/fintech
+              - link "Gaming" [ref=f18e1237] [cursor=pointer]:
+                - /url: /industries/gaming
+              - link "Hospitality, travel, and leisure" [ref=f18e1238] [cursor=pointer]:
+                - /url: /industries/travel
+              - link "Insurance" [ref=f18e1239] [cursor=pointer]:
+                - /url: /industries/insurance
+              - link "Media and entertainment" [ref=f18e1240] [cursor=pointer]:
+                - /url: /industries/media-entertainment
+              - link "Nonprofits" [ref=f18e1241] [cursor=pointer]:
+                - /url: /industries/nonprofits
+              - link "Professional services" [ref=f18e1242] [cursor=pointer]:
+                - /url: /industries/professional-services
+              - link "Public sector" [ref=f18e1243] [cursor=pointer]:
+                - /url: /industries/public-sector
+              - link "Retail" [ref=f18e1244] [cursor=pointer]:
+                - /url: /industries/retail
+            - generic [ref=f18e1245]:
+              - generic [ref=f18e1246]: Developers
+              - link "Documentation" [ref=f18e1247] [cursor=pointer]:
+                - /url: https://docs.stripe.com/
+              - link "API reference" [ref=f18e1248] [cursor=pointer]:
+                - /url: https://docs.stripe.com/api
+              - link "API status" [ref=f18e1249] [cursor=pointer]:
+                - /url: https://status.stripe.com/
+              - link "API changelog" [ref=f18e1250] [cursor=pointer]:
+                - /url: https://docs.stripe.com/changelog
+              - link "Libraries and SDKs" [ref=f18e1251] [cursor=pointer]:
+                - /url: https://docs.stripe.com/development
+              - link "Stripe Projects" [ref=f18e1252] [cursor=pointer]:
+                - /url: https://docs.stripe.com/projects
+              - link "Developer blog" [ref=f18e1253] [cursor=pointer]:
+                - /url: https://stripe.dev/
+          - generic [ref=f18e1254]:
+            - generic [ref=f18e1255]:
+              - generic [ref=f18e1256]: Integrations and custom solutions
+              - link "Stripe App Marketplace" [ref=f18e1257] [cursor=pointer]:
+                - /url: https://marketplace.stripe.com/
+              - link "Stripe Partner ecosystem" [ref=f18e1258] [cursor=pointer]:
+                - /url: /partners
+              - link "Professional services" [ref=f18e1259] [cursor=pointer]:
+                - /url: /professional-services
+            - generic [ref=f18e1260]:
+              - generic [ref=f18e1261]: Resources
+              - link "Product roadmap" [ref=f18e1262] [cursor=pointer]:
+                - /url: /roadmap
+              - link "Guides" [ref=f18e1263] [cursor=pointer]:
+                - /url: /guides
+              - link "Customer stories" [ref=f18e1264] [cursor=pointer]:
+                - /url: /customers
+              - link "Blog" [ref=f18e1265] [cursor=pointer]:
+                - /url: /blog
+              - link "Community" [ref=f18e1266] [cursor=pointer]:
+                - /url: https://stripecommunity.com/
+              - link "Sessions annual conference" [ref=f18e1267] [cursor=pointer]:
+                - /url: /sessions
+              - link "Privacy and terms" [ref=f18e1268] [cursor=pointer]:
+                - /url: /privacy
+              - link "Prohibited and restricted businesses" [ref=f18e1269] [cursor=pointer]:
+                - /url: /legal/restricted-businesses
+              - link "Licenses" [ref=f18e1270] [cursor=pointer]:
+                - /url: /spc/licenses
+              - link "Sitemap" [ref=f18e1271] [cursor=pointer]:
+                - /url: /sitemap
+              - link "Cookie settings" [ref=f18e1272] [cursor=pointer]:
+                - /url: /cookie-settings
+              - link "Your privacy choices" [ref=f18e1273] [cursor=pointer]:
+                - /url: https://privacy.stripe.com/
+              - link "More resources" [ref=f18e1274] [cursor=pointer]:
+                - /url: /resources/more
+          - generic [ref=f18e1275]:
+            - generic [ref=f18e1276]:
+              - generic [ref=f18e1277]: Company
+              - link "About" [ref=f18e1278] [cursor=pointer]:
+                - /url: /about
+              - link "Careers" [ref=f18e1279] [cursor=pointer]:
+                - /url: /careers
+              - link "Newsroom" [ref=f18e1280] [cursor=pointer]:
+                - /url: /newsroom
+              - link "Stripe Press" [ref=f18e1281] [cursor=pointer]:
+                - /url: https://press.stripe.com/
+              - link "Contact sales" [ref=f18e1282] [cursor=pointer]:
+                - /url: /contact/sales
+            - generic [ref=f18e1283]:
+              - generic [ref=f18e1284]: Support
+              - link "Get support" [ref=f18e1285] [cursor=pointer]:
+                - /url: https://support.stripe.com/
+              - link "Managed support plans" [ref=f18e1286] [cursor=pointer]:
+                - /url: /support-plans
+              - generic [ref=f18e1287]: "CA residents: +1 888 926 2289"
+            - link [ref=f18e1289] [cursor=pointer]:
+              - /url: https://dashboard.stripe.com/login
+              - text: Sign in
+              - generic [ref=f18e1290]:
+                - text: ⁠
+                - generic [ref=f18e1291]: ⁠
+        - generic [ref=f18e1299]:
+          - generic [ref=f18e1301]:
+            - generic [ref=f18e1302]:
+              - generic [ref=f18e1303]: Get industry insights and updates from Stripe
+              - textbox "Enter work email" [ref=f18e1307]
+            - button "Continue ⁠" [ref=f18e1311] [cursor=pointer]:
+              - generic [ref=f18e1312]: Continue
+              - generic [ref=f18e1313]: ⁠
+          - generic [ref=f18e1319]:
+            - text: Receive marketing communication from Stripe (including via automated systems) regarding product updates, industry news, and event invitations. You can
+            - link "unsubscribe" [ref=f18e1320] [cursor=pointer]:
+              - /url: https://go.stripe.global/subscribe
+            - text: at any time.
+            - link "Privacy Policy" [ref=f18e1321] [cursor=pointer]:
+              - /url: /privacy
+            - text: .
+        - generic [ref=f18e1323]:
+          - combobox "United States. Choose your country" [ref=f18e1324] [cursor=pointer]:
+            - generic [ref=f18e1327]: United States (English)
+          - paragraph [ref=f18e1328]: © 2026 Stripe, LLC.
+  - alert [ref=f18e1332]

@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class StaffDepartments1720000023000 implements MigrationInterface {
-  name = 'StaffDepartments1720000023000';
+export class StaffDepartments1720000024000 implements MigrationInterface {
+  name = 'StaffDepartments1720000024000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "departmentId" varchar`);

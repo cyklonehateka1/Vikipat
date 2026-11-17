@@ -1,0 +1,1101 @@
+- generic [active] [ref=f24e1]:
+  - generic [ref=f24e2]:
+    - banner [ref=f24e4]:
+      - generic [ref=f24e8]:
+        - link "The new architecture for agentic revenue is here" [ref=f24e9] [cursor=pointer]:
+          - /url: /architecture
+        - button "Dismiss banner" [ref=f24e13] [cursor=pointer]
+      - navigation [ref=f24e17]:
+        - generic [ref=f24e18]:
+          - generic [ref=f24e19]:
+            - link "Attio homepage" [ref=f24e20] [cursor=pointer]:
+              - /url: /
+            - navigation [ref=f24e29]:
+              - list [ref=f24e30]:
+                - listitem [ref=f24e31]:
+                  - button "Platform" [ref=f24e32] [cursor=pointer]
+                - listitem [ref=f24e36]:
+                  - button "Resources" [ref=f24e37] [cursor=pointer]
+                - listitem [ref=f24e41]:
+                  - link "Developers" [ref=f24e42] [cursor=pointer]:
+                    - /url: /platform/developers
+                - listitem [ref=f24e43]:
+                  - link "Customers" [ref=f24e44] [cursor=pointer]:
+                    - /url: /customers
+                - listitem [ref=f24e45]:
+                  - link "Pricing" [ref=f24e46] [cursor=pointer]:
+                    - /url: /pricing
+          - generic [ref=f24e47]:
+            - link "Sign in" [ref=f24e49] [cursor=pointer]:
+              - /url: /go/
+            - link "Start for free" [ref=f24e51] [cursor=pointer]:
+              - /url: /go/welcome/sign-in
+    - main [ref=f24e52]:
+      - generic [ref=f24e56]:
+        - generic [ref=f24e57]:
+          - generic [ref=f24e58]:
+            - link "GTM lessons from Elena Verna and more" [ref=f24e61] [cursor=pointer]:
+              - /url: https://atlas.attio.com
+            - heading "Welcome to agentic revenue." [level=1] [ref=f24e66]
+          - paragraph [ref=f24e67]: Attio is the platform that builds pipeline, advances deals, and grows accounts around the clock.
+          - generic [ref=f24e68]:
+            - link "Talk to sales" [ref=f24e70] [cursor=pointer]:
+              - /url: /contact/sales
+            - link "Start for free" [ref=f24e72] [cursor=pointer]:
+              - /url: /go/welcome/sign-in
+        - generic:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic: Product Demo w/ GreenLeaf
+                      - generic:
+                        - generic:
+                          - generic:
+                            - generic:
+                              - generic: 10:00
+                              - generic: 28:14
+                      - generic:
+                        - generic: Meeting
+                        - generic: Transcript
+                        - generic: Speakers
+                      - generic:
+                        - generic:
+                          - generic:
+                            - generic:
+                              - generic:
+                                - generic: A
+                                - generic: Ashley
+                                - generic: 0:02
+                              - paragraph: Everything's in spreadsheets right now and it's getting unmanageable. I'd like the whole team moved over by Monday if we can.
+                            - generic:
+                              - generic:
+                                - generic: S
+                                - generic: Sam
+                                - generic: 0:11
+                              - paragraph: We can have you live well before then. How many seats are you thinking?
+                            - generic:
+                              - generic:
+                                - generic: A
+                                - generic: Ashley
+                                - generic: 0:24
+                              - paragraph: Six, on the Pro plan. I'll be the one signing off.
+                            - generic:
+                              - generic:
+                                - generic: S
+                                - generic: Sam
+                                - generic: 0:38
+                              - paragraph: Perfect — I'll send a Pro quote over today. It covers the workflow automations you flagged.
+                            - generic:
+                              - generic:
+                                - generic: A
+                                - generic: Ashley
+                                - generic: 0:55
+                              - paragraph: Can we bring our existing deal history across too?
+                            - generic:
+                              - generic:
+                                - generic: S
+                                - generic: Sam
+                                - generic: 1:09
+                              - paragraph: Yep — we'll map it during onboarding, and I'll include a migration checklist.
+                            - generic:
+                              - generic:
+                                - generic: A
+                                - generic: Ashley
+                                - generic: 1:23
+                              - paragraph: Love it. Looking forward to finally getting off spreadsheets.
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - paragraph: "# pipeline"
+                        - generic:
+                          - generic:
+                            - generic:
+                              - paragraph:
+                                - generic: Marcus
+                                - generic: 10:24
+                              - paragraph:
+                                - generic: "@Attio"
+                                - text: what deals should I focus on today?
+                        - generic:
+                          - generic:
+                            - generic:
+                              - paragraph:
+                                - generic: Attio
+                                - generic: App
+                                - generic: 10:24
+                              - paragraph: GreenLeaf (verbal yes, no quote out) and Ramp (stalled in Legal 5d).
+            - generic:
+              - generic:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - generic:
+                          - paragraph:
+                            - generic: ">"
+                            - generic: Find
+                      - generic:
+                        - paragraph:
+                          - generic: ▶▶ auto
+                          - generic: Opus 4.8 · 1M context
+      - generic [ref=f24e76]:
+        - link "Read the Granola customer story" [ref=f24e77] [cursor=pointer]:
+          - /url: /customers/granola
+          - img "Granola" [ref=f24e78]
+        - img "Turbopuffer" [ref=f24e82]
+        - img "Parallel" [ref=f24e84]
+        - link "Read the Modal customer story" [ref=f24e85] [cursor=pointer]:
+          - /url: /customers/modal
+          - img "Modal" [ref=f24e86]
+        - img "Wispr Flow" [ref=f24e90]
+        - link "Read the Railway customer story" [ref=f24e91] [cursor=pointer]:
+          - /url: /customers/railway
+          - img "Railway" [ref=f24e92]
+        - img "Listen" [ref=f24e96]
+        - link "Read the Taskrabbit customer story" [ref=f24e97] [cursor=pointer]:
+          - /url: /customers/taskrabbit
+          - img "Taskrabbit" [ref=f24e98]
+        - img "AIUC" [ref=f24e102]
+        - img "Wordsmith" [ref=f24e104]
+      - generic [ref=f24e107]:
+        - generic [ref=f24e109]:
+          - paragraph [ref=f24e110]: Platform
+          - heading "The intelligent system that never sleeps. Picks up leads at 2am. Catches renewals before they slip. Hands you the answer before you ask." [level=2] [ref=f24e112]:
+            - generic [ref=f24e113]: The intelligent system that never sleeps.
+            - text: Picks up leads at 2am. Catches renewals before they slip. Hands you the answer before you ask.
+        - generic [ref=f24e114]:
+          - navigation "Homepage platform showcases" [ref=f24e115]:
+            - list [ref=f24e116]:
+              - listitem [ref=f24e117]:
+                - link "Build pipeline" [ref=f24e118] [cursor=pointer]:
+                  - /url: "#home-2026-generate-pipeline"
+              - listitem [ref=f24e120]:
+                - link "Convert leads" [ref=f24e121] [cursor=pointer]:
+                  - /url: "#home-2026-convert-leads"
+              - listitem [ref=f24e122]:
+                - link "Run sales motions" [ref=f24e123] [cursor=pointer]:
+                  - /url: "#home-2026-run-sales-motions"
+              - listitem [ref=f24e124]:
+                - link "Forecast revenue" [ref=f24e125] [cursor=pointer]:
+                  - /url: "#home-2026-forecast-revenue"
+              - listitem [ref=f24e126]:
+                - link "Retain and expand" [ref=f24e127] [cursor=pointer]:
+                  - /url: "#home-2026-retain-and-expand"
+          - generic [ref=f24e128]:
+            - article [ref=f24e129]:
+              - heading "Your team, amplified. Agents prospect and reach out when buyers are looking, building a pipeline of deals ready to win." [level=3] [ref=f24e131]
+              - generic [ref=f24e135]:
+                - generic [ref=f24e137]:
+                  - generic [ref=f24e138]:
+                    - generic [ref=f24e139]: Companies to work
+                    - generic [ref=f24e148]:
+                      - generic [ref=f24e149]:
+                        - generic [ref=f24e150]:
+                          - generic [ref=f24e151]: A
+                          - generic [ref=f24e154]: L
+                          - generic [ref=f24e159]: "+1"
+                        - generic [ref=f24e161]: Share
+                      - generic [ref=f24e174]: Ask Attio
+                  - generic [ref=f24e179]:
+                    - generic [ref=f24e180]:
+                      - generic [ref=f24e181]: All Companies
+                      - generic [ref=f24e189]: View settings
+                    - generic [ref=f24e197]: New person
+                  - generic [ref=f24e202]:
+                    - generic [ref=f24e203]:
+                      - generic [ref=f24e204]: Company
+                      - generic [ref=f24e210]:
+                        - generic [ref=f24e211]: OpenAI
+                        - generic [ref=f24e216]: Harvey
+                        - generic [ref=f24e221]: Browserbase
+                        - generic [ref=f24e226]: Cursor
+                        - generic [ref=f24e231]: Notion
+                        - generic [ref=f24e236]: Granola
+                        - generic [ref=f24e241]: Ramp
+                        - generic [ref=f24e246]: Elevenlabs
+                        - generic [ref=f24e251]: Linear
+                    - generic [ref=f24e256]:
+                      - generic [ref=f24e257]: ICP Score
+                      - generic [ref=f24e263]:
+                        - generic [ref=f24e264]: "98"
+                        - generic [ref=f24e267]: "98"
+                        - generic [ref=f24e270]: "97"
+                        - generic [ref=f24e273]: "96"
+                        - generic [ref=f24e276]: "96"
+                        - generic [ref=f24e279]: "92"
+                        - generic [ref=f24e282]: "91"
+                        - generic [ref=f24e285]: "91"
+                        - generic [ref=f24e288]: "88"
+                    - generic [ref=f24e291]:
+                      - generic [ref=f24e292]: Owner
+                      - generic [ref=f24e296]:
+                        - generic [ref=f24e297]: Isla Harrington
+                        - generic [ref=f24e301]: George Wilkes
+                        - generic [ref=f24e305]: Theo Marshall
+                        - generic [ref=f24e309]: Amelia Carter
+                        - generic [ref=f24e313]: Nathan Cole
+                        - generic [ref=f24e317]: Daniel Fraser
+                        - generic [ref=f24e321]: Maxwell Turner
+                        - generic [ref=f24e325]: Theo Marshall
+                        - generic [ref=f24e329]: Samuel Clarke
+                    - generic [ref=f24e333]:
+                      - generic [ref=f24e334]: Research agent
+                      - generic [ref=f24e340]:
+                        - generic [ref=f24e341]: Opened 40+ GTM roles
+                        - generic [ref=f24e344]: Hired a new CRO
+                        - generic [ref=f24e347]: Building its first GTM team
+                        - generic [ref=f24e350]: Opened 14 AE roles this quarter
+                        - generic [ref=f24e353]: Opening a new sales hub
+                        - generic [ref=f24e356]: Raised $125M Series C
+                        - generic [ref=f24e359]: Doubling its sales org this year
+                        - generic [ref=f24e362]: New VP Sales from enterprise SaaS
+                        - generic [ref=f24e365]: Made its first sales hires
+                - generic [ref=f24e369]:
+                  - generic [ref=f24e370]:
+                    - paragraph [ref=f24e371]: Send email
+                    - generic [ref=f24e372]:
+                      - paragraph [ref=f24e373]: Send follow up email to Maya White
+                      - paragraph [ref=f24e374]: The intro email ties Maya's new VP role, the Series C, and 14 open AE roles to faster hiring.
+                  - generic [ref=f24e376]:
+                    - generic [ref=f24e378]:
+                      - generic [ref=f24e379]: To
+                      - generic [ref=f24e382]:
+                        - generic [ref=f24e383]: M
+                        - generic [ref=f24e384]: Maya White
+                      - generic [ref=f24e385]: CC / BCC
+                    - paragraph [ref=f24e390]
+                  - generic [ref=f24e391]:
+                    - generic [ref=f24e392]:
+                      - generic [ref=f24e393]: Send email
+                      - generic [ref=f24e395]: Discard
+                    - generic [ref=f24e397]: Save draft
+              - generic [ref=f24e399]:
+                - generic [ref=f24e400]:
+                  - generic [ref=f24e401]:
+                    - heading "Free your reps to sell." [level=4] [ref=f24e402]
+                    - paragraph [ref=f24e403]: Agents handle the research and busywork. Reps focus their time where deals get won.
+                  - generic [ref=f24e406]:
+                    - generic [ref=f24e407]: Ask something...
+                    - generic [ref=f24e413]:
+                      - generic [ref=f24e414]: 10 accounts ready for outreach
+                      - list [ref=f24e415]:
+                        - listitem [ref=f24e416]:
+                          - generic [ref=f24e418]:
+                            - generic [ref=f24e419]: Granola
+                            - generic [ref=f24e420]: Raised $125M Series C
+                        - listitem [ref=f24e421]:
+                          - generic [ref=f24e423]:
+                            - generic [ref=f24e424]: Linear
+                            - generic [ref=f24e425]: Building out its sales team
+                        - listitem [ref=f24e426]:
+                          - generic [ref=f24e428]:
+                            - generic [ref=f24e429]: Notion
+                            - generic [ref=f24e430]: New VP Sales from enterprise SaaS
+                        - listitem [ref=f24e431]:
+                          - generic [ref=f24e433]:
+                            - generic [ref=f24e434]: OpenAI
+                            - generic [ref=f24e435]: Scaling faster than it can hire
+                        - listitem [ref=f24e436]:
+                          - generic [ref=f24e438]:
+                            - generic [ref=f24e439]: Shopify
+                            - generic [ref=f24e440]: Doubling down on enterprise sales
+                        - listitem [ref=f24e441]:
+                          - generic [ref=f24e443]:
+                            - generic [ref=f24e444]: Dropbox
+                            - generic [ref=f24e445]: GTM reset under a new CRO
+                - generic [ref=f24e446]:
+                  - generic [ref=f24e447]:
+                    - heading "Agents dig. You close." [level=4] [ref=f24e448]
+                    - paragraph [ref=f24e449]: Every lead is enriched and qualified, so reps know when and why to engage.
+                  - img [aria-hidden] [ref=f24e451]:
+                    - generic [ref=f24e456]: "ICP: 98"
+                    - generic [ref=f24e460]: New Exec
+                    - generic [ref=f24e464]: Warm intro via a16z
+                    - generic [ref=f24e468]: $5B Series H
+            - article [ref=f24e472]:
+              - heading "Speed to lead, every time. New leads get enriched, scored, and routed to the right rep before they ever cool off." [level=3] [ref=f24e474]
+              - generic [ref=f24e484]:
+                - generic [ref=f24e494]:
+                  - generic [ref=f24e495]: Trigger
+                  - generic [ref=f24e499]:
+                    - paragraph [ref=f24e504]: Record created
+                    - paragraph [ref=f24e506]: New record created
+                - generic [ref=f24e510]:
+                  - paragraph [ref=f24e515]: Web agent
+                  - paragraph [ref=f24e517]: Enrich lead with web research
+                - generic [ref=f24e521]:
+                  - paragraph [ref=f24e526]: Custom agent
+                  - paragraph [ref=f24e528]: Score lead for ICP fit
+                - generic [ref=f24e532]:
+                  - paragraph [ref=f24e537]: If
+                  - paragraph [ref=f24e539]: Route lead by segment
+                  - paragraph [ref=f24e541]: "True"
+                  - paragraph [ref=f24e543]: "False"
+                - generic [ref=f24e549]:
+                  - paragraph [ref=f24e554]: Enroll in sequence
+                  - paragraph [ref=f24e556]: Enterprise sequence
+                - generic [ref=f24e560]:
+                  - paragraph [ref=f24e565]: Enroll in sequence
+                  - paragraph [ref=f24e567]: SMB sequence
+            - article [ref=f24e570]:
+              - heading "Run every motion, your way. Pipeline built for how you sell, while agents brief the meetings and keep deals moving." [level=3] [ref=f24e572]
+              - generic [aria-hidden] [ref=f24e578]:
+                - generic [ref=f24e579]:
+                  - generic [ref=f24e580]:
+                    - generic [ref=f24e582]:
+                      - generic [ref=f24e584]: Discovery
+                      - generic [ref=f24e585]: "2"
+                    - generic [ref=f24e589]:
+                      - generic [ref=f24e591]:
+                        - generic [ref=f24e592]:
+                          - generic [ref=f24e593]: Lumio AI
+                          - generic [ref=f24e597]: Sep 30, 2026
+                          - generic [ref=f24e604]:
+                            - generic [ref=f24e605]: USD
+                            - generic [ref=f24e606]: $20,800
+                          - generic [ref=f24e610]:
+                            - generic [ref=f24e611]: A
+                            - generic [ref=f24e612]: Amelia Carter
+                          - generic [ref=f24e613]: Set Next step...
+                        - generic [ref=f24e617]: 12d
+                      - generic [ref=f24e633]:
+                        - generic [ref=f24e634]:
+                          - generic [ref=f24e635]: Verda Labs
+                          - generic [ref=f24e639]: Sep 10, 2026
+                          - generic [ref=f24e646]:
+                            - generic [ref=f24e647]: USD
+                            - generic [ref=f24e648]: $36,400
+                          - generic [ref=f24e652]:
+                            - generic [ref=f24e653]: G
+                            - generic [ref=f24e654]: George Hall
+                          - generic [ref=f24e655]: Scheduling demo
+                        - generic [ref=f24e659]: 15d
+                  - generic [ref=f24e676]:
+                    - generic [ref=f24e678]: Demo
+                    - generic [ref=f24e679]: "2"
+                  - generic [ref=f24e684]:
+                    - generic [ref=f24e686]:
+                      - generic [ref=f24e688]: Proposal
+                      - generic [ref=f24e689]: "2"
+                    - generic [ref=f24e694]:
+                      - generic [ref=f24e696]:
+                        - generic [ref=f24e697]:
+                          - generic [ref=f24e698]: Driftwave
+                          - generic [ref=f24e702]: Jul 31, 2026
+                          - generic [ref=f24e709]:
+                            - generic [ref=f24e710]: USD
+                            - generic [ref=f24e711]: $31,200
+                          - generic [ref=f24e715]:
+                            - generic [ref=f24e716]: "N"
+                            - generic [ref=f24e717]: Nathan Cole
+                          - generic [ref=f24e718]: Proposal sent, in procurem...
+                        - generic [ref=f24e722]: 22d
+                      - generic [ref=f24e738]:
+                        - generic [ref=f24e739]:
+                          - generic [ref=f24e740]: Synthred
+                          - generic [ref=f24e744]: Aug 12, 2026
+                          - generic [ref=f24e751]:
+                            - generic [ref=f24e752]: USD
+                            - generic [ref=f24e753]: $62,500
+                          - generic [ref=f24e757]:
+                            - generic [ref=f24e758]: I
+                            - generic [ref=f24e759]: Isla Harrington
+                          - generic [ref=f24e760]: Security review underway
+                        - generic [ref=f24e764]: 25d
+                  - generic [ref=f24e779]:
+                    - generic [ref=f24e781]:
+                      - generic [ref=f24e783]: Negotiation
+                      - generic [ref=f24e784]: "2"
+                    - generic [ref=f24e788]:
+                      - generic [ref=f24e790]:
+                        - generic [ref=f24e791]:
+                          - generic [ref=f24e792]: Northpeak
+                          - generic [ref=f24e796]: Jun 30, 2026
+                          - generic [ref=f24e803]:
+                            - generic [ref=f24e804]: USD
+                            - generic [ref=f24e805]: $78,000
+                          - generic [ref=f24e809]:
+                            - generic [ref=f24e810]: S
+                            - generic [ref=f24e811]: Samuel
+                          - generic [ref=f24e812]: Verbal yes, drafting contract
+                        - generic [ref=f24e816]: 31d
+                      - generic [ref=f24e832]:
+                        - generic [ref=f24e833]:
+                          - generic [ref=f24e834]: Westwind
+                          - generic [ref=f24e838]: Jul 8, 2026
+                          - generic [ref=f24e845]:
+                            - generic [ref=f24e846]: USD
+                            - generic [ref=f24e847]: $26,400
+                          - generic [ref=f24e851]:
+                            - generic [ref=f24e852]: P
+                            - generic [ref=f24e853]: Paul
+                          - generic [ref=f24e854]: Finalizing terms
+                        - generic [ref=f24e858]: 18d
+                - generic [ref=f24e874]:
+                  - generic [ref=f24e875]:
+                    - generic [ref=f24e876]: Pinevox
+                    - generic [ref=f24e880]: Jul 20, 2026
+                    - generic [ref=f24e887]:
+                      - generic [ref=f24e888]: USD
+                      - generic [ref=f24e889]: $11,000
+                    - generic [ref=f24e893]:
+                      - generic [ref=f24e894]: R
+                      - generic [ref=f24e895]: Rachel Adams
+                    - generic [ref=f24e896]: Add note...
+                  - generic [ref=f24e900]: 9d
+                - generic [ref=f24e917]:
+                  - generic [ref=f24e918]:
+                    - generic [ref=f24e919]: Cortexa
+                    - generic [ref=f24e923]: Aug 28, 2026
+                    - generic [ref=f24e930]:
+                      - generic [ref=f24e931]: USD
+                      - generic [ref=f24e932]: $54,000
+                    - generic [ref=f24e936]:
+                      - generic [ref=f24e937]: T
+                      - generic [ref=f24e938]: Theo Marshall
+                    - generic [ref=f24e939]: Demo went well, sending fo...
+                  - generic [ref=f24e943]: 7d
+              - generic [ref=f24e958]:
+                - generic [ref=f24e959]:
+                  - generic [ref=f24e960]:
+                    - heading "Catch changes to the deal." [level=4] [ref=f24e961]
+                    - paragraph [ref=f24e962]: Spot new stakeholders, competitor moves, and stalls before your next call.
+                  - generic [ref=f24e966]:
+                    - generic [ref=f24e968]:
+                      - generic [ref=f24e969]:
+                        - generic [aria-hidden] [ref=f24e970]: M
+                        - generic [ref=f24e971]: Michael James
+                      - generic [ref=f24e972]: VP Sales at Cortexa
+                      - generic [ref=f24e977]:
+                        - generic [ref=f24e981]: michael@cortexa.ai
+                        - generic [ref=f24e982]: "+3"
+                      - generic [ref=f24e983]: San Francisco, California
+                      - generic [ref=f24e988]: Cortexa
+                      - generic [ref=f24e993]:
+                        - generic [ref=f24e994]: "4"
+                        - generic [ref=f24e1001]: 1d
+                    - generic [ref=f24e1005]:
+                      - generic [ref=f24e1006]:
+                        - generic [aria-hidden] [ref=f24e1007]: S
+                        - generic [ref=f24e1008]: Sarah Chen
+                      - generic [ref=f24e1009]: Head of Growth at Northgate
+                      - generic [ref=f24e1014]:
+                        - generic [ref=f24e1018]: sarah@northgate.io
+                        - generic [ref=f24e1019]: "+2"
+                      - generic [ref=f24e1020]: New York, New York
+                      - generic [ref=f24e1025]: Northgate
+                      - generic [ref=f24e1030]:
+                        - generic [ref=f24e1031]: "6"
+                        - generic [ref=f24e1038]: 2d
+                    - generic [ref=f24e1042]:
+                      - generic [ref=f24e1043]:
+                        - generic [aria-hidden] [ref=f24e1044]: D
+                        - generic [ref=f24e1045]: David Okafor
+                      - generic [ref=f24e1046]: CTO at Fairwind
+                      - generic [ref=f24e1051]:
+                        - generic [ref=f24e1055]: david@fairwind.dev
+                        - generic [ref=f24e1056]: "+5"
+                      - generic [ref=f24e1057]: Austin, Texas
+                      - generic [ref=f24e1062]: Fairwind
+                      - generic [ref=f24e1067]:
+                        - generic [ref=f24e1068]: "3"
+                        - generic [ref=f24e1075]: 4h
+                - generic [ref=f24e1078]:
+                  - generic [ref=f24e1079]:
+                    - heading "Skip the review scramble." [level=4] [ref=f24e1080]
+                    - paragraph [ref=f24e1081]: Walk in with quota coverage, deal velocity, and potential risks already mapped.
+                  - generic [ref=f24e1088]:
+                    - generic [ref=f24e1090]:
+                      - text: Thinking
+                      - generic [aria-hidden] [ref=f24e1091]: Thinking
+                    - generic [ref=f24e1095]:
+                      - paragraph [ref=f24e1096]: 🚨 Deals at Risk
+                      - paragraph [ref=f24e1097]: "These are in late stages but showing warning signs:"
+                      - list [ref=f24e1098]:
+                        - listitem [ref=f24e1099]: Forage - Negotiation, $29,288. Close date passed today with no signature. Jordan asked for a demo to share internally, a sign a new stakeholder needs convincing.
+                        - listitem [ref=f24e1101]: Helix - Procurement/Signing, $18,280. Unsigned since June 1 despite a June 15 follow-up. Stalling in legal.
+            - article [ref=f24e1103]:
+              - heading "For the people who own the number. Ask any revenue question. From the weekly forecast to performance by rep, get the answer in seconds." [level=3] [ref=f24e1105]
+              - generic [ref=f24e1109]:
+                - paragraph [ref=f24e1113]: What is the estimate of this week’s closed-won deal value
+                - generic [ref=f24e1116]:
+                  - generic [ref=f24e1117]: 2 tools used
+                  - paragraph [ref=f24e1123]
+                  - generic [ref=f24e1128]:
+                    - generic [ref=f24e1129]: "Attributes searched:"
+                    - text: 19 results
+                  - generic [ref=f24e1134]:
+                    - generic [ref=f24e1135]: "SQL query executed:"
+                    - text: 1452 rows in 6.2s
+                  - generic [ref=f24e1136]:
+                    - generic [ref=f24e1137]: SQL
+                    - generic: Show all
+            - article [ref=f24e1146]:
+              - heading "Keep more. Grow more. Agents track the whole book, so you save what's slipping and grow what's rising." [level=3] [ref=f24e1148]
+              - generic [ref=f24e1152]:
+                - generic [ref=f24e1154]:
+                  - paragraph [ref=f24e1157]: Book Size - ARR
+                  - generic [ref=f24e1167]:
+                    - generic [ref=f24e1168]: US
+                    - generic [ref=f24e1171]: EMEA
+                  - generic [ref=f24e1175]:
+                    - generic [ref=f24e1177]:
+                      - generic [ref=f24e1178]: 1.4m
+                      - generic [ref=f24e1179]: 0.7m
+                      - generic [ref=f24e1180]: 0.0m
+                    - generic [ref=f24e1187]:
+                      - generic [ref=f24e1188]: Q1
+                      - generic [ref=f24e1189]: Q2
+                      - generic [ref=f24e1190]: Q3
+                      - generic [ref=f24e1191]: Q4
+                      - generic [ref=f24e1192]: Q1
+                      - generic [ref=f24e1193]: Q2
+                - generic [ref=f24e1195]:
+                  - paragraph [ref=f24e1198]: Account Health
+                  - generic [ref=f24e1208]:
+                    - generic [ref=f24e1209]:
+                      - generic [ref=f24e1210]: Healthy
+                      - generic [ref=f24e1213]: Watch
+                      - generic [ref=f24e1216]: At risk
+                    - generic [ref=f24e1219]:
+                      - generic [ref=f24e1220]: Count
+                      - generic [ref=f24e1222]:
+                        - generic [ref=f24e1223]: "100"
+                        - generic [ref=f24e1224]: "80"
+                        - generic [ref=f24e1225]: "60"
+                        - generic [ref=f24e1226]: "40"
+                        - generic [ref=f24e1227]: "20"
+                        - generic [ref=f24e1228]: "0"
+                      - generic [ref=f24e1267]:
+                        - generic [ref=f24e1268]: Jan
+                        - generic [ref=f24e1269]: Feb
+                        - generic [ref=f24e1270]: Mar
+                        - generic [ref=f24e1271]: Apr
+                        - generic [ref=f24e1272]: May
+                - generic [ref=f24e1275]:
+                  - generic [ref=f24e1276]: 2 tools used
+                  - paragraph [ref=f24e1280]
+                  - generic [ref=f24e1282]:
+                    - paragraph [ref=f24e1283]
+                    - list [ref=f24e1290]:
+                      - listitem [ref=f24e1291]
+                      - listitem [ref=f24e1292]
+                  - generic [ref=f24e1293]:
+                    - paragraph [ref=f24e1294]
+                    - list [ref=f24e1301]:
+                      - listitem [ref=f24e1302]
+                      - listitem [ref=f24e1303]
+              - generic [ref=f24e1304]:
+                - generic [ref=f24e1305]:
+                  - generic [ref=f24e1306]:
+                    - heading "Spot the shift early." [level=4] [ref=f24e1307]
+                    - paragraph [ref=f24e1308]: Whether an account's climbing or cooling, you'll know weeks before the call.
+                  - generic [ref=f24e1311]:
+                    - generic [ref=f24e1312]:
+                      - generic [ref=f24e1313]:
+                        - generic [ref=f24e1314]:
+                          - generic [ref=f24e1315]: D
+                          - generic [ref=f24e1316]: Drew Austin
+                        - generic [ref=f24e1317]:
+                          - generic [ref=f24e1318]: Changed roles
+                          - generic [ref=f24e1324]: Head of IT
+                      - generic [ref=f24e1327]:
+                        - generic [ref=f24e1328]: GreenLeaf
+                        - generic [ref=f24e1333]:
+                          - generic [ref=f24e1334]: New funding round
+                          - generic [ref=f24e1340]: $250M
+                      - generic [ref=f24e1343]:
+                        - generic [ref=f24e1344]:
+                          - generic [ref=f24e1345]: J
+                          - generic [ref=f24e1346]: Joshua Reed
+                        - generic [ref=f24e1347]:
+                          - generic [ref=f24e1348]: Upcoming renewal date
+                          - generic [ref=f24e1354]: Joshua to send documentation on the public API
+                      - generic [ref=f24e1357]:
+                        - generic [ref=f24e1358]:
+                          - generic [ref=f24e1359]: M
+                          - generic [ref=f24e1360]: Maya Lin
+                        - generic [ref=f24e1361]:
+                          - generic [ref=f24e1362]: Usage spike
+                          - generic [ref=f24e1368]: +42% seats
+                    - generic [aria-hidden] [ref=f24e1371]:
+                      - generic [ref=f24e1372]:
+                        - generic [ref=f24e1373]:
+                          - generic [ref=f24e1374]: D
+                          - generic [ref=f24e1375]: Drew Austin
+                        - generic [ref=f24e1376]:
+                          - generic [ref=f24e1377]: Changed roles
+                          - generic [ref=f24e1383]: Head of IT
+                      - generic [ref=f24e1386]:
+                        - generic [ref=f24e1387]: GreenLeaf
+                        - generic [ref=f24e1392]:
+                          - generic [ref=f24e1393]: New funding round
+                          - generic [ref=f24e1399]: $250M
+                      - generic [ref=f24e1402]:
+                        - generic [ref=f24e1403]:
+                          - generic [ref=f24e1404]: J
+                          - generic [ref=f24e1405]: Joshua Reed
+                        - generic [ref=f24e1406]:
+                          - generic [ref=f24e1407]: Upcoming renewal date
+                          - generic [ref=f24e1413]: Joshua to send documentation on the public API
+                      - generic [ref=f24e1416]:
+                        - generic [ref=f24e1417]:
+                          - generic [ref=f24e1418]: M
+                          - generic [ref=f24e1419]: Maya Lin
+                        - generic [ref=f24e1420]:
+                          - generic [ref=f24e1421]: Usage spike
+                          - generic [ref=f24e1427]: +42% seats
+                - generic [ref=f24e1430]:
+                  - generic [ref=f24e1431]:
+                    - heading "The move's ready. You make the call." [level=4] [ref=f24e1432]
+                    - paragraph [ref=f24e1433]: Save, upsell, or renewal, agents draft the play for you to approve and run.
+                  - generic [ref=f24e1435]:
+                    - generic [ref=f24e1437]:
+                      - generic [ref=f24e1438]: Email suggestion
+                      - generic [ref=f24e1440]:
+                        - generic [ref=f24e1441]:
+                          - generic [ref=f24e1442]: Looking for more seats?
+                          - generic [ref=f24e1443]:
+                            - generic [ref=f24e1444]: M
+                            - generic [ref=f24e1445]: E
+                        - paragraph [ref=f24e1446]: Hi Marcus, saw Quanta's usage jumped 42% this month. Looks like the team is scaling fast. Happy to add more seats on your plan so no one gets blocked.
+                    - generic [ref=f24e1466]:
+                      - generic [ref=f24e1467]: Email suggestion
+                      - generic [ref=f24e1469]:
+                        - generic [ref=f24e1470]:
+                          - generic [ref=f24e1471]: Ahead of your renewal
+                          - generic [ref=f24e1472]:
+                            - generic [ref=f24e1473]: J
+                            - generic [ref=f24e1474]: P
+                        - paragraph [ref=f24e1475]: Hi Joshua, your renewal is coming up at the end of the month. Happy to review usage together beforehand and make sure the plan still fits where the team is headed.
+      - generic [ref=f24e1495]:
+        - generic [ref=f24e1503]:
+          - generic [ref=f24e1504]:
+            - paragraph [ref=f24e1505]: Self-building
+            - heading "Live from day one. Connect your inbox and calendar. Attio learns your business and builds itself around it, before your first agent even gets to work." [level=2] [ref=f24e1507]:
+              - generic [ref=f24e1508]: Live from day one.
+              - text: Connect your inbox and calendar. Attio learns your business and builds itself around it, before your first agent even gets to work.
+          - link "Start for free" [ref=f24e1509] [cursor=pointer]:
+            - /url: /go/welcome/sign-in
+        - generic [ref=f24e1519]:
+          - generic [ref=f24e1520]:
+            - generic [ref=f24e1527]: Sarah Johnson
+            - generic [ref=f24e1529]: Compose email
+          - generic [ref=f24e1551]:
+            - generic [ref=f24e1552]: Highlights
+            - generic [ref=f24e1560]:
+              - generic [ref=f24e1563]:
+                - generic [ref=f24e1564]: Summary
+                - generic [ref=f24e1568]: Sarah Johnson, the Head of IT, is leading the initiative to modernize their data infrastructure, which aligns with GreenLeaf’s growth and sustainability goals. A successful demo call on August 29 confirmed the need for Attio’s solutions, and the opportunity is moving forward with a 75% confidence level.
+              - generic [ref=f24e1571]:
+                - generic [ref=f24e1573]: LinkedIn
+                - generic [ref=f24e1578]: sarahjohnson
+              - generic [ref=f24e1583]:
+                - generic [ref=f24e1584]: Upcoming
+                - generic [ref=f24e1589]:
+                  - generic [ref=f24e1590]:
+                    - generic [ref=f24e1591]: Demo Call
+                    - generic [ref=f24e1592]: Aug 29, 10:40 AM
+                  - generic [ref=f24e1593]:
+                    - generic [ref=f24e1594]: THU
+                    - generic [ref=f24e1595]: "29"
+              - generic [ref=f24e1598]:
+                - generic [ref=f24e1599]: Company
+                - generic [ref=f24e1605]:
+                  - generic [ref=f24e1606]: GreenLeaf Inc.
+                  - generic [ref=f24e1607]: San Francisco, CA
+              - generic [ref=f24e1611]:
+                - generic [ref=f24e1612]: Sales Outreach
+                - generic [ref=f24e1617]:
+                  - generic [ref=f24e1618]: Step 2
+                  - generic [ref=f24e1619]: Automated email
+            - generic [ref=f24e1630]: Activity
+            - generic [ref=f24e1643]:
+              - generic [ref=f24e1644]:
+                - generic [ref=f24e1650]:
+                  - generic [ref=f24e1653]: Michael Chang
+                  - generic [ref=f24e1654]: attended an in-person meeting
+                - generic [ref=f24e1655]: 6 hours ago
+              - generic [ref=f24e1658]:
+                - generic [ref=f24e1665]:
+                  - generic [ref=f24e1668]: Sarah Johnson
+                  - generic [ref=f24e1669]: attended an event
+                - generic [ref=f24e1670]: 2 days ago
+              - generic [ref=f24e1673]:
+                - generic [ref=f24e1684]:
+                  - generic [ref=f24e1687]: Michael Chang
+                  - generic [ref=f24e1688]: made an outbound phone call
+                - generic [ref=f24e1689]: 4 days ago
+      - generic [ref=f24e1693]:
+        - generic [ref=f24e1694]:
+          - generic [ref=f24e1697]:
+            - generic [ref=f24e1700]:
+              - paragraph [ref=f24e1701]: The only CRM with
+              - heading [level=2] [ref=f24e1702]:
+                - text: Universal Context
+                - superscript [ref=f24e1703]: ™
+            - generic [ref=f24e1706]:
+              - generic [ref=f24e1710]:
+                - paragraph [ref=f24e1711]: It logs itself.
+                - paragraph [ref=f24e1712]: Emails, calls, product, billing, captured automatically.
+              - generic [ref=f24e1716]:
+                - paragraph [ref=f24e1717]: Your tools finally talk.
+                - paragraph [ref=f24e1718]: Granola, Slack, your whole stack, always in sync.
+              - generic [ref=f24e1722]:
+                - paragraph [ref=f24e1723]: Gets to know you.
+                - paragraph [ref=f24e1724]: So each play is sharper than the last.
+              - generic [ref=f24e1728]:
+                - paragraph [ref=f24e1729]: Ask, and it's there.
+                - paragraph [ref=f24e1730]: Any record, any answer, in a second.
+              - generic [ref=f24e1734]:
+                - paragraph [ref=f24e1735]: No agent left guessing.
+                - paragraph [ref=f24e1736]: Working from the same facts as your team.
+            - generic [ref=f24e1742]:
+              - generic [ref=f24e1743]:
+                - generic [ref=f24e1744]:
+                  - paragraph [ref=f24e1745]: Signals
+                  - heading "All of the signals, none of the noise. Ready to act on." [level=2] [ref=f24e1747]:
+                    - generic [ref=f24e1748]: All of the signals, none of the noise.
+                    - text: Ready to act on.
+                - link "See more" [ref=f24e1749] [cursor=pointer]:
+                  - /url: https://attio.com/context
+              - generic [ref=f24e1754]:
+                - generic [ref=f24e1755]:
+                  - paragraph [ref=f24e1757]: Context
+                  - paragraph [ref=f24e1758]: Emails, calls, records, product usage, connected tools. All live.
+                  - progressbar [ref=f24e1759]
+                - button "Agents + automations" [ref=f24e1762] [cursor=pointer]
+                - button "Ecosystem" [ref=f24e1765] [cursor=pointer]
+            - generic [ref=f24e1771]:
+              - generic [ref=f24e1772]:
+                - paragraph [ref=f24e1773]: Connectivity
+                - heading "Your whole stack, connected." [level=3] [ref=f24e1774]
+                - paragraph [ref=f24e1775]: Claude, Slack, Clay, Linear, Notion, and anything your team and agents run on.
+                - link "Explore the ecosystem" [ref=f24e1776] [cursor=pointer]:
+                  - /url: /apps
+              - region [aria-hidden] [ref=f24e1781]:
+                - generic [ref=f24e1783]:
+                  - group [ref=f24e1784]
+                  - group [ref=f24e1788]
+                  - group [ref=f24e1792]
+                  - group [ref=f24e1796]
+                  - group [ref=f24e1800]
+                  - group [ref=f24e1804]
+                  - group [ref=f24e1808]
+                  - group [ref=f24e1812]
+                  - group [ref=f24e1816]
+                  - group [ref=f24e1820]
+                  - group [ref=f24e1824]
+                  - group [ref=f24e1827]
+                  - group [ref=f24e1831]
+                  - group [ref=f24e1835]
+                  - group [ref=f24e1839]
+                  - group [ref=f24e1843]
+                  - group [ref=f24e1847]
+                  - group [ref=f24e1851]
+                  - group [ref=f24e1855]
+                  - group [ref=f24e1859]
+                  - group [ref=f24e1863]
+                  - group [ref=f24e1867]
+                  - group [ref=f24e1870]
+                  - group [ref=f24e1874]
+                  - group [ref=f24e1878]
+                  - group [ref=f24e1882]
+                  - group [ref=f24e1886]
+                  - group [ref=f24e1890]
+                  - group [ref=f24e1894]
+                  - group [ref=f24e1898]
+                  - group [ref=f24e1902]
+                  - group [ref=f24e1906]
+                  - group [ref=f24e1910]
+          - generic [ref=f24e1916]:
+            - generic:
+              - generic:
+                - heading "SDK. API. MCP. Build anything on Attio." [level=2]:
+                  - generic: SDK. API. MCP.
+                  - generic: Build anything on Attio.
+                - link "View docs" [ref=f24e1954] [cursor=pointer]:
+                  - /url: https://docs.attio.com/
+        - generic [ref=f24e1996]:
+          - paragraph [ref=f24e1997]:
+            - generic [ref=f24e1998]: “When
+            - generic [ref=f24e1999]: I
+            - generic [ref=f24e2000]: first
+            - generic [ref=f24e2001]: opened
+            - generic [ref=f24e2002]: Attio,
+            - generic [ref=f24e2003]: I
+            - generic [ref=f24e2004]: instantly
+            - generic [ref=f24e2005]: got
+            - generic [ref=f24e2006]: the
+            - generic [ref=f24e2007]: feeling
+            - generic [ref=f24e2008]: this
+            - generic [ref=f24e2009]: was
+            - generic [ref=f24e2010]: the
+            - generic [ref=f24e2011]: next
+            - generic [ref=f24e2012]: generation
+            - generic [ref=f24e2013]: of
+            - generic [ref=f24e2014]: CRM.”
+          - paragraph [ref=f24e2015]: Margaret Shen
+          - paragraph [ref=f24e2016]: Head of Business Operations · Modal
+      - generic [ref=f24e2022]:
+        - generic [ref=f24e2034]:
+          - paragraph [ref=f24e2035]: Build to scale
+          - heading "Run at any scale. Production-grade for your team and agents." [level=2] [ref=f24e2037]:
+            - generic [ref=f24e2038]: Run at any scale.
+            - text: Production-grade for your team and agents.
+        - generic [ref=f24e2041]:
+          - generic [ref=f24e2042]:
+            - paragraph [ref=f24e2043]: 30M
+            - paragraph [ref=f24e2044]: MCP tool calls/month
+          - generic [ref=f24e2045]:
+            - paragraph [ref=f24e2046]: 2.6B
+            - paragraph [ref=f24e2047]: API requests/month
+          - generic [ref=f24e2048]:
+            - paragraph [ref=f24e2049]: 76k
+            - paragraph [ref=f24e2050]: active customer agents
+          - generic [ref=f24e2051]:
+            - paragraph [ref=f24e2052]: 15M
+            - paragraph [ref=f24e2053]: emails synced/day
+      - generic [ref=f24e2057]:
+        - generic [ref=f24e2060]:
+          - generic [ref=f24e2061]:
+            - paragraph [ref=f24e2062]: Customer stories
+            - heading "Trusted by 30,000+ customers. From first agent to enterprise scale." [level=2] [ref=f24e2064]:
+              - generic [ref=f24e2065]: Trusted by 30,000+ customers.
+              - text: From first agent to enterprise scale.
+          - link "Read more" [ref=f24e2067] [cursor=pointer]:
+            - /url: /customers
+        - generic [ref=f24e2071]:
+          - generic [ref=f24e2072]: "Artificial Intelligence: 83% faster lead triage. How Granola turns product signals into revenue at scale."
+          - generic [ref=f24e2073]:
+            - button [pressed] [ref=f24e2074] [cursor=pointer]:
+              - img "Granola" [ref=f24e2076]
+            - button [ref=f24e2077] [cursor=pointer]:
+              - img "Railway" [ref=f24e2078]
+            - button [ref=f24e2079] [cursor=pointer]:
+              - img "Modal" [ref=f24e2080]
+            - button [ref=f24e2081] [cursor=pointer]:
+              - img "Taskrabbit" [ref=f24e2082]
+          - link "Artificial Intelligence 83% faster lead triage. How Granola turns product signals into revenue at scale. Granola" [ref=f24e2083] [cursor=pointer]:
+            - /url: /customers/granola
+            - generic [ref=f24e2086]:
+              - paragraph [ref=f24e2087]: Artificial Intelligence
+              - paragraph [ref=f24e2088]:
+                - generic [ref=f24e2089]: 83% faster lead triage.
+                - generic [ref=f24e2090]: How Granola turns product signals into revenue at scale.
+            - img "Granola" [ref=f24e2093]
+      - generic [ref=f24e2103]:
+        - generic [ref=f24e2105]:
+          - generic [ref=f24e2106]:
+            - paragraph [ref=f24e2107]: Changelog
+            - heading "Better as you grow. New features every week to keep pace with you." [level=2] [ref=f24e2109]:
+              - generic [ref=f24e2110]: Better as you grow.
+              - text: New features every week to keep pace with you.
+          - link "View all" [ref=f24e2112] [cursor=pointer]:
+            - /url: /changelog
+        - generic [ref=f24e2124]:
+          - link [ref=f24e2125] [cursor=pointer]:
+            - /url: /changelog/2026/activities
+            - generic [ref=f24e2126]:
+              - time [ref=f24e2127]: October 29, 2026
+              - generic [ref=f24e2128]:
+                - heading "Activities" [level=3] [ref=f24e2129]
+                - paragraph [ref=f24e2130]: Capture anything that moves a deal.
+          - link [ref=f24e2153] [cursor=pointer]:
+            - /url: /changelog/2026/workflows-updates
+            - generic [ref=f24e2154]:
+              - time [ref=f24e2155]: October 29, 2026
+              - generic [ref=f24e2156]:
+                - heading "Workflows updates" [level=3] [ref=f24e2157]
+                - paragraph [ref=f24e2158]: Put more of your process on autopilot.
+          - link [ref=f24e2181] [cursor=pointer]:
+            - /url: /changelog/2026/your-new-inbox
+            - generic [ref=f24e2182]:
+              - time [ref=f24e2183]: October 29, 2026
+              - generic [ref=f24e2184]:
+                - heading "Your new inbox" [level=3] [ref=f24e2185]
+                - paragraph [ref=f24e2186]: Stay on top of what needs you most.
+          - link [ref=f24e2209] [cursor=pointer]:
+            - /url: /changelog/2026/redesigned-record-pages
+            - generic [ref=f24e2210]:
+              - time [ref=f24e2211]: October 29, 2026
+              - generic [ref=f24e2212]:
+                - heading "Redesigned record pages" [level=3] [ref=f24e2213]
+                - paragraph [ref=f24e2214]: All your data right where you need it.
+        - generic [ref=f24e2243]:
+          - generic [ref=f24e2244]:
+            - paragraph [ref=f24e2245]: Stay ahead of GTM.
+            - paragraph [ref=f24e2246]: Product updates in your inbox.
+          - generic [ref=f24e2248]:
+            - textbox "Your email address" [ref=f24e2251]
+            - button "Subscribe" [ref=f24e2252] [cursor=pointer]
+      - generic [ref=f24e2267]:
+        - heading "Agentic revenue runs on Attio." [level=2] [ref=f24e2268]
+        - generic [ref=f24e2269]:
+          - link "Talk to sales" [ref=f24e2271] [cursor=pointer]:
+            - /url: /contact/sales
+          - link "Start for free" [ref=f24e2273] [cursor=pointer]:
+            - /url: /go/welcome/sign-in
+    - contentinfo [ref=f24e2274]:
+      - generic [ref=f24e2277]:
+        - link "Attio homepage" [ref=f24e2279] [cursor=pointer]:
+          - /url: /
+        - generic [ref=f24e2288]:
+          - generic [ref=f24e2289]:
+            - heading "Platform" [level=2] [ref=f24e2291]
+            - list [ref=f24e2292]:
+              - listitem [ref=f24e2293]:
+                - link "Refer a team New" [ref=f24e2294] [cursor=pointer]:
+                  - /url: /refer
+                  - generic [ref=f24e2295]: Refer a team
+                  - generic [ref=f24e2296]: New
+              - listitem [ref=f24e2297]:
+                - link "Changelog" [ref=f24e2298] [cursor=pointer]:
+                  - /url: /changelog
+              - listitem [ref=f24e2300]:
+                - link "Gmail extension" [ref=f24e2301] [cursor=pointer]:
+                  - /url: https://chrome.google.com/webstore/detail/attio/legacbojjmajoedfolbjlekjjkepadph/
+              - listitem [ref=f24e2305]:
+                - link "iOS app" [ref=f24e2306] [cursor=pointer]:
+                  - /url: https://apps.apple.com/gb/app/attio/id1511545395
+              - listitem [ref=f24e2310]:
+                - link "Android app" [ref=f24e2311] [cursor=pointer]:
+                  - /url: https://play.google.com/store/apps/details?id=com.attio&gl=GB
+          - generic [ref=f24e2315]:
+            - heading "Company" [level=2] [ref=f24e2317]
+            - list [ref=f24e2318]:
+              - listitem [ref=f24e2319]:
+                - link "Customers" [ref=f24e2320] [cursor=pointer]:
+                  - /url: /customers
+              - listitem [ref=f24e2322]:
+                - link "Announcements" [ref=f24e2323] [cursor=pointer]:
+                  - /url: /blog
+              - listitem [ref=f24e2325]:
+                - link "Engineering blog New" [ref=f24e2326] [cursor=pointer]:
+                  - /url: /engineering/blog
+                  - generic [ref=f24e2327]: Engineering blog
+                  - generic [ref=f24e2328]: New
+              - listitem [ref=f24e2329]:
+                - link "Careers" [ref=f24e2330] [cursor=pointer]:
+                  - /url: /careers
+              - listitem [ref=f24e2332]:
+                - link "Manifesto" [ref=f24e2333] [cursor=pointer]:
+                  - /url: /architecture
+              - listitem [ref=f24e2335]:
+                - link "Brand" [ref=f24e2336] [cursor=pointer]:
+                  - /url: /brand
+              - listitem [ref=f24e2338]:
+                - link "Become a partner" [ref=f24e2339] [cursor=pointer]:
+                  - /url: /partners
+          - generic [ref=f24e2341]:
+            - heading "Import from" [level=2] [ref=f24e2343]
+            - list [ref=f24e2344]:
+              - listitem [ref=f24e2345]:
+                - link "Salesforce" [ref=f24e2346] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_salesforce
+              - listitem [ref=f24e2348]:
+                - link "Hubspot" [ref=f24e2349] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_hubspot
+              - listitem [ref=f24e2351]:
+                - link "Pipedrive" [ref=f24e2352] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_pipedrive
+              - listitem [ref=f24e2354]:
+                - link "Zoho" [ref=f24e2355] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/migrate-data-from-another-crm?source=footer_zoho
+              - listitem [ref=f24e2357]:
+                - link "Excel" [ref=f24e2358] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/import-data-into-attio?source=footer_excel
+              - listitem [ref=f24e2360]:
+                - link "CSV" [ref=f24e2361] [cursor=pointer]:
+                  - /url: /help/reference/imports-and-exports/import-data-into-attio?source=footer_csv
+          - generic [ref=f24e2363]:
+            - heading "Attio for" [level=2] [ref=f24e2365]
+            - list [ref=f24e2366]:
+              - listitem [ref=f24e2367]:
+                - link "Startups" [ref=f24e2368] [cursor=pointer]:
+                  - /url: /solutions/startup-crm
+              - listitem [ref=f24e2370]:
+                - link "Deal flow" [ref=f24e2371] [cursor=pointer]:
+                  - /url: /solutions/deal-flow-management-software
+          - generic [ref=f24e2373]:
+            - heading "Apps" [level=2] [ref=f24e2375]
+            - list [ref=f24e2376]:
+              - listitem [ref=f24e2377]:
+                - link "Gmail" [ref=f24e2378] [cursor=pointer]:
+                  - /url: https://attio.com/apps/gmail
+              - listitem [ref=f24e2380]:
+                - link "Outlook" [ref=f24e2381] [cursor=pointer]:
+                  - /url: https://attio.com/apps/outlook
+              - listitem [ref=f24e2383]:
+                - link "Segment" [ref=f24e2384] [cursor=pointer]:
+                  - /url: https://attio.com/apps/segment
+              - listitem [ref=f24e2386]:
+                - link "Mailchimp" [ref=f24e2387] [cursor=pointer]:
+                  - /url: https://attio.com/apps/mailchimp
+              - listitem [ref=f24e2389]:
+                - link "Slack" [ref=f24e2390] [cursor=pointer]:
+                  - /url: https://attio.com/apps/slack
+              - listitem [ref=f24e2392]:
+                - link "Outreach" [ref=f24e2393] [cursor=pointer]:
+                  - /url: https://attio.com/apps/outreach
+              - listitem [ref=f24e2395]:
+                - link "Mixmax" [ref=f24e2396] [cursor=pointer]:
+                  - /url: https://attio.com/apps/mixmax
+              - listitem [ref=f24e2398]:
+                - link "Typeform" [ref=f24e2399] [cursor=pointer]:
+                  - /url: https://attio.com/apps/typeform
+              - listitem [ref=f24e2401]:
+                - link "Zapier" [ref=f24e2402] [cursor=pointer]:
+                  - /url: https://attio.com/apps/zapier
+          - generic [ref=f24e2404]:
+            - heading "Resources" [level=2] [ref=f24e2406]
+            - list [ref=f24e2407]:
+              - listitem [ref=f24e2408]:
+                - link "Startup program" [ref=f24e2409] [cursor=pointer]:
+                  - /url: /startups
+              - listitem [ref=f24e2411]:
+                - link "Help center" [ref=f24e2412] [cursor=pointer]:
+                  - /url: /help
+              - listitem [ref=f24e2414]:
+                - link "Developers" [ref=f24e2415] [cursor=pointer]:
+                  - /url: https://docs.attio.com/
+              - listitem [ref=f24e2419]:
+                - link "System status" [ref=f24e2420] [cursor=pointer]:
+                  - /url: https://status.attio.com/
+              - listitem [ref=f24e2424]:
+                - link "Hire an expert" [ref=f24e2425] [cursor=pointer]:
+                  - /url: /experts
+              - listitem [ref=f24e2427]:
+                - link "Downloads" [ref=f24e2428] [cursor=pointer]:
+                  - /url: /download
+              - listitem [ref=f24e2430]:
+                - link "Trust Center" [ref=f24e2431] [cursor=pointer]:
+                  - /url: https://trust.attio.com/
+      - generic [ref=f24e2437]:
+        - generic [ref=f24e2438]:
+          - link "Attio on LinkedIn" [ref=f24e2439] [cursor=pointer]:
+            - /url: https://linkedin.com/company/attio
+          - link "Attio on X" [ref=f24e2442] [cursor=pointer]:
+            - /url: https://twitter.com/attio
+          - link "Attio on Dribbble" [ref=f24e2445] [cursor=pointer]:
+            - /url: https://dribbble.com/attio
+          - link "Attio on YouTube" [ref=f24e2448] [cursor=pointer]:
+            - /url: https://www.youtube.com/@attioCRM
+        - generic [ref=f24e2451]:
+          - paragraph [ref=f24e2452]: © 2026 Attio Ltd. All rights reserved.
+          - generic [ref=f24e2453]:
+            - link "Services Agreement" [ref=f24e2454] [cursor=pointer]:
+              - /url: /legal/services-agreement
+            - link "Privacy Policy" [ref=f24e2455] [cursor=pointer]:
+              - /url: /legal/privacy
+            - link "LLMs" [ref=f24e2456] [cursor=pointer]:
+              - /url: https://attio.com/llms.txt
+            - button "Cookie settings" [ref=f24e2457] [cursor=pointer]
+  - region "Notifications alt+T"
+  - alert [ref=f24e2458]
