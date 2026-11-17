@@ -26,3 +26,18 @@ docker run --rm \
 
 find "$BACKUP_DIR" -type f \( -name 'postgres-*.sql.gz' -o -name 'uploads-*.tar.gz' \) -mtime "+${KEEP_DAYS}" -delete
 echo "Backups created: ${DATABASE_BACKUP} and ${UPLOAD_BACKUP}"
+
+BACKUP_EMAIL=${BACKUP_EMAIL:-info@vikipatmediasolutions.com}
+RESEND_API_KEY=$(env_value RESEND_API_KEY)
+RESEND_API_URL=$(env_value RESEND_API_URL)
+MAIL_FROM=$(env_value MAIL_FROM)
+PAYLOAD=$(mktemp)
+trap 'rm -f "$PAYLOAD"' EXIT
+cat > "$PAYLOAD" <<JSON
+{"from":"${MAIL_FROM//\"/}","to":["${BACKUP_EMAIL}"],"subject":"Vikipat backup ${STAMP}","text":"Nightly backup attached: database and uploads.",
+"attachments":[{"filename":"postgres-${STAMP}.sql.gz","content":"$(base64 -w0 "$DATABASE_BACKUP")"},{"filename":"uploads-${STAMP}.tar.gz","content":"$(base64 -w0 "$UPLOAD_BACKUP")"}]}
+JSON
+curl -fsS -X POST "${RESEND_API_URL:-https://api.resend.com}/emails" \
+  -H "Authorization: Bearer ${RESEND_API_KEY}" -H 'Content-Type: application/json' \
+  --data-binary "@$PAYLOAD" > /dev/null
+echo "Backup emailed to ${BACKUP_EMAIL}"
