@@ -12,10 +12,10 @@ test('order lines accept the two new department kinds', () => {
 });
 
 test('the job-departments migration remaps every pre-existing job onto the new stage names', async () => {
-  const { JobDepartmentsAndApproval1720000024000 } = require('../dist/migrations/1720000024000-JobDepartmentsAndApproval');
+  const { JobDepartmentsAndApproval1720000025000 } = require('../dist/migrations/1720000025000-JobDepartmentsAndApproval');
   const calls = [];
   const queryRunner = { query: async (sql, params) => { calls.push({ sql, params }); } };
-  await new JobDepartmentsAndApproval1720000024000().up(queryRunner);
+  await new JobDepartmentsAndApproval1720000025000().up(queryRunner);
   const renames = calls.filter((c) => c.sql.includes('SET "stage"')).map((c) => c.params);
   assert.deepEqual(renames, [
     ['design', 'artwork_review'], ['internal_review', 'proofing'], ['client_review', 'production_ready'],
