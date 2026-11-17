@@ -993,3 +993,4 @@ label input,label select,label textarea{font-weight:400;color:var(--color-ink)}
 .rates-grid .grid-row{grid-template-columns:1.6fr .8fr .8fr .8fr .8fr 60px}
 .product-media{aspect-ratio:auto;height:190px;overflow:hidden;width:100%}
 .product-media img{display:block}
+.pricing-hint{margin:8px 0 0;font-size:13px;color:#9A5B13}

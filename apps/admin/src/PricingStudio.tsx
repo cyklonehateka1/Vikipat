@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calculator, Check, FlaskConical, History, Plus, Ruler, Save, Trash2 } from 'lucide-react';
 import { api } from './api';
 
@@ -52,6 +52,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   const[sizes,setSizes]=useState<{allowCustomSize:boolean;rows:SizeRow[]}>({allowCustomSize:true,rows:[]});
   const[error,setError]=useState('');
   const[query,setQuery]=useState('');
+  const dirtyRef=useRef(false);
 
   useEffect(()=>{
     if(!selected)return;
@@ -65,7 +66,17 @@ export default function PricingStudio({rules,onReload,notify}:Props){
     setSizes({allowCustomSize:selected.allowCustomSize!==false,rows:(selected.fixedSizes||[]).map(size=>({label:size.label,width:String(size.width),height:String(size.height),unit:size.unit}))});
   },[selected?.id,selected?.updatedAt]);
 
+  useEffect(()=>{
+    const warn=(e:BeforeUnloadEvent)=>{if(dirtyRef.current)e.preventDefault();};
+    window.addEventListener('beforeunload',warn);
+    return()=>window.removeEventListener('beforeunload',warn);
+  },[]);
+
   if(!selected)return <div className="view-enter"><section className="surface"><div className="section-title"><div><h2>Print services</h2><p>No services yet</p></div>{newServiceToggle}</div>{newServiceForm}</section><section className="surface pricing-empty"><Calculator/><h2>No pricing rules</h2><p>Published service rates will appear here.</p></section></div>;
+  const source=selected.draft||selected;
+  const ratesDirty=pesewas(form.employee)!==source.employeeRatePesewas||pesewas(form.marketer)!==source.marketerRatePesewas||pesewas(form.walkIn)!==source.walkInRatePesewas||pesewas(form.online)!==source.onlineRatePesewas||pesewas(form.designMinimum)!==source.designMinimumPesewas||form.roundingMode!==source.roundingMode;
+  dirtyRef.current=ratesDirty;
+  const choose=(id:string)=>{if(id===selected.id)return;if(ratesDirty&&!window.confirm(`Your rate changes to ${selected.name} are not saved. Leave them?`))return;setSelectedId(id);};
   const payload=()=>({employeeRatePesewas:pesewas(form.employee),marketerRatePesewas:pesewas(form.marketer),walkInRatePesewas:pesewas(form.walkIn),onlineRatePesewas:pesewas(form.online),designMinimumPesewas:pesewas(form.designMinimum),roundingMode:form.roundingMode,changeNote:form.changeNote});
   async function save(){setBusy('save');setError('');try{await api.savePricingDraft(selected.id,payload());await onReload();notify('Pricing draft saved')}catch(e){setError(errorText(e))}finally{setBusy('')}}
   async function runTest(){setBusy('test');setError('');try{const draft=await api.savePricingDraft<PricingDraft>(selected.id,payload());await onReload();setResult(await api.testPricingDraft<PricingResult>(draft.id,{width:Number(test.width),height:Number(test.height),unit:test.unit,quantity:Number(test.quantity),priceBook:test.priceBook,needsDesign:test.needsDesign}))}catch(e){setError(errorText(e))}finally{setBusy('')}}
@@ -81,7 +92,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
     <div className="pricing-main">
       <div className="toolbar"><label className="search-box"><Calculator size={14}/><input placeholder="Search rates" value={query} onChange={e=>setQuery(e.target.value)}/></label>{newServiceToggle}</div>
       {newServiceForm}
-      <div className="grid-table rates-grid"><div className="grid-row grid-head"><span>Service</span><span className="num">Employee</span><span className="num">Marketer</span><span className="num">Walk in</span><span className="num">Online</span><span/></div>{shown.map(rule=><div key={rule.id} className={'grid-row clickable'+(selected.id===rule.id?' selected':'')} onClick={()=>setSelectedId(rule.id)}><div className="person"><strong>{rule.name}</strong>{rule.allowCustomSize===false&&<small>Set sizes only</small>}</div><span className="num rate">{cedis(rule.employeeRatePesewas)}</span><span className="num rate">{cedis(rule.marketerRatePesewas)}</span><span className="num rate">{cedis(rule.walkInRatePesewas)}</span><span className="num rate">{cedis(rule.onlineRatePesewas)}</span><span className={'status '+(rule.draft?'pending':rule.active?'active':'draft')}>{rule.draft?'Draft':rule.active?'Active':'Off'}</span></div>)}</div>
+      <div className="grid-table rates-grid"><div className="grid-row grid-head"><span>Service</span><span className="num">Employee</span><span className="num">Marketer</span><span className="num">Walk in</span><span className="num">Online</span><span/></div>{shown.map(rule=><div key={rule.id} className={'grid-row clickable'+(selected.id===rule.id?' selected':'')} onClick={()=>choose(rule.id)}><div className="person"><strong>{rule.name}</strong>{rule.allowCustomSize===false&&<small>Set sizes only</small>}</div><span className="num rate">{cedis(rule.employeeRatePesewas)}</span><span className="num rate">{cedis(rule.marketerRatePesewas)}</span><span className="num rate">{cedis(rule.walkInRatePesewas)}</span><span className="num rate">{cedis(rule.onlineRatePesewas)}</span><span className={'status '+(rule.draft?'pending':rule.active?'active':'draft')}>{rule.draft?'Draft':rule.active?'Active':'Off'}</span></div>)}</div>
       <p className="muted rates-note">Rates are GH₵ per square foot.</p>
       <section className="rate-editor">
         <div className="rate-editor-head"><div><h3>{selected.name}</h3><span className="muted">Version {selected.version} · updated {when(selected.updatedAt)}{selected.draft?' · unpublished draft':''}</span></div><History/></div>
@@ -90,6 +101,9 @@ export default function PricingStudio({rules,onReload,notify}:Props){
         <div className="pricing-policy"><label>Design minimum (GH₵)<input type="number" min="100" step="0.01" value={form.designMinimum} onChange={e=>setForm({...form,designMinimum:e.target.value})}/></label><label>Rounding<select value={form.roundingMode} onChange={e=>setForm({...form,roundingMode:e.target.value as PricingRule['roundingMode']})}><option value="nearest_cedi">Nearest cedi</option><option value="up_to_cedi">Always round up</option></select></label></div>
         <label className="pricing-note">Reason for change<textarea value={form.changeNote} maxLength={300} onChange={e=>setForm({...form,changeNote:e.target.value})} placeholder="Example: Approved November walk in rate update"/></label>
         <div className="pricing-actions"><button type="button" className="button ghost" disabled={busy!==''||form.changeNote.trim().length<3} onClick={save}><Save/>{busy==='save'?'Saving…':'Save draft'}</button><button type="button" className="button primary" disabled={busy!==''||!selected.draft} onClick={publish}><Check/>{busy==='publish'?'Publishing…':'Publish draft'}</button></div>
+        {ratesDirty&&form.changeNote.trim().length<3&&<p className="pricing-hint">Add a reason for the change to save these rates.</p>}
+        {ratesDirty&&form.changeNote.trim().length>=3&&<p className="pricing-hint">Rates not saved yet. Press Save draft.</p>}
+        {!ratesDirty&&selected.draft&&<p className="pricing-hint">Draft saved. Orders keep using version {selected.version} until you publish it.</p>}
         <div className="pricing-sizes">
           <label className="sandbox-check"><input type="checkbox" checked={sizes.allowCustomSize} onChange={e=>setSizes({...sizes,allowCustomSize:e.target.checked})}/>Customers can enter a custom size</label>
           {!sizes.allowCustomSize&&<>
