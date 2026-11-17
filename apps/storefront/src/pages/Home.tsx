@@ -1,19 +1,7 @@
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Check, Coffee, MessageCircle, Package, Presentation } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Coffee, MessageCircle, Package, Presentation } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
-import {
-  BrandCardArt,
-  InkDropsArt,
-  MugArt,
-  PrinterCardArt,
-  ShirtArt,
-  ShirtCardArt,
-  StickerArt,
-  SwatchFanArt,
-  TagArt,
-  TypeCardArt,
-} from '../components/HeroArt';
 import { ArtworkStepArt, OrderingArt, PayStepArt, SizeStepArt } from '../components/HomeArt';
 import { Words } from '../components/Motion';
 import { OurWork } from '../components/OurWork';
@@ -28,6 +16,8 @@ import { cedis, deptHref, greetingLink } from '../lib/format';
 import { minPriceIn, minRateFor } from '../lib/priceHints';
 import { useMaterials } from '../lib/useMaterials';
 import { useTitle } from '../lib/useTitle';
+import lineupLg from '../assets/work/lineup-lg.webp';
+import lineupSm from '../assets/work/lineup-sm.webp';
 import { site } from '../site';
 import '../styles/pages/home.css';
 import '../styles/pages/home-quiet.css';
@@ -38,34 +28,17 @@ const LEDE = 'Banners, shirts, stickers and mugs, made in Accra. See your price 
 /** "From GH₵85" for whole cedis, "From GH₵2.60" for print rates. */
 const wholeCedis = (value: number) => (Number.isInteger(value) ? `GH₵${value.toLocaleString('en-GH')}` : cedis(value));
 
-const POPULAR = [
-  { need: 'shop-signage', label: 'Shop signs' },
-  { need: 'events-backdrops', label: 'Backdrops' },
-  { need: 'stickers-labels', label: 'Stickers' },
-  { need: 'vehicle-glass', label: 'Car branding' },
-];
-
 function Hero() {
   const { materials } = useMaterials();
   const bannerRate = minRateFor(materials, 'shop-signage');
-  const bannerFrom = bannerRate === null ? null : bannerRate / 100;
 
   return (
     <section className="hx" aria-labelledby="home-title">
       <div className="container hx-inner">
-        <div className="hx-copy">
-          <p className="hx-eyebrow">
-            <span className="hx-dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            Printing and branding in Accra
-          </p>
-          <h1 className="hx-title words" id="home-title">
-            <Words text="Printing that makes brands" /> <em><Words text="stand out." start={4} /></em>
-          </h1>
+        <h1 className="hx-title words" id="home-title">
+          <Words text="Printing that makes brands stand out." />
+        </h1>
+        <div className="hx-side">
           <p className="hx-lede">{LEDE}</p>
           <div className="hx-actions">
             <Link className="btn btn-primary btn-lg" to="/print" viewTransition>
@@ -76,77 +49,23 @@ function Hero() {
               Shop products
             </Link>
           </div>
-          <nav className="hx-popular" aria-label="Popular jobs">
-            <span>Popular:</span>
-            {POPULAR.map((item) => (
-              <Link key={item.need} to={`/print?need=${item.need}`} viewTransition>
-                {item.label}
-              </Link>
-            ))}
-          </nav>
         </div>
-
-        <div className="hx-stage" aria-hidden="true">
-          <span className="hx-grid" />
-          <div className="hx-fan">
-            <span className="hx-tray-back" />
-            <span className="hx-cards">
-              <span className="hx-card c1">
-                <TypeCardArt />
-              </span>
-              <span className="hx-card c2">
-                <BrandCardArt />
-              </span>
-              <span className="hx-card c3">
-                <PrinterCardArt />
-              </span>
-              <span className="hx-card c4">
-                <ShirtCardArt />
-              </span>
-            </span>
-            <span className="hx-tray" />
-          </div>
-          <span className="hx-fl hx-swatch">
-            <SwatchFanArt />
-          </span>
-          <span className="hx-fl hx-shirt">
-            <ShirtArt />
-          </span>
-          <span className="hx-fl hx-sticker">
-            <StickerArt />
-          </span>
-          <span className="hx-tile t-dark">
-            <InkDropsArt />
-          </span>
-          <span className="hx-tile t-blue">
-            <MugArt />
-          </span>
-          <span className="hx-tile t-glass">
-            <TagArt />
-          </span>
-          {bannerFrom !== null && (
-            <span className="hx-ticket">
-              <small>Banners from</small>
-              <b>{cedis(bannerFrom)}</b>
-              <small>per sq ft, live price</small>
-            </span>
+        <figure className="hx-photo">
+          <img
+            src={lineupLg}
+            srcSet={`${lineupSm} 800w, ${lineupLg} 1148w`}
+            sizes="(min-width: 1200px) 1200px, 100vw"
+            width={1148}
+            height={453}
+            alt="Polos, vests, caps, mugs, gift bags, labels and framed prints made at Vikipat"
+            fetchPriority="high"
+          />
+          {bannerRate !== null && (
+            <figcaption className="hx-rate">
+              Banners from <b>{cedis(bannerRate / 100)}</b> per sq ft
+            </figcaption>
           )}
-        </div>
-
-        <ul className="hx-trust">
-          <li>
-            <Check aria-hidden="true" />
-            Prices from our live price list
-          </li>
-          <li>
-            <Check aria-hidden="true" />
-            We show you a proof before we print
-          </li>
-          <li>
-            <Check aria-hidden="true" />
-            Pick up in Accra or delivery across Ghana
-          </li>
-        </ul>
+        </figure>
       </div>
     </section>
   );
