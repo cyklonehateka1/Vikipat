@@ -105,6 +105,12 @@ export class UpdateOrderStatusDto {
   @IsOptional() @IsBoolean() customerVisible?: boolean;
 }
 
+export class UpdateCustomerDto {
+  @IsOptional() @IsString() @Length(0,120) name?: string;
+  @IsOptional() @IsString() @Length(0,120) company?: string;
+  @IsOptional() @ArrayMaxSize(10) @IsString({each:true}) phones?: string[];
+}
+
 export class UpdateProductionJobDto {
   @IsIn(PRODUCTION_STAGES) stage!: typeof PRODUCTION_STAGES[number];
   @IsOptional() @IsString() @Length(0,120) assignedTo?: string;

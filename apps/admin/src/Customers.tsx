@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Search, Users } from 'lucide-react';
+import { Pencil, RefreshCw, Search, Users, X } from 'lucide-react';
 import { api } from './api';
 
 type Customer = {
@@ -10,9 +10,54 @@ type Customer = {
 type CustomerDetail = Customer & {
   orders: { id: string; orderNumber: string; source: string; status: string; paymentStatus: string; totalPesewas: number; refundedPesewas: number; createdAt: string }[];
 };
+type CustomerEdit = { id: string; field: string; oldValue: string; newValue: string; editedBy: string; editedAt: string };
 
 const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(v)) : '—');
+const whenExact = (v: string) => new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
+const fieldLabel: Record<string, string> = { name: 'Name', company: 'Company', phones: 'Phone numbers' };
+
+/** Edits a customer's name, company and phones without losing the prior value: every save writes a new row to the edit history instead of overwriting the field. */
+function EditCustomerModal({ customer, onClose, onSaved }: { customer: CustomerDetail; onClose: () => void; onSaved: (c: CustomerDetail) => void }) {
+  const [name, setName] = useState(customer.name);
+  const [company, setCompany] = useState(customer.company);
+  const [phones, setPhones] = useState(customer.phones.join(', '));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      const saved = await api.updateCustomer<CustomerDetail>(customer.id, {
+        name, company,
+        phones: phones.split(',').map(p => p.trim()).filter(Boolean),
+      });
+      onSaved(saved);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save changes');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="product-modal" onSubmit={submit} style={{ maxWidth: 440 }}>
+        <header><div><span>CUSTOMER</span><h2>Edit {customer.name || customer.email}</h2></div><button type="button" onClick={onClose} aria-label="Close editor"><X /></button></header>
+        {error && <div className="alert" role="alert">{error}</div>}
+        <div className="modal-fields" style={{ padding: 20 }}>
+          <label>Name<input value={name} onChange={e => setName(e.target.value)} autoFocus /></label>
+          <label>Company<input value={company} onChange={e => setCompany(e.target.value)} /></label>
+          <label>Phone numbers<input value={phones} onChange={e => setPhones(e.target.value)} placeholder="Comma separated" /></label>
+          <div className="alert" style={{ background: 'var(--color-blue-soft)', color: 'var(--color-ink)', border: '1px solid var(--color-line)' }}>
+            Saving keeps the old values. Nothing here gets overwritten, it becomes a version in this customer's edit history.
+          </div>
+        </div>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></footer>
+      </form>
+    </div>
+  );
+}
 
 /**
  * Checkout stays guest-only; these profiles are derived from the orders
@@ -25,6 +70,13 @@ export default function Customers() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [history, setHistory] = useState<CustomerEdit[] | null>(null);
+
+  async function openHistory() {
+    if (!selected) return;
+    setHistory(await api.customerHistory<CustomerEdit[]>(selected.id));
+  }
 
   async function load(q = search) {
     setLoading(true); setError('');
@@ -79,8 +131,32 @@ export default function Customers() {
               <h2>{selected.name || selected.email}</h2>
               <p>{selected.email}{selected.phones.length ? ` · ${selected.phones.join(', ')}` : ''} · first order {when(selected.firstOrderAt)}</p>
             </div>
-            <button className="button ghost" onClick={() => setSelected(null)}>Close</button>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="button ghost" onClick={() => setEditing(true)}><Pencil />Edit</button>
+              <button className="button ghost" onClick={openHistory}>Edit history</button>
+              <button className="button ghost" onClick={() => { setSelected(null); setHistory(null); }}>Close</button>
+            </div>
           </div>
+
+          {history && (
+            <div className="data-table" style={{ marginBottom: 16 }}>
+              {history.length ? (
+                <table>
+                  <thead><tr><th>Field</th><th>Old value</th><th>New value</th><th>Changed by</th><th>When</th></tr></thead>
+                  <tbody>{history.map(h => (
+                    <tr key={h.id}>
+                      <td><strong>{fieldLabel[h.field] || h.field}</strong></td>
+                      <td>{h.oldValue || '—'}</td>
+                      <td>{h.newValue || '—'}</td>
+                      <td>{h.editedBy}</td>
+                      <td>{whenExact(h.editedAt)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              ) : <p className="muted" style={{ padding: 12 }}>No manual edits yet, every value here still comes from the orders themselves.</p>}
+            </div>
+          )}
+
           <div className="data-table"><table>
             <thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Status</th><th>Payment</th><th>Total</th><th>Refunded</th></tr></thead>
             <tbody>{selected.orders.map(o => (
@@ -96,6 +172,19 @@ export default function Customers() {
             ))}</tbody>
           </table></div>
         </section>
+      )}
+
+      {editing && selected && (
+        <EditCustomerModal
+          customer={selected}
+          onClose={() => setEditing(false)}
+          onSaved={async (saved) => {
+            setSelected(saved);
+            setEditing(false);
+            setHistory(null);
+            load();
+          }}
+        />
       )}
     </div>
   );

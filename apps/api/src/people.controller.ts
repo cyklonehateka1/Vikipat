@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, U
 import { Request } from 'express';
 import { AnalyticsService } from './analytics.service';
 import { CustomerService } from './customer.service';
+import { UpdateCustomerDto } from './dto';
 import { PeopleService } from './people.service';
 import { PaymentReconciliationService } from './payment-reconciliation.service';
 import {
@@ -99,5 +100,11 @@ export class CustomerController {
   }
   @Get(':id') one(@Param('id', ParseUUIDPipe) id: string) {
     return this.customers.one(id);
+  }
+  @Patch(':id') update(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomerDto) {
+    return this.customers.update(id, dto, req.user!.email);
+  }
+  @Get(':id/history') history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.history(id);
   }
 }

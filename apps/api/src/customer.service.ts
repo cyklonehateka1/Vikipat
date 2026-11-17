@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { Customer, Order, PaymentTransaction } from './entities';
+import { Customer, CustomerEdit, Order, PaymentTransaction } from './entities';
 import { balances } from './finance';
 
 const normaliseEmail = (value?: string) => (value || '').trim().toLowerCase();
@@ -48,6 +48,7 @@ export interface CustomerProfile {
 export class CustomerService {
   constructor(
     @InjectRepository(Customer) private readonly customers: Repository<Customer>,
+    @InjectRepository(CustomerEdit) private readonly edits: Repository<CustomerEdit>,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     @InjectRepository(PaymentTransaction) private readonly payments: Repository<PaymentTransaction>,
   ) {}
@@ -58,6 +59,15 @@ export class CustomerService {
       return Array.isArray(parsed) ? parsed.filter((p) => typeof p === 'string') : [];
     } catch {
       return [];
+    }
+  }
+
+  private parseLocked(raw: string): Set<string> {
+    try {
+      const parsed = JSON.parse(raw || '[]');
+      return new Set(Array.isArray(parsed) ? parsed.filter((p) => typeof p === 'string') : []);
+    } catch {
+      return new Set();
     }
   }
 
@@ -143,12 +153,13 @@ export class CustomerService {
       });
     }
 
-    // The most recent name/company wins: people correct their own details
-    // over time, and the latest order is the best evidence we have.
-    if (input.name?.trim()) customer.name = input.name.trim();
-    if (input.company?.trim()) customer.company = input.company.trim();
+    // The most recent name/company from an order wins, unless staff have
+    // manually corrected that field, in which case the order never overwrites it.
+    const locked = this.parseLocked(customer.lockedFields);
+    if (input.name?.trim() && !locked.has('name')) customer.name = input.name.trim();
+    if (input.company?.trim() && !locked.has('company')) customer.company = input.company.trim();
 
-    if (phone) {
+    if (phone && !locked.has('phones')) {
       const existing = this.parsePhones(customer.phones);
       if (!existing.some((p) => canonicalPhone(p) === phoneKey)) {
         const merged = [phone, ...existing].slice(0, 10);
@@ -239,5 +250,54 @@ export class CustomerService {
         createdAt: o.createdAt,
       })),
     };
+  }
+
+  /**
+   * Manual correction to name, company or phones. Every changed field is
+   * written as a new row in customer_edits rather than overwritten in
+   * place, and the field is locked so a later guest order can't silently
+   * revert the correction.
+   */
+  async update(id: string, patch: { name?: string; company?: string; phones?: string[] }, editedBy: string) {
+    const customer = await this.customers.findOneBy({ id });
+    if (!customer) return null;
+
+    const locked = this.parseLocked(customer.lockedFields);
+    const changes: Partial<CustomerEdit>[] = [];
+
+    if (patch.name !== undefined) {
+      const next = patch.name.trim();
+      if (next !== customer.name) changes.push({ field: 'name', oldValue: customer.name, newValue: next });
+      customer.name = next;
+      locked.add('name');
+    }
+    if (patch.company !== undefined) {
+      const next = patch.company.trim();
+      if (next !== customer.company) changes.push({ field: 'company', oldValue: customer.company, newValue: next });
+      customer.company = next;
+      locked.add('company');
+    }
+    if (patch.phones !== undefined) {
+      const existing = this.parsePhones(customer.phones);
+      const next = patch.phones.map((p) => p.trim()).filter(Boolean).slice(0, 10);
+      if (existing.join(', ') !== next.join(', ')) {
+        changes.push({ field: 'phones', oldValue: existing.join(', ') || '—', newValue: next.join(', ') || '—' });
+      }
+      customer.phones = JSON.stringify(next);
+      customer.phoneIndex = phoneIndexOf(next);
+      locked.add('phones');
+    }
+
+    customer.lockedFields = JSON.stringify([...locked]);
+    await this.customers.save(customer);
+    if (changes.length) {
+      await this.edits.save(changes.map((c) => this.edits.create({ ...c, customerId: id, editedBy })));
+    }
+    return this.one(id);
+  }
+
+  /** Full version history for this customer, newest first. */
+  async history(id: string) {
+    return this.edits.find({ where: { customerId: id }, order: { editedAt: 'DESC' } });
   }
 }

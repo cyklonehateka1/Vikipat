@@ -121,8 +121,22 @@ export class Customer {
   @Column('integer', { default: 0 }) lifetimeValuePesewas!: number;
   @Column({ type: Date, nullable: true }) firstOrderAt!: Date | null;
   @Column({ type: Date, nullable: true }) lastOrderAt!: Date | null;
+  /** Fields a staff member has manually edited, so the next order no longer overwrites them. */
+  @Column({ type: 'text', default: '[]' }) lockedFields!: string;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
+}
+
+/** One row per field changed on a manual customer edit, never overwritten. */
+@Entity('customer_edits')
+export class CustomerEdit {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Index() @Column() customerId!: string;
+  @Column() field!: string;
+  @Column({ type: 'text', default: '' }) oldValue!: string;
+  @Column({ type: 'text', default: '' }) newValue!: string;
+  @Column() editedBy!: string;
+  @CreateDateColumn() editedAt!: Date;
 }
 
 @Entity('orders')
