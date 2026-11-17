@@ -11,6 +11,8 @@ const descriptions: Record<string,string> = {
   production_operator:'Produce, finish, and deliver jobs, and add production notes.',
 };
 const message = (error:unknown) => error instanceof Error ? error.message : 'Request failed. Please try again.';
+const DEPARTMENT_COLOR:Record<string,string> = {large_format:'#1177BF', customization_branding:'#C2622A', secretarial:'#0F766E'};
+function DepartmentDot({departments,id}:{departments:Department[];id:string}){const code=departments.find(d=>d.id===id)?.code;return <i aria-hidden style={{display:'inline-block',width:7,height:7,borderRadius:999,marginRight:6,background:code?DEPARTMENT_COLOR[code]||'var(--color-subtle)':'transparent'}}/>}
 
 function StaffRow({person,roles,departments,onUpdate}:{person:Staff;roles:string[];departments:Department[];onUpdate:(person:Staff)=>void}) {
   const initialDepartmentId = person.departmentId ?? departments[0]?.id ?? '';
@@ -32,7 +34,7 @@ function StaffRow({person,roles,departments,onUpdate}:{person:Staff;roles:string
   return <tr>
     <td><strong>{person.name}</strong><small>{person.email}</small>{person.mustChangePassword&&<small>First sign-in password change required</small>}</td>
     <td><select aria-label={'Role for '+person.name} value={role} disabled={busy} onChange={e=>setRole(e.target.value)}>{roles.map(role=><option key={role} value={role}>{labels[role]||role}</option>)}</select></td>
-    <td><select aria-label={'Department for '+person.name} value={departmentId} disabled={busy} onChange={e=>setDepartmentId(e.target.value)}>{departments.map(department=><option key={department.id} value={department.id}>{department.name}</option>)}</select></td>
+    <td style={{display:'flex',alignItems:'center'}}><DepartmentDot departments={departments} id={departmentId}/><select aria-label={'Department for '+person.name} value={departmentId} disabled={busy} onChange={e=>setDepartmentId(e.target.value)}>{departments.map(department=><option key={department.id} value={department.id}>{department.name}</option>)}</select></td>
     <td><label className="check-label"><input type="checkbox" checked={!strict} disabled={busy} onChange={e=>setStrict(!e.target.checked)}/>Loosely coupled</label></td>
     <td>{role==='secretary'&&<select aria-label={'Finance visibility window for '+person.name} value={financeWindowDays ?? ''} disabled={busy} onChange={e=>setFinanceWindowDays(e.target.value?Number(e.target.value):null)}><option value="">None</option><option value={7}>7 days</option><option value={30}>30 days</option></select>}</td>
     <td><label className="check-label"><input type="checkbox" checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}/>{active?'Active':'Inactive'}</label></td>
@@ -85,7 +87,7 @@ export default function StaffManagement() {
       <div className="section-title"><div><h2>Add a staff member</h2><p>Use their work email and a temporary password.</p></div></div>
       <form onSubmit={create} className="staff-access-form">
         <div className="form-grid two"><label>Full name<input value={form.name} minLength={2} maxLength={120} onChange={e=>setForm({...form,name:e.target.value})} required/></label><label>Email address<input type="email" value={form.email} maxLength={254} onChange={e=>setForm({...form,email:e.target.value})} required/></label></div>
-        <div className="form-grid two"><label>Role<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{roles.map(role=><option key={role} value={role}>{labels[role]||role}</option>)}</select><small>{descriptions[form.role]}</small></label><label>Department<select value={form.departmentId} onChange={e=>setForm({...form,departmentId:e.target.value})}>{departments.map(department=><option key={department.id} value={department.id}>{department.name}</option>)}</select></label></div>
+        <div className="form-grid two"><label>Role<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{roles.map(role=><option key={role} value={role}>{labels[role]||role}</option>)}</select><small>{descriptions[form.role]}</small></label><label>Department<span style={{display:'flex',alignItems:'center'}}><DepartmentDot departments={departments} id={form.departmentId}/><select value={form.departmentId} onChange={e=>setForm({...form,departmentId:e.target.value})}>{departments.map(department=><option key={department.id} value={department.id}>{department.name}</option>)}</select></span></label></div>
         <div className="form-grid two">
           <label className="check-label"><input type="checkbox" checked={!form.strict} onChange={e=>setForm({...form,strict:!e.target.checked})}/>Loosely coupled (can be assigned work in other departments)</label>
           {form.role==='secretary'&&<label>Finance visibility window<select value={form.financeWindowDays ?? ''} onChange={e=>setForm({...form,financeWindowDays:e.target.value?Number(e.target.value):null})}><option value="">None</option><option value={7}>7 days</option><option value={30}>30 days</option></select></label>}

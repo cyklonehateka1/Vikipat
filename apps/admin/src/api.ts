@@ -106,6 +106,7 @@ export const api={
   analytics:<T>(days=30,from?:string,to?:string)=>request<T>(`/admin/analytics?days=${days}${from?`&from=${from}`:''}${to?`&to=${to}`:''}`),
   analyticsInsights:<T>()=>request<T>('/admin/analytics/insights'),
   reconcilePayments:<T>()=>request<T>('/admin/analytics/reconcile',{method:'POST'}),
+  financeSummary:<T>()=>request<T>('/admin/finance-summary'),
   customers:<T>(q='')=>request<T>(`/admin/customers${q?`?q=${encodeURIComponent(q)}`:''}`),
   customer:<T>(id:string)=>request<T>(`/admin/customers/${id}`),
   createCustomer:<T>(data:unknown)=>mutateOrQueue<T>('customer.create',{...(data as Record<string,unknown>)},'commandId'),
