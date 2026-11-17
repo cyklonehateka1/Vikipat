@@ -20,3 +20,16 @@
 	try_files {path} /index.html
 	file_server
 }
+
+{$STOREFRONT_DOMAIN} {
+	encode zstd gzip
+	import security_headers
+
+	root * /srv/storefront
+	try_files {path} /index.html
+	file_server
+}
+
+www.{$STOREFRONT_DOMAIN} {
+	redir https://{$STOREFRONT_DOMAIN}{uri} permanent
+}
