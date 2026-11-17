@@ -7,13 +7,12 @@ COPY apps/storefront/package.json apps/storefront/package.json
 COPY packages/domain/package.json packages/domain/package.json
 COPY packages/pricing-engine/package.json packages/pricing-engine/package.json
 RUN npm ci
-COPY apps/storefront apps/storefront
 COPY apps/admin apps/admin
-ENV VITE_API_URL=/api
-RUN npm run build -w @vikipat/storefront
+COPY apps/storefront/src/assets apps/storefront/src/assets
+ARG API_DOMAIN
+ENV VITE_API_URL=https://${API_DOMAIN}/api
 RUN npm run build -w @vikipat/admin
 
 FROM caddy:2.10-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /app/apps/storefront/dist /srv/storefront
 COPY --from=build /app/apps/admin/dist /srv/admin

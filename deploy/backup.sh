@@ -10,10 +10,10 @@ UPLOAD_BACKUP="${BACKUP_DIR}/uploads-${STAMP}.tar.gz"
 
 mkdir -p "$BACKUP_DIR"
 cd "$APP_DIR"
-set -a
-# shellcheck disable=SC1091
-source .env.production
-set +a
+# Read only what we need: sourcing the file breaks on unquoted values like MAIL_FROM.
+env_value() { grep -m1 "^$1=" .env.production | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+POSTGRES_USER=$(env_value POSTGRES_USER)
+POSTGRES_DB=$(env_value POSTGRES_DB)
 
 docker compose --env-file .env.production exec -T postgres \
   pg_dump --clean --if-exists --no-owner --username "$POSTGRES_USER" "$POSTGRES_DB" \

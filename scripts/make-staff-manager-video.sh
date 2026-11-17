@@ -15,7 +15,7 @@ Open a product to check its size, current price and availability. Add it to the 
 
 Before sending, review the complete list and estimated total. Tap Send the list on WhatsApp. The message is prepared automatically, ready for the staff member to send and confirm stock, delivery and payment with the customer.
 
-Managers use dash.vikipat.com. Sign in with the approved work account to open the secure dashboard. On a phone, tap the menu button to reach every section.
+Managers use admin.vikipatmediasolutions.com. Sign in with the approved work account to open the secure dashboard. On a phone, tap the menu button to reach every section.
 
 The overview shows product totals, active listings, low-stock items and catalogue health at a glance.
 

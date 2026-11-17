@@ -42,7 +42,7 @@ function renderHtml(subject: string, text: string): string {
     </td></tr>
     <tr><td style="padding:20px 28px;border-top:1px solid ${BRAND.line};font-size:12px;color:${BRAND.muted};line-height:1.6">
       Vikipat Media Solutions · Mallam-Gbawe Road, opposite Zen Filling Station, Accra<br>
-      024 236 6523 · hello@vikipat.com
+      024 236 6523 · info@vikipatmediasolutions.com
     </td></tr>
   </table></body></html>`;
 }
@@ -70,7 +70,7 @@ export class MailService {
       signal: AbortSignal.timeout(15000),
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...(message.idempotencyKey?{'Idempotency-Key':message.idempotencyKey}:{}) },
       body: JSON.stringify({
-        from: process.env.MAIL_FROM || 'Vikipat <support@tappamart.com>',
+        from: process.env.MAIL_FROM || 'Vikipat <info@vikipatmediasolutions.com>',
         to: [message.to.trim()],
         subject: message.subject,
         text: message.text,

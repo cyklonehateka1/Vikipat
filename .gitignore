@@ -16,3 +16,7 @@ backups
 
 # Scratch dev-recording scripts with hardcoded dev credentials — never commit.
 video-demos/
+
+.wrangler/
+.playwright-mcp/
+.claude/worktrees/

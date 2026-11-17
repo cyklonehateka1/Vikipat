@@ -60,7 +60,7 @@ const departmentCopy: Record<string, { short: string; blurb: string }> = {
 };
 
 const API_URL = (
-  import.meta.env.VITE_API_URL || "https://vikipat.onrender.com/api"
+  import.meta.env.VITE_API_URL || "https://api.vikipatmediasolutions.com/api"
 ).replace(/\/$/, "");
 
 const LOW_STOCK_AT = 10;

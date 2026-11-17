@@ -31,74 +31,54 @@ Copy `apps/api/.env.example` to `apps/api/.env` or provide equivalent environmen
 
 The API uses PostgreSQL in every environment. Uploaded product images are stored in `apps/api/uploads` locally and in a persistent Docker volume in production.
 
-## Production deployment (Ubuntu VPS)
+## Production
 
-Production uses Docker Compose with three containers:
+There is one production environment. Nothing runs on Render, Cloudflare Pages or any other host.
 
-- Caddy serves `vikipat.com` and `dash.vikipat.com`, provisions HTTPS, and proxies API traffic.
-- Node runs the NestJS API without exposing its port publicly.
-- PostgreSQL 17 stores all application data in a persistent volume and is not exposed publicly.
+| What | Where |
+| --- | --- |
+| Admin app | https://admin.vikipatmediasolutions.com |
+| API | https://api.vikipatmediasolutions.com/api (health: `/api/health`) |
+| Server | VPS `144.91.86.223`, user `deploy`, SSH key `~/.ssh/contabo_vps` |
+| App directory | `/opt/vikipat` (Docker Compose: `api`, `web`, `postgres`, Caddy) |
+| Secrets | `/opt/vikipat/.env.production` on the server only, template in `.env.production.example` |
+| Backups | `/opt/vikipat-backups`, nightly at 02:17 UTC, kept 14 days |
+| Media | Cloudflare R2 bucket `vikipat-media` |
+| Email | Resend |
+| Code | GitHub `cyklonehateka1/Vikipat`, branch `main` |
 
-Only ports 22, 80, and 443 are exposed. Caddy automatically provisions HTTPS after a domain is pointed at the VPS. A daily backup of the database and uploads runs at 02:17 UTC and retains 14 days.
+There is no public storefront yet; `apps/storefront` is not deployed.
 
-### 1. Secure and prepare a new VPS
+### Deploy
 
-Create a local SSH key if you do not already have one, then copy it to the temporary root account:
-
-```bash
-ssh-keygen -t ed25519
-ssh-copy-id root@169.58.217.73
-scp deploy/setup-vps.sh root@169.58.217.73:/tmp/setup-vps.sh
-ssh root@169.58.217.73 'bash /tmp/setup-vps.sh'
-```
-
-The setup installs Docker, Compose, UFW, Fail2ban, unattended security updates, and creates a `deploy` user. Root password login remains enabled per the current server access policy. If it finds the root authorized-key file, it also copies the keys to `deploy`.
-
-```bash
-ssh deploy@169.58.217.73
-```
-
-Because root password login is enabled, use a strong unique password and rotate any password that has been shared or exposed.
-
-### 2. Verify DNS
-
-Both DNS `A` records must resolve to `169.58.217.73`:
+From the repository root, on `main`, with everything committed:
 
 ```bash
-dig +short vikipat.com A
-dig +short dash.vikipat.com A
+./deploy/03-deploy-backend.sh deploy@144.91.86.223   # API, runs migrations on start
+./deploy/04-deploy-frontend.sh deploy@144.91.86.223  # admin app
 ```
 
-### 3. Deploy with HTTPS
-
-From this repository on your computer:
+Deploy the backend first whenever the admin app depends on new endpoints. Take a backup before any release that adds a migration:
 
 ```bash
-./deploy/deploy.sh
+ssh -i ~/.ssh/contabo_vps deploy@144.91.86.223 '/opt/vikipat/deploy/backup.sh'
 ```
 
-The first deployment creates `/opt/vikipat/.env.production`, generates PostgreSQL and JWT secrets plus the initial admin password, builds the images, initializes PostgreSQL, and starts the stack. Save the one-time admin password printed by the script. Open:
+### New server
 
-- Storefront: `https://vikipat.com`
-- Admin: `https://dash.vikipat.com`
-
-Every later deployment uses the same command and preserves the database, uploads, TLS data, and production secrets.
-Caddy obtains and renews both certificates automatically.
+`deploy/01-provision-vps.sh` (run as root once) installs Docker, the firewall and the nightly backup job. `deploy/02-setup-app.sh` creates `/opt/vikipat` and `.env.production`, then starts the stack.
 
 ### Operations
 
 ```bash
 # Status and recent logs
-ssh deploy@169.58.217.73 'cd /opt/vikipat && docker compose --env-file .env.production ps && docker compose --env-file .env.production logs --tail=100'
+ssh -i ~/.ssh/contabo_vps deploy@144.91.86.223 'cd /opt/vikipat && docker compose --env-file .env.production ps && docker compose --env-file .env.production logs --tail=100'
 
-# Run a backup immediately
-ssh deploy@169.58.217.73 '/opt/vikipat/deploy/backup.sh'
-
-# List PostgreSQL dumps and upload archives available for restore
-ssh deploy@169.58.217.73 'ls -lh /opt/vikipat-backups'
+# List backups
+ssh -i ~/.ssh/contabo_vps deploy@144.91.86.223 'ls -lh /opt/vikipat-backups'
 ```
 
-Do not commit `.env.production`; it contains the PostgreSQL password, admin bootstrap password, and JWT signing secret.
+Never commit `.env.production`.
 
 ## Staff access and operations
 

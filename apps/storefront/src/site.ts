@@ -11,7 +11,7 @@ export const site = {
   whatsappNumber: '233555110844',
   whatsappDisplay: '055 511 0844',
   whatsappDial: '+233555110844',
-  email: 'hello@vikipat.com',
+  email: 'info@vikipatmediasolutions.com',
   address: {
     line1: 'Mallam–Gbawe Road',
     line2: 'Opposite Zen Filling Station, Accra',
