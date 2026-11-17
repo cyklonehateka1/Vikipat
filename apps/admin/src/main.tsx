@@ -48,7 +48,7 @@ export const money=(pesewas:number)=>'GH₵ '+(pesewas/100).toLocaleString('en-G
 function Logo(){return <img className="admin-logo" src={logoUrl} alt="Vikipat Media Solutions"/>}
 function PasswordInput(props:React.InputHTMLAttributes<HTMLInputElement>){const[shown,setShown]=useState(false);return <div className="password-input"><input {...props} type={shown?'text':'password'}/><button type="button" onClick={()=>setShown(!shown)} aria-label={shown?'Hide password':'Show password'}>{shown?<EyeOff/>:<Eye/>}</button></div>}
 
-function Login({onLogin}:{onLogin:(user:ApiUser)=>void}){const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[busy,setBusy]=useState(false);const[error,setError]=useState('');const[focusField,setFocusField]=useState<'email'|'password'|''>('');async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{onLogin(await api.login(email,password))}catch(err){setError(errorText(err))}finally{setBusy(false)}}return <main className="login-page">
+function Login({onLogin}:{onLogin:(user:ApiUser)=>void}){const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[busy,setBusy]=useState(false);const[error,setError]=useState('');async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{onLogin(await api.login(email,password))}catch(err){setError(errorText(err))}finally{setBusy(false)}}return <main className="login-page">
   <div className="login-split">
     <svg className="login-watermark" width="900" height="900" viewBox="0 0 900 900" aria-hidden="true"><text x="0" y="760" fontFamily="Fraunces, serif" fontWeight="600" fontSize="900" fill="#fff">V</text></svg>
     <div className="login-hero">
@@ -59,11 +59,10 @@ function Login({onLogin}:{onLogin:(user:ApiUser)=>void}){const[email,setEmail]=u
       <div><h2>Sign in</h2><p>Your staff workspace.</p></div>
       {error&&<div className="alert" role="alert">{error}</div>}
       <div className="vk-field-group">
-        <label className={'vk-field'+(focusField==='email'||email?' focused':'')}><span>Email address</span><input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} onFocus={()=>setFocusField('email')} onBlur={()=>setFocusField('')} required autoFocus/></label>
-        <label className={'vk-field'+(focusField==='password'||password?' focused':'')}><span>Password</span><PasswordInput autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} onFocus={()=>setFocusField('password')} onBlur={()=>setFocusField('')} required/></label>
+        <label className="vk-field"><span>Email address</span><input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required autoFocus/></label>
+        <label className="vk-field"><span>Password</span><PasswordInput autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>
       </div>
       <button className="vk-btn" disabled={busy}>{busy?<><RefreshCw className="spin"/>Signing in…</>:'Sign in'}</button>
-      {import.meta.env.DEV&&<small>Development login uses the configured admin account.</small>}
     </form>
   </div>
 </main>}
