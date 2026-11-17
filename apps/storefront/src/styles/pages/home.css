@@ -423,7 +423,6 @@
     left: 6%;
   }
 
-
   .fl {
     position: absolute;
     display: block;
@@ -750,7 +749,7 @@
   }
 
   .service:hover .service-photo img,
-  .service:hover .service-thumb img {
+.service:hover .service-thumb img {
     transform: scale(1.06);
   }
 
@@ -1100,7 +1099,7 @@
   }
 
   .how-step-1,
-  .how-step-3 {
+.how-step-3 {
     padding-left: 184px;
   }
 
@@ -1535,92 +1534,6 @@
   }
 }
 
-/* ======================= Ready to order: feature cards =======================
-   After the reference: a rounded white card on the page's own tint, a real
-   category label above the name (from the catalogue, not invented), and a
-   labelled "Add to cart" button next to the price instead of a small round
-   button floating on the photo. Scoped to `.product-card.is-feature` so the
-   shop grid itself is untouched. Capped to two rows at every width. */
-.home-featured .product-grid.is-feature .product-card {
-  padding: 0;
-  border-radius: var(--r-lg);
-  background: #fff;
-  box-shadow: 0 1px 0 var(--line);
-}
-
-.home-featured .product-card.is-feature .product-card-media {
-  padding: 8px 8px 0;
-}
-
-.home-featured .product-card.is-feature .product-card-photo {
-  border-radius: calc(var(--r-lg) - 8px);
-}
-
-.home-featured .product-card.is-feature .product-card-flag {
-  top: 18px;
-  left: 18px;
-}
-
-.home-featured .product-card-dept {
-  color: var(--muted);
-  font-size: var(--t-xs);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-}
-
-.home-featured .product-card.is-feature .product-card-body {
-  gap: 6px;
-  padding: 14px 16px 16px;
-}
-
-.home-featured .product-card.is-feature .product-card-name {
-  min-height: 0;
-  font-size: 1rem;
-}
-
-/* Narrow (2-column) cards: price above a full-width button, not squeezed
-   into one row. From 720px up, cards are wide enough for a single row. */
-.home-featured .product-card-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.home-featured .product-card-add.is-feature {
-  justify-content: center;
-  width: 100%;
-}
-
-@media (min-width: 1100px) {
-  .home-featured .product-card-foot {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .home-featured .product-card-add.is-feature {
-    width: auto;
-  }
-}
-
-.home-featured .product-card.is-feature .product-card-price {
-  margin-top: 0;
-}
-
-.home-featured .product-card-add.is-feature {
-  position: static;
-  min-width: 0;
-  height: 40px;
-  padding-inline: 16px;
-  font-size: 0.8125rem;
-}
-
-.home-featured .product-card-add.is-feature.is-in {
-  padding-inline: 14px;
-}
-
 /* Two rows, whatever the column count: 4 items at 2 columns, 6 at 3, 8 at 4. */
 .home-featured .product-grid.is-feature .product-cell:nth-child(n + 5) {
   display: none;
@@ -1642,11 +1555,7 @@
   }
 }
 
-/* ======================= Ready to order: header + button fixes =======================
-   The heading was still the old heavy poster face while the rest of the page
-   moved to a plainer style (see Reassurance, How ordering works) — bring it
-   in line. The Add-to-cart button was too big, too rounded and too blue next
-   to a white card; make it a small ink pill instead, closer to the reference. */
+/* Ready to order: plain section heading */
 .section-head.is-plain h2 {
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 1.35rem + 1.8vw, 2.75rem);
@@ -1660,31 +1569,3 @@
   color: var(--orange-text);
 }
 
-.home-featured .product-card-dept {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.home-featured .product-card-add.is-feature {
-  height: 40px;
-  border-radius: var(--r-md);
-  background: var(--ink);
-  color: #fff;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.home-featured .product-card-add.is-feature svg {
-  width: 16px;
-  height: 16px;
-}
-
-.home-featured .product-card-add.is-feature.is-in {
-  background: var(--leaf);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .home-featured .product-card-add.is-feature:hover {
-    background: var(--orange-text);
-  }
-}
