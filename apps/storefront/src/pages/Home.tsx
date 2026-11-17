@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Coffee, MessageCircle, MousePointer2, Package, Presentation } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Coffee, MessageCircle, Package, Presentation } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import {
   BrandCardArt,
@@ -25,85 +25,128 @@ import { useCatalog } from '../catalog';
 import { Service, services } from '../content/services';
 import { serviceImages } from '../content/serviceImages';
 import { cedis, deptHref, greetingLink } from '../lib/format';
-import { minPriceIn } from '../lib/priceHints';
+import { minPriceIn, minRateFor } from '../lib/priceHints';
 import { useMaterials } from '../lib/useMaterials';
 import { useTitle } from '../lib/useTitle';
 import { site } from '../site';
 import '../styles/pages/home.css';
 import '../styles/pages/home-quiet.css';
+import '../styles/pages/hero.css';
 
 const LEDE = 'Banners, shirts, stickers and mugs, made in Accra. See your price before you pay.';
 
 /** "From GH₵85" for whole cedis, "From GH₵2.60" for print rates. */
 const wholeCedis = (value: number) => (Number.isInteger(value) ? `GH₵${value.toLocaleString('en-GH')}` : cedis(value));
 
-function Hero() {
-  return (
-    <section className="hero" aria-labelledby="home-title">
-      <div className="container hero-inner">
-        <h1 className="hero-title words" id="home-title">
-          <span className="hero-line">
-            <Words text="Printing that" />
-            <span className="v-toggle" aria-hidden="true">
-              <span />
-            </span>
-          </span>
-          <span className="hero-line">
-            <Words text="makes brands" start={2} />
-          </span>
-          <span className="hero-line is-accent">
-            <Words text="stand out." start={4} />
-          </span>
-        </h1>
+const POPULAR = [
+  { need: 'shop-signage', label: 'Shop signs' },
+  { need: 'events-backdrops', label: 'Backdrops' },
+  { need: 'stickers-labels', label: 'Stickers' },
+  { need: 'vehicle-glass', label: 'Car branding' },
+];
 
-        <div className="hero-objects" aria-hidden="true">
-          <div className="hero-fan">
-            <span className="hero-tray-back" />
-            <span className="hero-cards">
-              <span className="vcard v1">
+function Hero() {
+  const { materials } = useMaterials();
+  const bannerRate = minRateFor(materials, 'shop-signage');
+  const bannerFrom = bannerRate === null ? null : bannerRate / 100;
+
+  return (
+    <section className="hx" aria-labelledby="home-title">
+      <div className="container hx-inner">
+        <div className="hx-copy">
+          <p className="hx-eyebrow">
+            <span className="hx-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            Printing and branding in Accra
+          </p>
+          <h1 className="hx-title words" id="home-title">
+            <Words text="Printing that makes brands" /> <em><Words text="stand out." start={4} /></em>
+          </h1>
+          <p className="hx-lede">{LEDE}</p>
+          <div className="hx-actions">
+            <Link className="btn btn-primary btn-lg" to="/print" viewTransition>
+              Get a price
+              <ArrowRight aria-hidden="true" />
+            </Link>
+            <Link className="btn btn-secondary btn-lg" to="/shop" viewTransition>
+              Shop products
+            </Link>
+          </div>
+          <nav className="hx-popular" aria-label="Popular jobs">
+            <span>Popular:</span>
+            {POPULAR.map((item) => (
+              <Link key={item.need} to={`/print?need=${item.need}`} viewTransition>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        <div className="hx-stage" aria-hidden="true">
+          <span className="hx-grid" />
+          <div className="hx-fan">
+            <span className="hx-tray-back" />
+            <span className="hx-cards">
+              <span className="hx-card c1">
                 <TypeCardArt />
               </span>
-              <span className="vcard v2">
+              <span className="hx-card c2">
                 <BrandCardArt />
               </span>
-              <span className="vcard v3">
+              <span className="hx-card c3">
                 <PrinterCardArt />
               </span>
-              <span className="vcard v4">
+              <span className="hx-card c4">
                 <ShirtCardArt />
               </span>
             </span>
-            <span className="hero-tray" />
-            <span className="hero-cursor">
-              <MousePointer2 />
-            </span>
+            <span className="hx-tray" />
           </div>
-          <span className="fl fl-swatch">
+          <span className="hx-fl hx-swatch">
             <SwatchFanArt />
           </span>
-          <span className="fl fl-shirt">
+          <span className="hx-fl hx-shirt">
             <ShirtArt />
           </span>
-          <span className="fl fl-sticker">
+          <span className="hx-fl hx-sticker">
             <StickerArt />
           </span>
-          <div className="hero-tiles">
-            <span className="tile tile-dark">
-              <InkDropsArt />
+          <span className="hx-tile t-dark">
+            <InkDropsArt />
+          </span>
+          <span className="hx-tile t-blue">
+            <MugArt />
+          </span>
+          <span className="hx-tile t-glass">
+            <TagArt />
+          </span>
+          {bannerFrom !== null && (
+            <span className="hx-ticket">
+              <small>Banners from</small>
+              <b>{cedis(bannerFrom)}</b>
+              <small>per sq ft, live price</small>
             </span>
-            <span className="tile tile-glass">
-              <TagArt />
-            </span>
-            <span className="tile tile-blue">
-              <MugArt />
-            </span>
-          </div>
+          )}
         </div>
 
-        <p className="hero-lede">{LEDE}</p>
-        <Link className="btn-tactile" to="/print" viewTransition>
-          Get a price
-        </Link>
+        <ul className="hx-trust">
+          <li>
+            <Check aria-hidden="true" />
+            Prices from our live price list
+          </li>
+          <li>
+            <Check aria-hidden="true" />
+            We show you a proof before we print
+          </li>
+          <li>
+            <Check aria-hidden="true" />
+            Pick up in Accra or delivery across Ghana
+          </li>
+        </ul>
       </div>
     </section>
   );

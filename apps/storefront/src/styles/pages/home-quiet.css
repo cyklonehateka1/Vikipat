@@ -113,47 +113,6 @@ body:has(.home-quiet) {
   box-shadow: none;
 }
 
-/* ---------- Hero: Montserrat instead of the poster face, a black pill ---------- */
-.home-quiet .hero-title {
-  color: #18181b;
-  font-family: var(--font-display);
-  font-size: clamp(2.25rem, 1rem + 5.4vw, 5.25rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.04;
-}
-
-.home-quiet .hero-line.is-accent {
-  color: #18181b;
-}
-
-.home-quiet .hero-lede {
-  color: #63636b;
-  font-size: 1.0625rem;
-}
-
-.home-quiet .hero .btn-tactile {
-  width: auto;
-  min-height: 52px;
-  margin-top: 4px;
-  padding: 0 30px;
-  border-radius: 999px;
-  background: #18181b;
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.home-quiet .btn-tactile::after {
-  display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .home-quiet .btn-tactile:hover {
-    background: #000;
-  }
-}
-
 /* ---------- What are we printing: white cards on the grey band ---------- */
 .home-quiet .services-panel {
   --cell: #fff;
@@ -432,53 +391,8 @@ body:has(.home-quiet) {
   }
 }
 
-/* =======================================================================
-   Hero on phones and tablets: one simple block — headline, one line, one
-   button. The illustration stack and the toggle are desktop-only.
-   ======================================================================= */
 @media (max-width: 1023px) {
-  .home-quiet .hero-objects,
-  .home-quiet .v-toggle {
-    display: none;
-  }
 
-  .home-quiet .hero-inner {
-    align-items: flex-start;
-    padding-block: 28px 40px;
-    text-align: left;
-  }
-
-  .home-quiet .hero-title {
-    align-items: flex-start;
-    font-size: clamp(2.25rem, 1.4rem + 4.2vw, 3.25rem);
-    line-height: 1.08;
-  }
-
-  .home-quiet .hero-line {
-    white-space: normal;
-  }
-
-  .home-quiet .hero-lede {
-    max-width: 34ch;
-    margin-top: 16px;
-    font-size: 1rem;
-  }
-
-  .home-quiet .hero .btn-tactile {
-    margin-top: 24px;
-  }
-}
-
-@media (max-width: 1023px) {
-  .home-quiet .hero {
-    padding-bottom: 0;
-  }
-
-  .home-quiet .hero-inner {
-    padding-bottom: 8px;
-  }
-
-  .home-quiet .hero + .home-services,
   .home-quiet .home-services.band {
     padding-top: 40px;
   }
@@ -493,7 +407,6 @@ body:has(.home-quiet) {
    ======================================================================= */
 body:has(.home-quiet),
 .home-quiet,
-.home-quiet .hero,
 .home-quiet .on-dark {
   background: #faf9f5;
 }
@@ -521,7 +434,6 @@ body:has(.home-quiet),
 }
 
 /* Headings: heavier and tighter, like the reference */
-.home-quiet .hero-title,
 .home-quiet .title-poster,
 .home-quiet .section-head h2,
 .home-quiet .how-intro h2,
@@ -534,7 +446,6 @@ body:has(.home-quiet),
   letter-spacing: -0.035em;
 }
 
-.home-quiet .hero-lede,
 .home-quiet .services-head p,
 .home-quiet .work-head p,
 .home-quiet .reassure-head p,
@@ -543,7 +454,6 @@ body:has(.home-quiet),
 }
 
 /* Buttons: near-black primary, stone secondary */
-.home-quiet .hero .btn-tactile,
 .home-quiet .btn-primary,
 .home-quiet .btn-dark,
 .home-quiet .work-more,
@@ -622,7 +532,7 @@ body:has(.home-quiet),
 
 @media (hover: hover) and (pointer: fine) {
   .home-quiet .service:hover,
-  .home-quiet .product-grid.is-feature .product-card:hover {
+.home-quiet .product-grid.is-feature .product-card:hover {
     border-color: #1b1b1b;
     background: #f0efeb;
   }
@@ -861,7 +771,7 @@ body:has(.home-quiet) .site-footer {
   }
 
   .home-quiet .service.is-feature,
-  .home-quiet .service.is-compact {
+.home-quiet .service.is-compact {
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
@@ -871,8 +781,8 @@ body:has(.home-quiet) .site-footer {
   }
 
   .home-quiet .service.is-feature .service-photo,
-  .home-quiet .service-item.is-feature:first-child .service.is-feature .service-photo,
-  .home-quiet .service.is-compact .service-thumb {
+.home-quiet .service-item.is-feature:first-child .service.is-feature .service-photo,
+.home-quiet .service.is-compact .service-thumb {
     order: -1;
     flex: none;
     width: 96px;
@@ -884,13 +794,13 @@ body:has(.home-quiet) .site-footer {
   }
 
   .home-quiet .service .service-go,
-  .home-quiet .service .service-rail {
+.home-quiet .service .service-rail {
     display: none;
   }
 
   .home-quiet .service .service-copy,
-  .home-quiet .service.is-feature .service-copy,
-  .home-quiet .service.is-compact .service-copy {
+.home-quiet .service.is-feature .service-copy,
+.home-quiet .service.is-compact .service-copy {
     flex: 1 1 0;
     gap: 3px;
     min-width: 0;
@@ -898,7 +808,7 @@ body:has(.home-quiet) .site-footer {
   }
 
   .home-quiet .service .service-label,
-  .home-quiet .service.is-compact .service-label {
+.home-quiet .service.is-compact .service-label {
     font-size: 1.0625rem;
     line-height: 1.25;
   }
@@ -929,7 +839,7 @@ body:has(.home-quiet) .site-footer {
   }
 
   .home-quiet .service-item.is-feature,
-  .home-quiet .service-item.is-feature:first-child {
+.home-quiet .service-item.is-feature:first-child {
     grid-column: span 2;
     grid-row: auto;
   }
@@ -939,7 +849,7 @@ body:has(.home-quiet) .site-footer {
   }
 
   .home-quiet .service.is-feature .service-photo,
-  .home-quiet .service-item.is-feature:first-child .service.is-feature .service-photo {
+.home-quiet .service-item.is-feature:first-child .service.is-feature .service-photo {
     flex: none;
     height: 160px;
     min-height: 0;
@@ -961,65 +871,4 @@ body:has(.home-quiet) .site-footer {
   border: 0;
   background: transparent;
   box-shadow: none;
-}
-
-/* =======================================================================
-   Phone and tablet hero: the text sits on one stone card, and the desktop
-   card fan (just the fan, no floating objects) slides up out of its tray at
-   the bottom of the card. One picture, one moment of motion on load.
-   ======================================================================= */
-@media (max-width: 1023px) {
-  .home-quiet .hero {
-    padding-top: 8px;
-  }
-
-  .home-quiet .hero-inner {
-    width: calc(100% - var(--gutter) * 2);
-    max-width: 640px;
-    margin-inline: auto;
-    padding: 28px 24px 0;
-    overflow: hidden;
-    border: 1px solid rgb(190 187 178 / 0.45);
-    border-radius: 28px;
-    background: #f0efeb;
-  }
-
-  .home-quiet .hero-objects {
-    display: block;
-    order: 1;
-    align-self: center;
-    width: 100%;
-    max-width: 300px;
-    height: 150px;
-    margin: 4px 0 -2px;
-  }
-
-  .home-quiet .hero-objects .fl,
-  .home-quiet .hero-objects .hero-tiles,
-  .home-quiet .hero-objects .hero-cursor {
-    display: none;
-  }
-
-  .home-quiet .hero-fan {
-    inset: 0 14%;
-  }
-
-  .home-quiet .vcard {
-    border-radius: 12px;
-  }
-
-  .home-quiet .hero-tray-back {
-    height: 64px;
-    border-width: 6px;
-    border-radius: 20px 20px 0 0;
-    border-bottom: 0;
-  }
-
-  .home-quiet .hero-tray {
-    display: none;
-  }
-
-  .home-quiet .hero-cards {
-    clip-path: inset(-300px -80px 0 -80px);
-  }
 }
