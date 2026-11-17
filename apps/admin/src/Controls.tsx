@@ -68,9 +68,9 @@ function FlagsTab() {
     <div>
       {error && <div className="alert" role="alert">{error}</div>}
 
-      <section className="surface" style={{ marginBottom: 16 }}>
+      <section className="surface control-block">
         <div className="section-title">
-          <div><h2>Custom-priced items</h2><p>Every manual-quote line item — the only place a human types in a price — for the owner to review</p></div>
+          <div><h2>Custom-priced items</h2><p>Manual quote lines, the only place someone types in a price by hand.</p></div>
         </div>
         <div className="form-grid three" style={{ marginBottom: 12 }}>
           <label>From<input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
@@ -87,12 +87,12 @@ function FlagsTab() {
               </tr>
             ))}</tbody>
           </table></div>
-        ) : <p className="muted" style={{ padding: 20 }}>No custom-priced items in this range.</p>}
+        ) : <p className="muted">No custom-priced items in this range.</p>}
       </section>
 
-      <section className="surface" style={{ marginBottom: 16 }}>
+      <section className="surface control-block">
         <div className="section-title">
-          <div><h2>Late cancellations and refunds</h2><p>Orders cancelled or refunded after they had already reached production — an ordinary cancellation almost never happens this late</p></div>
+          <div><h2>Late cancellations and refunds</h2><p>Orders cancelled or refunded after they had already reached production.</p></div>
         </div>
         {lateCancellations.length ? (
           <div className="data-table"><table>
@@ -105,12 +105,12 @@ function FlagsTab() {
               </tr>
             ))}</tbody>
           </table></div>
-        ) : <p className="muted" style={{ padding: 20 }}>No late cancellations or refunds in this range.</p>}
+        ) : <p className="muted">No late cancellations or refunds in this range.</p>}
       </section>
 
-      <section className="surface">
+      <section className="surface control-block">
         <div className="section-title">
-          <div><h2>Unattended production jobs</h2><p>Production stage changes with nobody clocked in to have done the work — a report, not a block</p></div>
+          <div><h2>Unattended production jobs</h2><p>Stage changes made while nobody was clocked in.</p></div>
         </div>
         <div className="form-grid three" style={{ marginBottom: 12 }}>
           <label>Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
@@ -121,16 +121,16 @@ function FlagsTab() {
             <thead><tr><th>Job</th><th>Order</th><th>When</th><th>Note</th></tr></thead>
             <tbody>{unattended.map((j) => (
               <tr key={j.jobId + j.occurredAt}>
-                <td><strong>{j.jobNumber}</strong></td><td>{j.orderNumber}</td><td>{when(j.occurredAt)}</td><td>{j.note || '—'}</td>
+                <td><strong>{j.jobNumber}</strong></td><td>{j.orderNumber}</td><td>{when(j.occurredAt)}</td><td>{j.note || 'No note'}</td>
               </tr>
             ))}</tbody>
           </table></div>
-        ) : <p className="muted" style={{ padding: 20 }}>No unattended stage changes on this date.</p>}
+        ) : <p className="muted">No unattended stage changes on this date.</p>}
       </section>
 
-      <section className="surface" style={{ marginTop: 16 }}>
+      <section className="surface control-block">
         <div className="section-title">
-          <div><h2>Material shortfalls</h2><p>Physical counts that came in below the item's own accounted-for tolerance — a percentage and a gap, for a person to judge</p></div>
+          <div><h2>Material shortfalls</h2><p>Physical counts that came in below the item's tolerance.</p></div>
         </div>
         {shortfalls.length ? (
           <div className="data-table"><table>
@@ -145,12 +145,12 @@ function FlagsTab() {
               </tr>
             ))}</tbody>
           </table></div>
-        ) : <p className="muted" style={{ padding: 20 }}>No shortfalls recorded in this range.</p>}
+        ) : <p className="muted">No shortfalls recorded in this range.</p>}
       </section>
 
-      <section className="surface" style={{ marginTop: 16 }}>
+      <section className="surface control-block">
         <div className="section-title">
-          <div><h2>Sync conflicts</h2><p>Changes saved on this device that the server rejected when they synced, to resolve by hand</p></div>
+          <div><h2>Sync conflicts</h2><p>Changes saved on this device that the server rejected when they synced.</p></div>
         </div>
         {conflicts.length ? (
           <div className="data-table"><table>
@@ -164,7 +164,7 @@ function FlagsTab() {
               </tr>
             ))}</tbody>
           </table></div>
-        ) : <p className="muted" style={{ padding: 20 }}>No sync conflicts.</p>}
+        ) : <p className="muted">No sync conflicts.</p>}
       </section>
     </div>
   );
@@ -178,6 +178,8 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '' });
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState<PricingRule[]>([]);
+  const [filter, setFilter] = useState<'all' | 'low' | 'roll' | 'count'>('all');
+  const [selectedId, setSelectedId] = useState('');
 
   async function load() {
     setLoading(true);
@@ -229,69 +231,77 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
     catch (e) { setError(errText(e)); }
   }
 
-  if (loading) return <p role="status">Loading materials…</p>;
+  if (loading) return <p className="muted" role="status">Loading materials…</p>;
+
+  const counts = { all: materials.length, low: materials.filter((m) => m.lowStock).length, roll: materials.filter((m) => m.kind === 'roll').length, count: materials.filter((m) => m.kind === 'count').length };
+  const shown = materials.filter((m) => filter === 'all' || (filter === 'low' ? m.lowStock : m.kind === filter));
+  const selected = materials.find((m) => m.id === selectedId) || shown[0] || null;
+  const capacity = (m: MaterialItem) => Math.max(m.stockQuantity, m.lowStockThreshold * 4, 1);
+  const updated = (v: string) => new Intl.DateTimeFormat('en-GH', { day: 'numeric', month: 'short' }).format(new Date(v));
 
   return (
-    <section className="surface view-enter">
+    <div className="materials view-enter">
       {error && <div className="alert" role="alert">{error}</div>}
-      <div className="section-title">
-        <div><h2>Material stock</h2><p>Raw consumables — vinyl, ink, paper — tracked separately from shop products</p></div>
+      <div className="toolbar">
+        <div className="pills">
+          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>All · {counts.all}</button>
+          <button className={(filter === 'low' ? 'active ' : '') + 'tone-bad'} onClick={() => setFilter('low')}>Low stock · {counts.low}</button>
+          <button className={filter === 'roll' ? 'active' : ''} onClick={() => setFilter('roll')}>Roll · {counts.roll}</button>
+          <button className={filter === 'count' ? 'active' : ''} onClick={() => setFilter('count')}>Count · {counts.count}</button>
+        </div>
         <button className="button primary" onClick={() => setAdding(!adding)}><Plus />{adding ? 'Close' : 'Add material'}</button>
       </div>
       {adding && (
-        <form className="form-grid three" onSubmit={addMaterial} style={{ marginBottom: 16 }}>
-          <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label>Unit<input required placeholder="e.g. sq ft, roll, litre" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></label>
-          <label>Starting stock<input required type="number" min="0" step="0.01" value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })} /></label>
-          <label>Low-stock threshold<input required type="number" min="0" step="0.01" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} /></label>
-          <label>Kind
-            <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as 'roll' | 'count' })}>
-              <option value="count">Count</option>
-              <option value="roll">Roll</option>
-            </select>
-          </label>
-          {form.kind === 'roll' && (
-            <>
+        <form className="staff-add" onSubmit={addMaterial}>
+          <h3>Add a material</h3>
+          <div className="staff-add-grid">
+            <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label>Unit<input required placeholder="sq ft, m, litre, sheet" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></label>
+            <label>Starting stock<input required type="number" min="0" step="0.01" value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })} /></label>
+            <label>Low stock at<input required type="number" min="0" step="0.01" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} /></label>
+            <label>Kind<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as 'roll' | 'count' })}><option value="count">Count</option><option value="roll">Roll</option></select></label>
+            {form.kind === 'roll' && <>
               <label>Roll width<input required type="number" min="0.01" step="0.01" value={form.rollWidthValue} onChange={(e) => setForm({ ...form, rollWidthValue: e.target.value })} /></label>
-              <label>Width unit
-                <select value={form.rollWidthUnit} onChange={(e) => setForm({ ...form, rollWidthUnit: e.target.value as 'ft'|'in'|'cm' })}>
-                  <option value="ft">ft</option>
-                  <option value="in">in</option>
-                  <option value="cm">cm</option>
-                </select>
-              </label>
-              <label>Print service
-                <select required value={form.serviceCode} onChange={(e) => setForm({ ...form, serviceCode: e.target.value })}>
-                  <option value="">Select a service…</option>
-                  {rules.map((r) => <option key={r.id} value={r.code}>{r.name}</option>)}
-                </select>
-              </label>
-            </>
-          )}
-          <label>Accounted-for tolerance, %<input type="number" min="0" max="100" step="0.01" placeholder="90" value={form.tolerancePercent} onChange={(e) => setForm({ ...form, tolerancePercent: e.target.value })} /></label>
+              <label>Width unit<select value={form.rollWidthUnit} onChange={(e) => setForm({ ...form, rollWidthUnit: e.target.value as 'ft' | 'in' | 'cm' })}><option value="ft">ft</option><option value="in">in</option><option value="cm">cm</option></select></label>
+              <label>Print service<select required value={form.serviceCode} onChange={(e) => setForm({ ...form, serviceCode: e.target.value })}><option value="">Select a service</option>{rules.map((r) => <option key={r.id} value={r.code}>{r.name}</option>)}</select></label>
+            </>}
+            <label>Accounted-for tolerance, %<input type="number" min="0" max="100" step="0.01" placeholder="90" value={form.tolerancePercent} onChange={(e) => setForm({ ...form, tolerancePercent: e.target.value })} /></label>
+          </div>
           <button className="button primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save material'}</button>
         </form>
       )}
       {materials.length ? (
-        <div className="data-table">
-          <table>
-            <thead><tr><th>Name</th><th>Unit</th><th>Stock</th><th /></tr></thead>
-            <tbody>
-              {materials.map((m) => (
-                <tr key={m.id}>
-                  <td><strong>{m.name}</strong></td>
-                  <td>{m.unit}</td>
-                  <td><strong>{m.stockQuantity}</strong>{m.lowStock && <small style={{ color: 'var(--color-red)', display: 'block' }}>Low stock</small>}</td>
-                  <td><button className="button ghost" onClick={() => adjust(m)}>Adjust</button> <button className="button ghost" onClick={() => recordCount(m)}>Record count</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="materials-layout">
+          <div className="grid-table materials-grid">
+            <div className="grid-row grid-head"><span>Material</span><span>Width</span><span>Stock</span><span>Updated</span></div>
+            {shown.map((m) => (
+              <div key={m.id} className={'grid-row clickable' + (selected?.id === m.id ? ' selected' : '')} onClick={() => setSelectedId(m.id)}>
+                <strong className="cell-strong">{m.name}</strong>
+                <span>{m.rollWidthMetres ? `${m.rollWidthMetres.toFixed(2)} m` : 'Not a roll'}</span>
+                <div className="stock-cell"><div className="stock-bar"><i style={{ width: `${Math.min(m.stockQuantity / capacity(m), 1) * 100}%`, background: m.lowStock ? '#B42318' : '#14703F' }} /></div><span className={m.lowStock ? 'bad-text' : ''}>{m.stockQuantity} {m.unit}{m.lowStock ? ', low' : ''}</span></div>
+                <span className="muted">{updated(m.updatedAt)}</span>
+              </div>
+            ))}
+          </div>
+          {selected && <aside className="side-panel material-panel">
+            <span className="muted">Selected material</span>
+            <strong className="panel-title">{selected.name}</strong>
+            <div className="kvs">
+              <div className="kv"><span>Kind</span><span>{selected.kind === 'roll' ? 'Roll' : 'Count'}</span></div>
+              {selected.rollWidthMetres && <div className="kv"><span>Roll width</span><span>{selected.rollWidthMetres.toFixed(2)} m</span></div>}
+              <div className="kv"><span>In stock</span><span className={selected.lowStock ? 'bad-text' : ''}>{selected.stockQuantity} {selected.unit}</span></div>
+              <div className="kv"><span>Low stock at</span><span>{selected.lowStockThreshold} {selected.unit}</span></div>
+              {selected.serviceCode && <div className="kv"><span>Print service</span><span>{rules.find((r) => r.code === selected.serviceCode)?.name || selected.serviceCode}</span></div>}
+              <div className="kv"><span>Updated</span><span>{when(selected.updatedAt)}</span></div>
+            </div>
+            <button className="button primary" onClick={() => recordCount(selected)}>Record physical count</button>
+            <button className="button ghost" onClick={() => adjust(selected)}>Adjust stock</button>
+          </aside>}
         </div>
       ) : (
-        <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to start tracking stock against production jobs." />
+        <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to track stock against production jobs." />
       )}
-    </section>
+    </div>
   );
 }
 
@@ -318,13 +328,13 @@ function ReconciliationTab() {
   return (
     <div>
       {error && <div className="alert" role="alert">{error}</div>}
-      <section className="surface" style={{ marginBottom: 16 }}>
+      <section className="surface control-block">
         <div className="form-grid three">
           <label>From<input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
           <label>To<input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
           <button className="button ghost" disabled={loading} onClick={load} style={{ alignSelf: 'end' }}>{loading ? 'Loading…' : 'Refresh'}</button>
         </div>
-        <p className="muted" style={{ marginTop: 12 }}>Two independent numbers to compare, not an automatic match — nothing here links a material to a service code, so a gap between them is for a person to judge, not a computed variance.</p>
+        <p className="muted" style={{ marginTop: 12 }}>Area billed and material logged are two separate numbers. Compare them by eye.</p>
       </section>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <section className="surface">
@@ -334,7 +344,7 @@ function ReconciliationTab() {
               <thead><tr><th>Service</th><th>Sq ft</th></tr></thead>
               <tbody>{billed.map((b) => <tr key={b.serviceCode}><td><strong>{b.serviceName}</strong></td><td>{b.totalAreaSqFt}</td></tr>)}</tbody>
             </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No billed area in this range.</p>}
+          ) : <p className="muted">No billed area in this range.</p>}
         </section>
         <section className="surface">
           <div className="section-title"><div><h2>Logged by material</h2><p>Consumption staff recorded against jobs</p></div></div>
@@ -343,7 +353,7 @@ function ReconciliationTab() {
               <thead><tr><th>Material</th><th>Quantity</th></tr></thead>
               <tbody>{logged.map((l) => <tr key={l.materialName}><td><strong>{l.materialName}</strong></td><td>{l.totalQuantity} {l.unit}</td></tr>)}</tbody>
             </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No consumption logged in this range.</p>}
+          ) : <p className="muted">No consumption logged in this range.</p>}
         </section>
       </div>
     </div>
@@ -359,11 +369,9 @@ export default function Controls() {
 
   return (
     <div className="view-enter">
-      <div className="tab-row" style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+      <div className="pills" style={{ marginBottom: 20 }}>
         {(['flags', 'reconciliation'] as const).map((t) => (
-          <button key={t} className={tab === t ? 'button primary' : 'button ghost'} onClick={() => setTab(t)}>
-            {TAB_LABEL[t]}
-          </button>
+          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>
         ))}
       </div>
 

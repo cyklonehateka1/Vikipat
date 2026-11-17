@@ -16,7 +16,7 @@ type CustomerDetail = Customer & {
 };
 
 const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(v)) : '—');
+const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(v)) : 'Never');
 
 type AuditEntry = { id: string; action: string; actorEmail: string; createdAt: string; details: { before?: Record<string, string>; after?: Record<string, string>; [key: string]: unknown } };
 const FIELD_LABEL: Record<string, string> = { name: 'Name', email: 'Email', phone: 'Phone', company: 'Company' };
@@ -93,87 +93,41 @@ export default function Customers({ notify }: { notify?: (text: string) => void 
 
   if (loading && !rows.length) return <div className="loading"><RefreshCw className="spin" /><strong>Loading customers</strong></div>;
 
+  const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+  const short = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GH', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(v)) : 'Never');
+  const open_ = selected ? selected.orders.filter(o => !['completed', 'cancelled'].includes(o.status)) : [];
   return (
-    <div className="view-enter">
-      {error && <div className="alert" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
-
-      <section className="surface" style={{ marginBottom: 16 }}>
-        <div className="section-title">
-          <div><h2>Customers</h2><p>Built from guest orders. Repeat buyers are matched on email, and every phone number they have used is kept.</p></div>
-          <form style={{ display: 'flex', gap: 8 }} onSubmit={e => { e.preventDefault(); load(); }}>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search email, name or phone" />
-            <button className="button ghost"><Search />Search</button>
-            <button type="button" className="button primary" onClick={() => setAdding(true)}><UserPlus />Add customer</button>
-          </form>
+    <div className="customers view-enter">
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="toolbar">
+        <form className="search-box" onSubmit={e => { e.preventDefault(); load(); }}><Search size={14} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email or phone" /></form>
+        <button type="button" className="button primary" onClick={() => setAdding(true)}><UserPlus />Add customer</button>
+      </div>
+      {rows.length ? (
+        <div className="customers-layout">
+          <div className="grid-table customers-grid">
+            <div className="grid-row grid-head"><span>Customer</span><span>Last order</span><span className="num">Orders</span><span className="num">Lifetime spend</span></div>
+            {rows.map(c => (
+              <div key={c.id} className={'grid-row clickable' + (selected?.id === c.id ? ' selected' : '')} onClick={() => open(c.id)}>
+                <div className="person"><strong>{c.name || c.email || c.phones[0]}</strong><small>{[c.phones[0], c.company].filter(Boolean).join(' · ') || c.email}</small><SyncStatusBadge status={subjectSyncStatus(commands, 'customerId', c.id)} /></div>
+                <span>{when(c.lastOrderAt)}</span>
+                <span className="num rate">{c.orderCount}{c.orderCount > 1 ? ' · repeat' : ''}</span>
+                <span className="num">{money(c.lifetimeValuePesewas)}</span>
+              </div>
+            ))}
+          </div>
+          {selected && <aside className="side-panel customer-panel">
+            <div className="customer-head"><span className="avatar lg">{initials(selected.name || selected.email || '?')}</span><div><strong>{selected.name || selected.email}</strong><span>Customer since {short(selected.firstOrderAt)}</span></div><button className="button ghost" onClick={() => setEditing(true)}>Edit</button></div>
+            <SyncStatusBadge status={subjectSyncStatus(commands, 'customerId', selected.id)} />
+            <div className="kvs"><div className="kv"><span>Email</span><span>{selected.email || 'Not given'}</span></div><div className="kv"><span>Phone</span><span>{selected.phones.join(', ') || 'Not given'}</span></div>{selected.company && <div className="kv"><span>Company</span><span>{selected.company}</span></div>}</div>
+            <div className="mini-tiles"><div><span>Lifetime</span><strong>{money(selected.lifetimeValuePesewas)}</strong></div><div><span>Orders</span><strong>{selected.orderCount}</strong></div></div>
+            <div><span className="panel-label">Open right now</span>{open_.length ? open_.map(o => <div className="open-order" key={o.id}><i /><div><strong>{o.orderNumber}</strong><span>{o.status.replaceAll('_', ' ')} · {o.paymentStatus.replaceAll('_', ' ')}</span></div></div>) : <p className="muted">Nothing open.</p>}</div>
+            <div><span className="panel-label">Order history</span>{selected.orders.map(o => <div className="kv" key={o.id}><span>{o.orderNumber}{o.refundedPesewas ? `, refunded ${money(o.refundedPesewas)}` : ''}</span><span>{money(o.totalPesewas)} · {short(o.createdAt)}</span></div>)}</div>
+            <div><span className="panel-label">Edit history</span>{history.length ? history.map(h => <div className="edit-entry" key={h.id}><strong>{h.action === 'customer_created' ? 'Created' : h.action === 'customer_updated' ? 'Edited' : h.action.replaceAll('_', ' ')}</strong>{h.details.after && Object.keys(h.details.after).map(field => <span key={field}>{FIELD_LABEL[field] || field}: {h.details.before?.[field] || '(blank)'} → {h.details.after![field] || '(blank)'}</span>)}<small>{h.actorEmail} · {stamp(h.createdAt)}</small></div>) : <p className="muted">No edits recorded.</p>}</div>
+          </aside>}
         </div>
-
-        {rows.length ? (
-          <div className="data-table"><table>
-            <thead><tr><th>Customer</th><th>Phones</th><th>Orders</th><th>Lifetime value</th><th>Average</th><th>Last order</th><th /></tr></thead>
-            <tbody>{rows.map(c => (
-              <tr key={c.id}>
-                <td><strong>{c.name || '—'}</strong><small>{c.email}{c.company ? ` · ${c.company}` : ''}</small><SyncStatusBadge status={subjectSyncStatus(commands, 'customerId', c.id)} /></td>
-                <td>{c.phones.length ? c.phones.join(', ') : <em>none recorded</em>}</td>
-                <td className="number">{c.orderCount}{c.orderCount > 1 && <small>repeat</small>}</td>
-                <td className="number"><strong>{money(c.lifetimeValuePesewas)}</strong></td>
-                <td className="number">{money(c.averageOrderPesewas)}</td>
-                <td>{when(c.lastOrderAt)}</td>
-                <td><button className="button ghost" onClick={() => open(c.id)}>History</button></td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        ) : (
-          <div className="empty" style={{ padding: 40, textAlign: 'center' }}>
-            <Users /><h3>No customers yet</h3>
-            <p className="muted">Profiles appear automatically as orders come in, online or over the counter.</p>
-          </div>
-        )}
-      </section>
-
-      {selected && (
-        <section className="surface">
-          <div className="section-title">
-            <div>
-              <h2>{selected.name || selected.email}</h2>
-              <p>{selected.email}{selected.phones.length ? ` · ${selected.phones.join(', ')}` : ''} · first order {when(selected.firstOrderAt)}</p>
-            </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <SyncStatusBadge status={subjectSyncStatus(commands, 'customerId', selected.id)} />
-              <button className="button ghost" onClick={() => setEditing(true)}>Edit</button>
-              <button className="button ghost" onClick={() => setSelected(null)}>Close</button>
-            </div>
-          </div>
-
-          <div className="data-table"><table>
-            <thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Status</th><th>Payment</th><th>Total</th><th>Refunded</th></tr></thead>
-            <tbody>{selected.orders.map(o => (
-              <tr key={o.id}>
-                <td><strong>{o.orderNumber}</strong></td>
-                <td>{when(o.createdAt)}</td>
-                <td><span className="category-chip">{o.source.replace('_', ' ')}</span></td>
-                <td>{o.status.replaceAll('_', ' ')}</td>
-                <td><span className={o.paymentStatus === 'paid' ? 'status active' : 'status draft'}><i />{o.paymentStatus.replace('_', ' ')}</span></td>
-                <td className="number">{money(o.totalPesewas)}</td>
-                <td className="number">{o.refundedPesewas ? money(o.refundedPesewas) : '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-          <h3 style={{ marginTop: 24 }}>History</h3>
-          {history.length ? (
-            <div className="activity-feed">{history.map(h => (
-              <article key={h.id}>
-                <div>
-                  <strong>{h.action === 'customer_created' ? 'Created' : h.action === 'customer_updated' ? 'Edited' : h.action.replaceAll('_', ' ')}</strong>
-                  {h.details.after && Object.keys(h.details.after).map(field => (
-                    <p key={field}>{FIELD_LABEL[field] || field}: {h.details.before?.[field] || '(blank)'} → {h.details.after![field] || '(blank)'}</p>
-                  ))}
-                  <small>{h.actorEmail}</small>
-                </div>
-                <time>{stamp(h.createdAt)}</time>
-              </article>
-            ))}</div>
-          ) : <p className="muted">No edits recorded for this customer.</p>}
-        </section>
+      ) : (
+        <div className="empty"><Users /><h3>No customers yet</h3><p>Profiles appear automatically as orders come in, online or at the counter.</p></div>
       )}
 
       {adding && <CustomerModal onClose={() => setAdding(false)} onSave={async data => { const created = await api.createCustomer<Customer>(payload(data)); setAdding(false); await load(); if (isQueued(created)) notify?.('Customer saved on this device, will sync when back online'); else await open(created.id); }} />}

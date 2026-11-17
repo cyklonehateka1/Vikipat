@@ -131,19 +131,19 @@ export default function People({ notify }: { notify: (t: string) => void }) {
   if (loading) return <div className="loading"><RefreshCw className="spin" /><strong>Loading people</strong></div>;
 
   return (
-    <div className="view-enter">
-      {error && <div className="alert" role="alert" style={{ marginBottom: 16 }}>{error}</div>}
+    <div className="people view-enter">
+      {error && <div className="alert" role="alert">{error}</div>}
 
-      <section className="stat-row" style={{ marginBottom: 20 }}>
-        <div className="surface stat"><span><Users /> Active staff</span><strong>{employees.filter(e => e.employmentStatus === 'active').length}</strong></div>
-        <div className="surface stat"><span><Clock /> On shift now</span><strong>{onShift.length}</strong></div>
-        <div className="surface stat"><span><Wallet /> Monthly salary bill</span><strong>{money(monthlyWage)}</strong></div>
-        <div className="surface stat"><span><CalendarClock /> Pay runs</span><strong>{runs.length}</strong></div>
-      </section>
+      <div className="stat-strip">
+        <button onClick={() => setTab('team')}><span>Active staff</span><strong>{employees.filter(e => e.employmentStatus === 'active').length}<small>{employees.length} on file</small></strong></button>
+        <button onClick={() => setTab('attendance')}><span>On shift now</span><strong>{onShift.length}<small>{onShift.length ? onShift.slice(0, 2).map(e => e.fullName.split(' ')[0]).join(', ') : 'nobody clocked in'}</small></strong></button>
+        <button onClick={() => setTab('payroll')}><span>Monthly salary bill</span><strong>{money(monthlyWage)}</strong></button>
+        <button onClick={() => setTab('payroll')}><span>Pay runs</span><strong>{runs.length}<small>{runs.filter(r => r.status === 'draft').length} in draft</small></strong></button>
+      </div>
 
-      <div className="tab-row" style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+      <div className="pills">
         {(['team', 'attendance', 'payroll', 'performance'] as const).map(t => (
-          <button key={t} className={tab === t ? 'button primary' : 'button ghost'} onClick={() => setTab(t)}>
+          <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
             {t === 'team' ? 'Team' : t === 'attendance' ? 'Attendance' : t === 'payroll' ? 'Payroll' : 'Performance'}
           </button>
         ))}
@@ -157,24 +157,25 @@ export default function People({ notify }: { notify: (t: string) => void }) {
           </div>
           {adding && <EmployeeForm onDone={() => { setAdding(false); load(); notify('Employee added'); }} onCancel={() => setAdding(false)} />}
           {employees.length ? (
-            <div className="data-table"><table>
-              <thead><tr><th>Staff</th><th>Role</th><th>Pay</th><th>Shift</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody>{employees.map(e => (
-                <tr key={e.id}>
-                  <td><strong>{e.fullName}</strong><small>{e.staffNumber}{e.email ? ` · ${e.email}` : ''}</small></td>
-                  <td>{e.jobTitle || '—'}<small>{e.department}</small></td>
-                  <td className="number">{money(e.payRatePesewas)}<small>{PAY_LABEL[e.payType]}</small></td>
-                  <td>{e.onShift ? <span className="status active"><i />On shift</span> : <span className="status draft"><i />Off</span>}</td>
-                  <td><span className={e.employmentStatus === 'active' ? 'status active' : 'status draft'}><i />{e.employmentStatus}</span></td>
-                  <td>
-                    {e.employmentStatus === 'active' && (e.onShift
-                      ? <button className="button ghost" onClick={() => act(() => api.clockOut(e.id), `${e.fullName} clocked out`)}><LogOut />Clock out</button>
-                      : <button className="button ghost" onClick={() => act(() => api.clockIn(e.id), `${e.fullName} clocked in`)}><LogIn />Clock in</button>)}
-                  </td>
-                </tr>
-              ))}</tbody>
-            </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No employees yet. Add the first one above.</p>}
+            <div className="grid-table people-grid">
+              <div className="grid-row grid-head"><span>Staff</span><span>Role</span><span className="num">Pay</span><span>Shift</span><span>Status</span><span /></div>
+              {[...new Set(employees.map(e => e.department || 'other'))].map(dept => <div key={dept}>
+                <div className="group-head">{dept.replace(/^./, c => c.toUpperCase())} · {employees.filter(e => (e.department || 'other') === dept).length}</div>
+                {employees.filter(e => (e.department || 'other') === dept).map(e => (
+                  <div className="grid-row" key={e.id}>
+                    <div className="person"><strong>{e.fullName}</strong><small>{e.staffNumber}{e.email ? ` · ${e.email}` : ''}</small></div>
+                    <span>{e.jobTitle || 'No title'}</span>
+                    <div className="person num"><strong>{money(e.payRatePesewas)}</strong><small>{PAY_LABEL[e.payType]}</small></div>
+                    <span className={e.onShift ? 'status good' : 'status draft'}>{e.onShift ? 'On shift' : 'Off'}</span>
+                    <span className={e.employmentStatus === 'active' ? 'status good' : 'status draft'}>{e.employmentStatus.replace(/^./, c => c.toUpperCase())}</span>
+                    <span>{e.employmentStatus === 'active' && (e.onShift
+                      ? <button className="manage" onClick={() => act(() => api.clockOut(e.id), `${e.fullName} clocked out`)}>Clock out</button>
+                      : <button className="manage" onClick={() => act(() => api.clockIn(e.id), `${e.fullName} clocked in`)}>Clock in</button>)}</span>
+                  </div>
+                ))}
+              </div>)}
+            </div>
+          ) : <p className="muted">No employees yet. Add the first one above.</p>}
         </section>
       )}
 
@@ -191,12 +192,12 @@ export default function People({ notify }: { notify: (t: string) => void }) {
                   <td>{new Date(r.clockIn).toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit' })}</td>
                   <td>{r.clockOut ? new Date(r.clockOut).toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit' }) : <em>still on shift</em>}</td>
                   <td className="number">{hours(r.minutesWorked)}</td>
-                  <td className="number">{r.overtimeMinutes ? hours(r.overtimeMinutes) : '—'}</td>
+                  <td className="number">{r.overtimeMinutes ? hours(r.overtimeMinutes) : 'None'}</td>
                   <td><span className={r.status === 'late' ? 'status draft' : 'status active'}><i />{r.status}</span></td>
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No attendance recorded in this period.</p>}
+          ) : <p className="muted">No attendance recorded in this period.</p>}
         </section>
       )}
 
@@ -234,7 +235,7 @@ export default function People({ notify }: { notify: (t: string) => void }) {
                   </tr>
                 ))}</tbody>
               </table></div>
-            ) : <p className="muted" style={{ padding: 20 }}>No pay runs yet.</p>}
+            ) : <p className="muted">No pay runs yet.</p>}
           </section>
 
           {openRun && (
@@ -251,7 +252,7 @@ export default function People({ notify }: { notify: (t: string) => void }) {
                     <td>{PAY_LABEL[s.payType]}<small>{money(s.payRatePesewas)}</small></td>
                     <td className="number">{s.daysWorked}</td>
                     <td className="number">{hours(s.minutesWorked)}</td>
-                    <td className="number">{s.overtimeMinutes ? hours(s.overtimeMinutes) : '—'}</td>
+                    <td className="number">{s.overtimeMinutes ? hours(s.overtimeMinutes) : 'None'}</td>
                     <td className="number">{money(s.basePesewas)}</td>
                     <td className="number">{money(s.overtimePesewas)}</td>
                     <td className="number">
@@ -270,6 +271,7 @@ export default function People({ notify }: { notify: (t: string) => void }) {
                   </tr>
                 ))}</tbody>
               </table></div>
+              <div className="total-bar"><span>Total to pay this run</span><strong>{money(openRun.payslips.reduce((n: number, p: Payslip) => n + p.netPesewas, 0))}</strong></div>
             </section>
           )}
         </>
@@ -285,7 +287,7 @@ export default function People({ notify }: { notify: (t: string) => void }) {
                 <tr key={p.employeeId}>
                   <td><strong>{p.name}</strong><small>{p.jobTitle || p.department}</small></td>
                   <td className="number">{p.daysPresent}</td>
-                  <td className="number">{p.lateDays || '—'}</td>
+                  <td className="number">{p.lateDays || 'None'}</td>
                   <td className="number">{p.hoursWorked}</td>
                   <td className="number">{p.jobsTouched}</td>
                   <td className="number">{p.stageMoves}</td>
@@ -293,7 +295,7 @@ export default function People({ notify }: { notify: (t: string) => void }) {
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No activity recorded yet.</p>}
+          ) : <p className="muted">No activity recorded yet.</p>}
           <p className="muted" style={{ padding: '12px 20px', fontSize: '0.8rem' }}>
             Stage moves count production steps completed by the account matching each employee's email. Treat it as a workload signal, not a score.
           </p>

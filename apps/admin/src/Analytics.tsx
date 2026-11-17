@@ -113,60 +113,33 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
   const stock = (materialName: string) => materials.find(m => m.name === materialName);
 
   return (
-    <div className="view-enter">
-      <p className="muted" style={{ marginBottom: 12 }}>Showing: {periodLabel}</p>
-      <section className="surface" style={{ marginBottom: 20 }}>
-        <div className="section-title">
-          <div><h2>What needs your attention</h2><p>Ranked by urgency, from what the system can actually see</p></div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {PRESETS.map(p => (
-              <button key={p.id} className={preset === p.id ? 'button primary' : 'button ghost'} onClick={() => { setPreset(p.id); load(p.id); }}>
-                {p.label}
-              </button>
-            ))}
-            <button className="button ghost" onClick={() => load()}><RefreshCw />Refresh</button>
+    <div className="analytics view-enter">
+      <div className="toolbar"><span className="muted">Showing {periodLabel.toLowerCase()}</span><div className="pills">{PRESETS.map(p => <button key={p.id} className={preset === p.id ? 'active' : ''} onClick={() => { setPreset(p.id); load(p.id); }}>{p.label}</button>)}</div></div>
+      <section>
+        <div className="list-head"><h3>What needs attention</h3></div>
+        {insights.length ? <div className="insights">{insights.map(i => (
+          <div key={i.id} className={`insight-card sev-${i.severity}`}>
+            <span className="insight-icon">{SEVERITY_ICON[i.severity]}</span>
+            <div><strong>{i.title}</strong><p>{i.detail}</p>{i.action && <p className="insight-action">{i.action}</p>}</div>
+            {i.metric && <span className="insight-metric">{i.metric}</span>}
+            {i.view && <button className="insight-link" onClick={() => go(i.view!)}>Open →</button>}
           </div>
-        </div>
-        <div className="insight-list" style={{ display: 'grid', gap: 10 }}>
-          {insights.map(i => (
-            <div key={i.id} className={`insight insight-${i.severity}`} style={{
-              display: 'flex', gap: 14, padding: '14px 16px', borderRadius: 12,
-              border: '1px solid var(--line, #E8E9F2)',
-              borderLeft: `4px solid ${i.severity === 'critical' ? '#C42A5C' : i.severity === 'warning' ? '#B8860B' : i.severity === 'opportunity' ? '#1177BF' : '#2EA54A'}`,
-            }}>
-              <span style={{ color: i.severity === 'critical' ? '#C42A5C' : i.severity === 'warning' ? '#B8860B' : i.severity === 'opportunity' ? '#1177BF' : '#2EA54A', flexShrink: 0 }}>{SEVERITY_ICON[i.severity]}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ display: 'block' }}>{i.title}</strong>
-                <p style={{ margin: '4px 0', fontSize: '0.86rem', opacity: 0.85 }}>{i.detail}</p>
-                <p style={{ margin: 0, fontSize: '0.86rem', fontWeight: 600 }}>{i.action}</p>
-              </div>
-              {i.metric && <span className="category-chip" style={{ flexShrink: 0, alignSelf: 'center' }}>{i.metric}</span>}
-              {i.view && <button className="button ghost" style={{ flexShrink: 0, alignSelf: 'center' }} onClick={() => go(i.view!)}>Open</button>}
-            </div>
-          ))}
-        </div>
+        ))}</div> : <p className="muted">Nothing needs attention right now.</p>}
       </section>
+      <div className="stat-strip">
+        <div><span>Net revenue</span><strong>{money(report.revenue.netPesewas)}<small className={up ? 'good' : 'bad'}>{up ? '↑' : '↓'} {Math.abs(report.revenue.changePercent)}% vs previous {report.windowDays} days</small></strong></div>
+        <div><span>Orders</span><strong>{report.orders.total}<small>{report.orders.paid} paid · {report.orders.conversionPercent}% conversion</small></strong></div>
+        <div><span>Average order</span><strong>{money(report.revenue.averageOrderPesewas)}<small>{report.revenue.refundedPesewas ? `${money(report.revenue.refundedPesewas)} refunded` : 'no refunds'}</small></strong></div>
+        <div><span>Repeat customers</span><strong>{report.customers.repeatRatePercent}%<small>{report.customers.repeat} of {report.customers.total} · {report.customers.newInWindow} new</small></strong></div>
+      </div>
 
-      <section className="stat-row" style={{ marginBottom: 20 }}>
-        <div className="surface stat">
-          <span><TrendingUp /> Net revenue</span>
-          <strong>{money(report.revenue.netPesewas)}</strong>
-          <small style={{ color: up ? '#2EA54A' : '#C42A5C', display: 'flex', alignItems: 'center', gap: 4 }}>
-            {up ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{report.revenue.changePercent}% vs previous {report.windowDays} days
-          </small>
-        </div>
-        <div className="surface stat"><span>Orders</span><strong>{report.orders.total}</strong><small>{report.orders.paid} paid · {report.orders.conversionPercent}% conversion</small></div>
-        <div className="surface stat"><span>Average order</span><strong>{money(report.revenue.averageOrderPesewas)}</strong><small>{report.revenue.refundedPesewas ? `${money(report.revenue.refundedPesewas)} refunded` : 'No refunds'}</small></div>
-        <div className="surface stat"><span>Repeat customers</span><strong>{report.customers.repeatRatePercent}%</strong><small>{report.customers.repeat} of {report.customers.total} · {report.customers.newInWindow} new</small></div>
-      </section>
-
-      <section className="surface" style={{ marginBottom: 20 }}>
+      <section className="surface">
         <div className="section-title"><div><h2>Revenue by day</h2><p>Paid orders less refunds, over the last {report.windowDays} days</p></div></div>
         <div style={{ padding: '0 20px 16px' }}><RevenueChart data={report.revenueByDay} /></div>
       </section>
 
-      <section className="surface" style={{ marginBottom: 20 }}>
-        <div className="section-title"><div><h2>Materials</h2><p>Used this period vs. currently remaining</p></div></div>
+      <section className="surface">
+        <div className="section-title"><div><h2>Materials</h2><p>Used this period against what is left.</p></div></div>
         {logged.length ? (
           <div className="data-table"><table>
             <thead><tr><th>Material</th><th>Used</th><th>Remaining</th></tr></thead>
@@ -176,17 +149,17 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
                 <tr key={l.materialName}>
                   <td><strong>{l.materialName}</strong></td>
                   <td className="number">{l.totalQuantity} {l.unit}</td>
-                  <td className="number">{m ? `${m.stockQuantity} ${m.unit}` : '—'}{m?.lowStock && <small style={{ color: 'var(--color-red)', display: 'block' }}>Low stock</small>}</td>
+                  <td className="number">{m ? `${m.stockQuantity} ${m.unit}` : 'Not tracked'}{m?.lowStock && <small style={{ color: 'var(--color-red)', display: 'block' }}>Low stock</small>}</td>
                 </tr>
               );
             })}</tbody>
           </table></div>
-        ) : <p className="muted" style={{ padding: 20 }}>No material consumption logged in this period.</p>}
+        ) : <p className="muted">No material consumption logged in this period.</p>}
       </section>
 
-      <section className="surface" style={{ marginBottom: 20 }}>
-        <div className="section-title"><div><h2>Flags</h2><p>Every review flag for this period — open Controls → Flags for full detail</p></div></div>
-        <div className="stat-row">
+      <section className="surface">
+        <div className="section-title"><div><h2>Flags</h2><p>Review flags for this period. Open Controls for the detail.</p></div></div>
+        <div className="flag-strip">
           <div className="surface stat"><span>Custom-priced items</span><strong>{flags.customPriced}</strong><button className="button ghost" onClick={() => go('controls')}>Open</button></div>
           <div className="surface stat"><span>Late cancellations/refunds</span><strong>{flags.lateCancellations}</strong><button className="button ghost" onClick={() => go('controls')}>Open</button></div>
           <div className="surface stat"><span>Unattended jobs</span><strong>{flags.unattended}</strong><button className="button ghost" onClick={() => go('controls')}>Open</button></div>
@@ -204,7 +177,7 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
                 <tr key={m.code}><td><strong>{m.name}</strong></td><td className="number">{m.jobs}</td><td className="number">{m.areaSqFt} ft²</td><td className="number"><strong>{money(m.revenuePesewas)}</strong></td></tr>
               ))}</tbody>
             </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No large-format work in this period.</p>}
+          ) : <p className="muted">No large-format work in this period.</p>}
         </section>
 
         <section className="surface">
@@ -223,10 +196,10 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
             <div className="data-table"><table>
               <thead><tr><th>Customer</th><th>Orders</th><th>Lifetime</th></tr></thead>
               <tbody>{report.topCustomers.map(c => (
-                <tr key={c.id}><td><strong>{c.name || '—'}</strong><small>{c.email}</small></td><td className="number">{c.orderCount}</td><td className="number"><strong>{money(c.lifetimeValuePesewas)}</strong></td></tr>
+                <tr key={c.id}><td><strong>{c.name || c.email}</strong><small>{c.email}</small></td><td className="number">{c.orderCount}</td><td className="number"><strong>{money(c.lifetimeValuePesewas)}</strong></td></tr>
               ))}</tbody>
             </table></div>
-          ) : <p className="muted" style={{ padding: 20 }}>No customers yet.</p>}
+          ) : <p className="muted">No customers yet.</p>}
         </section>
 
         <section className="surface">
