@@ -1,7 +1,19 @@
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Coffee, MessageCircle, Package, Presentation } from 'lucide-react';
+import { ArrowUpRight, Coffee, MessageCircle, MousePointer2, Package, Presentation } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
+import {
+  BrandCardArt,
+  InkDropsArt,
+  MugArt,
+  PrinterCardArt,
+  ShirtArt,
+  ShirtCardArt,
+  StickerArt,
+  SwatchFanArt,
+  TagArt,
+  TypeCardArt,
+} from '../components/HeroArt';
 import { ArtworkStepArt, OrderingArt, PayStepArt, SizeStepArt } from '../components/HomeArt';
 import { Words } from '../components/Motion';
 import { OurWork } from '../components/OurWork';
@@ -13,15 +25,12 @@ import { useCatalog } from '../catalog';
 import { Service, services } from '../content/services';
 import { serviceImages } from '../content/serviceImages';
 import { cedis, deptHref, greetingLink } from '../lib/format';
-import { minPriceIn, minRateFor } from '../lib/priceHints';
+import { minPriceIn } from '../lib/priceHints';
 import { useMaterials } from '../lib/useMaterials';
 import { useTitle } from '../lib/useTitle';
-import lineupLg from '../assets/work/lineup-lg.webp';
-import lineupSm from '../assets/work/lineup-sm.webp';
 import { site } from '../site';
 import '../styles/pages/home.css';
 import '../styles/pages/home-quiet.css';
-import '../styles/pages/hero.css';
 
 const LEDE = 'Banners, shirts, stickers and mugs, made in Accra. See your price before you pay.';
 
@@ -29,43 +38,72 @@ const LEDE = 'Banners, shirts, stickers and mugs, made in Accra. See your price 
 const wholeCedis = (value: number) => (Number.isInteger(value) ? `GH₵${value.toLocaleString('en-GH')}` : cedis(value));
 
 function Hero() {
-  const { materials } = useMaterials();
-  const bannerRate = minRateFor(materials, 'shop-signage');
-
   return (
-    <section className="hx" aria-labelledby="home-title">
-      <div className="container hx-inner">
-        <h1 className="hx-title words" id="home-title">
-          <Words text="Printing that makes brands stand out." />
+    <section className="hero" aria-labelledby="home-title">
+      <div className="container hero-inner">
+        <h1 className="hero-title words" id="home-title">
+          <span className="hero-line">
+            <Words text="Printing that" />
+            <span className="v-toggle" aria-hidden="true">
+              <span />
+            </span>
+          </span>
+          <span className="hero-line">
+            <Words text="makes brands" start={2} />
+          </span>
+          <span className="hero-line is-accent">
+            <Words text="stand out." start={4} />
+          </span>
         </h1>
-        <div className="hx-side">
-          <p className="hx-lede">{LEDE}</p>
-          <div className="hx-actions">
-            <Link className="btn btn-primary btn-lg" to="/print" viewTransition>
-              Get a price
-              <ArrowRight aria-hidden="true" />
-            </Link>
-            <Link className="btn btn-secondary btn-lg" to="/shop" viewTransition>
-              Shop products
-            </Link>
+
+        <div className="hero-objects" aria-hidden="true">
+          <div className="hero-fan">
+            <span className="hero-tray-back" />
+            <span className="hero-cards">
+              <span className="vcard v1">
+                <TypeCardArt />
+              </span>
+              <span className="vcard v2">
+                <BrandCardArt />
+              </span>
+              <span className="vcard v3">
+                <PrinterCardArt />
+              </span>
+              <span className="vcard v4">
+                <ShirtCardArt />
+              </span>
+            </span>
+            <span className="hero-tray" />
+            <span className="hero-cursor">
+              <MousePointer2 />
+            </span>
+          </div>
+          <span className="fl fl-swatch">
+            <SwatchFanArt />
+          </span>
+          <span className="fl fl-shirt">
+            <ShirtArt />
+          </span>
+          <span className="fl fl-sticker">
+            <StickerArt />
+          </span>
+          <div className="hero-tiles">
+            <span className="tile tile-dark">
+              <InkDropsArt />
+            </span>
+            <span className="tile tile-glass">
+              <TagArt />
+            </span>
+            <span className="tile tile-blue">
+              <MugArt />
+            </span>
           </div>
         </div>
-        <figure className="hx-photo">
-          <img
-            src={lineupLg}
-            srcSet={`${lineupSm} 800w, ${lineupLg} 1148w`}
-            sizes="(min-width: 1200px) 1200px, 100vw"
-            width={1148}
-            height={453}
-            alt="Polos, vests, caps, mugs, gift bags, labels and framed prints made at Vikipat"
-            fetchPriority="high"
-          />
-          {bannerRate !== null && (
-            <figcaption className="hx-rate">
-              Banners from <b>{cedis(bannerRate / 100)}</b> per sq ft
-            </figcaption>
-          )}
-        </figure>
+
+        <p className="hero-lede">{LEDE}</p>
+        <Link className="btn-tactile" to="/print" viewTransition>
+          Get a price
+        </Link>
       </div>
     </section>
   );
