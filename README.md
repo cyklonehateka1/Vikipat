@@ -47,7 +47,7 @@ There is one production environment. Nothing runs on Render, Cloudflare Pages or
 | Email | Resend |
 | Code | GitHub `cyklonehateka1/Vikipat`, branch `main` |
 
-There is no public storefront yet; `apps/storefront` is not deployed.
+The storefront is live at https://vikipatmediasolutions.com and deploys with `./deploy/05-deploy-storefront.sh deploy@144.91.86.223`.
 
 ### Deploy
 
