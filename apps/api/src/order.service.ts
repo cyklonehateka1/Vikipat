@@ -174,10 +174,10 @@ export class OrderService implements OnApplicationBootstrap {
   async list(){return this.orders.find({order:{createdAt:'DESC'},take:250})}
   async listProductionJobs(actor:{role:string;departmentId:string|null;strict:boolean}){
     const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});
-    const departments=new Map((await this.departments.find()).map(d=>[d.id,d.code as DepartmentCode]));
+    const departments=new Map((await this.departments.find()).map(d=>[d.id,{code:d.code as DepartmentCode,name:d.name}]));
     return jobs
       .filter(job=>actor.role==='admin'||canActOnJob(actor,job))
-      .map(job=>{const departmentCode=departments.get(job.departmentId);return {...job,allowedStages:departmentCode?permittedProductionStages(departmentCode,job.stage,actor.role):[]}});
+      .map(job=>{const department=departments.get(job.departmentId);return {...job,departmentCode:department?.code??'',departmentName:department?.name??'',allowedStages:department?permittedProductionStages(department.code,job.stage,actor.role):[]}});
   }
   async listProductionIntake(){
     const orders=await this.orders.createQueryBuilder('order')
