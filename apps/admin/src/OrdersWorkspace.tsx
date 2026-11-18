@@ -77,9 +77,9 @@ function OrderDetail({id,onBack,onChanged,canRecordPayment}:{id:string;onBack:()
 export default function OrdersWorkspace({orders,products,rules,onChanged,canRecordPayment,notify}:{orders:Order[];products:Product[];rules:PricingRule[];onChanged:()=>void;canRecordPayment:boolean;notify?:(text:string)=>void}){
   const [creating,setCreating]=useState(false),[selected,setSelected]=useState(''),[search,setSearch]=useState(''),[commands,setCommands]=useState<QueuedCommand[]>([]);
   useEffect(()=>{listCommands().then(setCommands).catch(()=>setCommands([]));},[orders]);
+  const [filter,setFilter]=useState<'all'|'review'|'awaiting'|'paid'>('all');
   if(selected)return <OrderDetail id={selected} onBack={()=>setSelected('')} onChanged={onChanged} canRecordPayment={canRecordPayment}/>;
   if(creating)return <CounterForm rules={rules} products={products} onCancel={()=>setCreating(false)} onCreated={id=>{setCreating(false);setSelected(id);onChanged();}} onQueued={()=>{setCreating(false);onChanged();notify?.('Order saved on this device, will sync when back online');}}/>;
-  const [filter,setFilter]=useState<'all'|'review'|'awaiting'|'paid'>('all');
   const groups={all:(o:Order)=>true,review:(o:Order)=>o.requiresReview||o.status==='pending_review',awaiting:(o:Order)=>o.paymentStatus!=='paid'&&o.status!=='cancelled',paid:(o:Order)=>o.paymentStatus==='paid'};
   const labels={all:'All',review:'Pending review',awaiting:'Awaiting payment',paid:'Paid'};
   const tone={all:'',review:'warn',awaiting:'bad',paid:'good'};
