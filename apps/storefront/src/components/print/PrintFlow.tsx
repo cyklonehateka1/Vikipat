@@ -153,8 +153,9 @@ export function PrintFlow() {
   const width = parseDimension(size.widthText);
   const height = parseDimension(size.heightText);
   const validSize = width !== null && height !== null;
+  const stretch = (material?.billedInchesPerFoot ?? 12) / 12;
   const areaPerPiece = validSize
-    ? Math.round((size.unit === 'in' ? (width * height) / 144 : width * height) * 100) / 100
+    ? Math.round((size.unit === 'in' ? (width * height) / 144 : width * height) * stretch * stretch * 100) / 100
     : null;
   const needsDesign = artwork.option === 'design_service';
 
