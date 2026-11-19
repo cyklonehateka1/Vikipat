@@ -47,6 +47,7 @@ export class OrderService implements OnApplicationBootstrap {
       designMinimumPesewas:rule.designMinimumPesewas,
       roundingMode:rule.roundingMode,
       roundingStage:'line',
+      billedInchesPerFoot:rule.billedInchesPerFoot,
     },{
       width:dto.width,height:dto.height,unit:dto.unit,quantity:dto.quantity,priceBook:context.priceBook,needsDesign:Boolean(dto.needsDesign),
       confirmedDesignFeePesewas:context.allowConfirmedDesignFee?dto.designFeePesewas:undefined,

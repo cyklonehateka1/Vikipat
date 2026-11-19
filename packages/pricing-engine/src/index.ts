@@ -20,6 +20,8 @@ export interface LargeFormatRule {
   designMinimumPesewas: number;
   roundingMode: RoundingMode;
   roundingStage: RoundingStage;
+  /** Inches charged for each foot. 12 unless the material is thick enough to need extra. */
+  billedInchesPerFoot?: number;
 }
 
 export interface LargeFormatInput {
@@ -42,6 +44,8 @@ export interface LargeFormatEstimate {
   height: number;
   unit: DimensionUnit;
   quantity: number;
+  billedWidthInches: number;
+  billedHeightInches: number;
   areaPerPieceSqFt: number;
   totalAreaSqFt: number;
   priceBook: PriceBookCode;
@@ -56,6 +60,8 @@ export interface LargeFormatEstimate {
   fingerprint: string;
 }
 
+export const STANDARD_INCHES_PER_FOOT = 12;
+
 const normalizeNumber = (value: number): number => Number(value.toFixed(6));
 
 const roundMoney = (rawPesewas: number, mode: RoundingMode): number =>
@@ -66,6 +72,9 @@ const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
   if (!Number.isInteger(rule.version) || rule.version < 1) throw new RangeError('Rule version must be a positive integer');
   if (!Number.isFinite(input.width) || input.width <= 0) throw new RangeError('Width must be greater than zero');
   if (!Number.isFinite(input.height) || input.height <= 0) throw new RangeError('Height must be greater than zero');
+  if (rule.billedInchesPerFoot !== undefined && (!Number.isFinite(rule.billedInchesPerFoot) || rule.billedInchesPerFoot < 1 || rule.billedInchesPerFoot > 24)) {
+    throw new RangeError('Billed inches per foot must be between 1 and 24');
+  }
   if (!Number.isSafeInteger(input.quantity) || input.quantity < 1) throw new RangeError('Quantity must be a positive integer');
   const rate = rule.ratesPesewasPerSqFt[input.priceBook];
   if (!Number.isSafeInteger(rate) || rate < 0) throw new RangeError('Rate must be a non-negative integer number of pesewas');
@@ -81,9 +90,13 @@ const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
 
 export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput): LargeFormatEstimate => {
   validate(rule, input);
-  const areaPerPieceSqFt = input.unit === 'in'
-    ? (input.width * input.height) / 144
-    : input.width * input.height;
+  const billedInchesPerFoot = rule.billedInchesPerFoot ?? STANDARD_INCHES_PER_FOOT;
+  const toInches = input.unit === 'in' ? 1 : STANDARD_INCHES_PER_FOOT;
+  // The extra length grows and shrinks with the size, so it scales both sides.
+  const stretch = billedInchesPerFoot / STANDARD_INCHES_PER_FOOT;
+  const billedWidthInches = input.width * toInches * stretch;
+  const billedHeightInches = input.height * toInches * stretch;
+  const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;
   const ratePesewasPerSqFt = rule.ratesPesewasPerSqFt[input.priceBook];
   const basePesewas = roundMoney(totalAreaSqFt * ratePesewasPerSqFt, rule.roundingMode);
@@ -108,6 +121,7 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
     confirmedDesignFeePesewas: input.confirmedDesignFeePesewas ?? null,
     roundingMode: rule.roundingMode,
     roundingStage: rule.roundingStage,
+    ...(billedInchesPerFoot !== STANDARD_INCHES_PER_FOOT ? { billedInchesPerFoot: normalizeNumber(billedInchesPerFoot) } : {}),
   };
 
   return {
@@ -120,6 +134,8 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
     height: input.height,
     unit: input.unit,
     quantity: input.quantity,
+    billedWidthInches: normalizeNumber(billedWidthInches),
+    billedHeightInches: normalizeNumber(billedHeightInches),
     areaPerPieceSqFt: normalizeNumber(areaPerPieceSqFt),
     totalAreaSqFt: normalizeNumber(totalAreaSqFt),
     priceBook: input.priceBook,

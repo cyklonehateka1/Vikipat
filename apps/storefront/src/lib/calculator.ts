@@ -11,8 +11,9 @@ export function computeLocalEstimate(
 ): CalculatedEstimate {
   const ratePesewas = material.ratePesewasPerSqFt;
 
+  const stretch = (material.billedInchesPerFoot ?? 12) / 12;
   const areaPerPieceSqFt =
-    unit === "in" ? (width * height) / 144 : width * height;
+    (unit === "in" ? (width * height) / 144 : width * height) * stretch * stretch;
   const totalAreaSqFt = areaPerPieceSqFt * quantity;
 
   // Raw base in pesewas

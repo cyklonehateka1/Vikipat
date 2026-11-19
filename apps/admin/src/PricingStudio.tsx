@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Calculator, Check, FlaskConical, History, Plus, Ruler, Save, Trash2 } from 'lucide-react';
 import { api } from './api';
 
-export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';changeNote:string;updatedAt:string};
+export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';billedInchesPerFoot:number;changeNote:string;updatedAt:string};
 export type MaterialSize={label:string;width:number;height:number;unit:'ft'|'in'};
-export type PricingRule={id:string;code:string;name:string;material:string;version:number;allowCustomSize:boolean;fixedSizes:MaterialSize[];employeeRatePesewas:number;marketerRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';active:boolean;updatedAt:string;draft:PricingDraft|null};
-type PricingResult={disposition:string;totalAreaSqFt:number;basePesewas:number;totalPesewas:number;ratePesewasPerSqFt:number};
+export type PricingRule={id:string;code:string;name:string;material:string;version:number;allowCustomSize:boolean;fixedSizes:MaterialSize[];employeeRatePesewas:number;marketerRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';billedInchesPerFoot:number;active:boolean;updatedAt:string;draft:PricingDraft|null};
+type PricingResult={billedWidthInches:number;billedHeightInches:number;disposition:string;totalAreaSqFt:number;basePesewas:number;totalPesewas:number;ratePesewasPerSqFt:number};
 type Props={rules:PricingRule[];onReload:()=>Promise<void>;notify:(text:string)=>void};
 
 const errorText=(error:unknown)=>error instanceof Error?error.message:'Something went wrong. Please try again.';
+const inchesFor3Ft=(perFoot:number)=>Number(((perFoot||12)*3).toFixed(2));
 const cedis=(pesewas:number)=>String((pesewas/100).toFixed(2));
 const pesewas=(value:string)=>Math.round(Number(value||0)*100);
 /** A print job's price is whole cedis. */
@@ -44,7 +45,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
       <button className="button primary" disabled={serviceBusy} type="submit">{serviceBusy?'Saving…':'Save service'}</button>
     </form>}
   </>;
-  const[form,setForm]=useState({employee:'',marketer:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi' as PricingRule['roundingMode'],changeNote:''});
+  const[form,setForm]=useState({employee:'',marketer:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi' as PricingRule['roundingMode'],stretch:false,threeFtInches:'40',changeNote:''});
   const[test,setTest]=useState({width:'3',height:'3',unit:'ft',quantity:'1',priceBook:'online',needsDesign:false});
   const[result,setResult]=useState<PricingResult|null>(null);
   const[busy,setBusy]=useState<'save'|'test'|'publish'|'sizes'|''>('');
@@ -57,7 +58,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   useEffect(()=>{
     if(!selected)return;
     const source=selected.draft||selected;
-    setForm({employee:cedis(source.employeeRatePesewas),marketer:cedis(source.marketerRatePesewas),walkIn:cedis(source.walkInRatePesewas),online:cedis(source.onlineRatePesewas),designMinimum:cedis(source.designMinimumPesewas),roundingMode:source.roundingMode,changeNote:selected.draft?.changeNote||''});
+    setForm({employee:cedis(source.employeeRatePesewas),marketer:cedis(source.marketerRatePesewas),walkIn:cedis(source.walkInRatePesewas),online:cedis(source.onlineRatePesewas),designMinimum:cedis(source.designMinimumPesewas),roundingMode:source.roundingMode,stretch:(source.billedInchesPerFoot||12)!==12,threeFtInches:String(inchesFor3Ft(source.billedInchesPerFoot)===36?40:inchesFor3Ft(source.billedInchesPerFoot)),changeNote:selected.draft?.changeNote||''});
     setResult(null);setError('');
   },[selected?.id,selected?.draft?.updatedAt]);
 
@@ -74,10 +75,13 @@ export default function PricingStudio({rules,onReload,notify}:Props){
 
   if(!selected)return <div className="view-enter"><section className="surface"><div className="section-title"><div><h2>Print services</h2><p>No services yet</p></div>{newServiceToggle}</div>{newServiceForm}</section><section className="surface pricing-empty"><Calculator/><h2>No pricing rules</h2><p>Published service rates will appear here.</p></section></div>;
   const source=selected.draft||selected;
-  const ratesDirty=pesewas(form.employee)!==source.employeeRatePesewas||pesewas(form.marketer)!==source.marketerRatePesewas||pesewas(form.walkIn)!==source.walkInRatePesewas||pesewas(form.online)!==source.onlineRatePesewas||pesewas(form.designMinimum)!==source.designMinimumPesewas||form.roundingMode!==source.roundingMode;
+  const threeFt=Number(form.threeFtInches);
+  const stretchValid=!form.stretch||(threeFt>=36&&threeFt<=72);
+  const billedPerFoot=form.stretch&&stretchValid?threeFt/3:12;
+  const ratesDirty=pesewas(form.employee)!==source.employeeRatePesewas||pesewas(form.marketer)!==source.marketerRatePesewas||pesewas(form.walkIn)!==source.walkInRatePesewas||pesewas(form.online)!==source.onlineRatePesewas||pesewas(form.designMinimum)!==source.designMinimumPesewas||form.roundingMode!==source.roundingMode||billedPerFoot!==(source.billedInchesPerFoot||12);
   dirtyRef.current=ratesDirty;
   const choose=(id:string)=>{if(id===selected.id)return;if(ratesDirty&&!window.confirm(`Your rate changes to ${selected.name} are not saved. Leave them?`))return;setSelectedId(id);};
-  const payload=()=>({employeeRatePesewas:pesewas(form.employee),marketerRatePesewas:pesewas(form.marketer),walkInRatePesewas:pesewas(form.walkIn),onlineRatePesewas:pesewas(form.online),designMinimumPesewas:pesewas(form.designMinimum),roundingMode:form.roundingMode,changeNote:form.changeNote});
+  const payload=()=>({employeeRatePesewas:pesewas(form.employee),marketerRatePesewas:pesewas(form.marketer),walkInRatePesewas:pesewas(form.walkIn),onlineRatePesewas:pesewas(form.online),designMinimumPesewas:pesewas(form.designMinimum),roundingMode:form.roundingMode,billedInchesPerFoot:billedPerFoot,changeNote:form.changeNote});
   async function save(){setBusy('save');setError('');try{await api.savePricingDraft(selected.id,payload());await onReload();notify('Pricing draft saved')}catch(e){setError(errorText(e))}finally{setBusy('')}}
   async function runTest(){setBusy('test');setError('');try{const draft=await api.savePricingDraft<PricingDraft>(selected.id,payload());await onReload();setResult(await api.testPricingDraft<PricingResult>(draft.id,{width:Number(test.width),height:Number(test.height),unit:test.unit,quantity:Number(test.quantity),priceBook:test.priceBook,needsDesign:test.needsDesign}))}catch(e){setError(errorText(e))}finally{setBusy('')}}
   const sizeRowsValid=sizes.rows.every(row=>row.label.trim()&&Number(row.width)>=0.1&&Number(row.height)>=0.1);
@@ -99,8 +103,18 @@ export default function PricingStudio({rules,onReload,notify}:Props){
         {error&&<div className="alert" role="alert">{error}</div>}
         <div className="pricing-rate-grid">{([['employee','Employee'],['marketer','Marketer'],['walkIn','Walk in'],['online','Online']] as const).map(([key,label])=><label key={key}>{label}<input type="number" min="0" step="0.01" value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}</div>
         <div className="pricing-policy"><label>Design minimum (GH₵)<input type="number" min="100" step="0.01" value={form.designMinimum} onChange={e=>setForm({...form,designMinimum:e.target.value})}/></label><label>Rounding<select value={form.roundingMode} onChange={e=>setForm({...form,roundingMode:e.target.value as PricingRule['roundingMode']})}><option value="nearest_cedi">Nearest cedi</option><option value="up_to_cedi">Always round up</option></select></label></div>
+        <div className="pricing-stretch">
+          <label className="sandbox-check"><input type="checkbox" checked={form.stretch} onChange={e=>setForm({...form,stretch:e.target.checked})}/>Charge extra length on this material</label>
+          {!form.stretch&&<p className="muted">Off: lengths are charged as measured, so 3 ft is 36 in.</p>}
+          {form.stretch&&<>
+            <p className="muted">Some materials, such as thick vinyl, are charged a little longer than they measure. Set what 3 ft is charged as and every other length grows or shrinks by the same share.</p>
+            <label className="pricing-stretch-input">3 ft is charged as (inches)<input type="number" min="36" max="72" step="0.5" value={form.threeFtInches} onChange={e=>setForm({...form,threeFtInches:e.target.value})}/></label>
+            {stretchValid?<ul className="pricing-stretch-example">{[1,3,6,10].map(ft=><li key={ft}><span>{ft} ft</span><strong>{Number((ft*billedPerFoot).toFixed(2))} in charged</strong><small>instead of {ft*12} in</small></li>)}</ul>:<p className="pricing-hint">Enter between 36 and 72 inches.</p>}
+            {stretchValid&&<p className="muted">Example: a 3 ft × 3 ft job is priced as {inchesFor3Ft(billedPerFoot)} × {inchesFor3Ft(billedPerFoot)} in. Inch sizes grow the same way, so 36 in is charged as {inchesFor3Ft(billedPerFoot)} in.</p>}
+          </>}
+        </div>
         <label className="pricing-note">Reason for change<textarea value={form.changeNote} maxLength={300} onChange={e=>setForm({...form,changeNote:e.target.value})} placeholder="Example: Approved November walk in rate update"/></label>
-        <div className="pricing-actions"><button type="button" className="button ghost" disabled={busy!==''||form.changeNote.trim().length<3} onClick={save}><Save/>{busy==='save'?'Saving…':'Save draft'}</button><button type="button" className="button primary" disabled={busy!==''||!selected.draft} onClick={publish}><Check/>{busy==='publish'?'Publishing…':'Publish draft'}</button></div>
+        <div className="pricing-actions"><button type="button" className="button ghost" disabled={busy!==''||form.changeNote.trim().length<3||!stretchValid} onClick={save}><Save/>{busy==='save'?'Saving…':'Save draft'}</button><button type="button" className="button primary" disabled={busy!==''||!selected.draft} onClick={publish}><Check/>{busy==='publish'?'Publishing…':'Publish draft'}</button></div>
         {ratesDirty&&form.changeNote.trim().length<3&&<p className="pricing-hint">Add a reason for the change to save these rates.</p>}
         {ratesDirty&&form.changeNote.trim().length>=3&&<p className="pricing-hint">Rates not saved yet. Press Save draft.</p>}
         {!ratesDirty&&selected.draft&&<p className="pricing-hint">Draft saved. Orders keep using version {selected.version} until you publish it.</p>}
@@ -126,7 +140,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
       <div className="try-fields"><label>Width<input type="number" min="0.1" value={test.width} onChange={e=>setTest({...test,width:e.target.value})}/></label><label>Height<input type="number" min="0.1" value={test.height} onChange={e=>setTest({...test,height:e.target.value})}/></label><label>Unit<select value={test.unit} onChange={e=>setTest({...test,unit:e.target.value})}><option value="ft">Feet</option><option value="in">Inches</option></select></label><label>Quantity<input type="number" min="1" step="1" value={test.quantity} onChange={e=>setTest({...test,quantity:e.target.value})}/></label><label>Price book<select value={test.priceBook} onChange={e=>setTest({...test,priceBook:e.target.value})}><option value="online">Online</option><option value="walk_in">Walk in</option><option value="marketer">Marketer</option><option value="employee">Employee</option></select></label><label className="sandbox-check"><input type="checkbox" checked={test.needsDesign} onChange={e=>setTest({...test,needsDesign:e.target.checked})}/>Needs design</label></div>
       <button type="button" className="button primary" disabled={busy!==''||form.changeNote.trim().length<3} onClick={runTest}><FlaskConical/>{busy==='test'?'Calculating…':'Calculate'}</button>
       {form.changeNote.trim().length<3&&<p className="muted">Add a reason for change to test these rates.</p>}
-      {result&&<div className="kvs" aria-live="polite"><div className="kv"><span>Rate applied</span><span>{bookLabel[test.priceBook]}, GH₵ {cedis(result.ratePesewasPerSqFt)} / sq ft</span></div><div className="kv"><span>Area</span><span>{result.totalAreaSqFt} sq ft</span></div><div className="kv"><span>Base price</span><span>GH₵ {cedis(result.basePesewas)}</span></div><div className="try-total"><span>Total</span><strong>GH₵ {whole(result.totalPesewas)}</strong></div><span className="muted">{form.roundingMode==='up_to_cedi'?'Rounded up to the nearest cedi':'Rounded to the nearest cedi'} · {result.disposition.replaceAll('_',' ')}</span></div>}
+      {result&&<div className="kvs" aria-live="polite"><div className="kv"><span>Rate applied</span><span>{bookLabel[test.priceBook]}, GH₵ {cedis(result.ratePesewasPerSqFt)} / sq ft</span></div>{result.billedWidthInches!==undefined&&billedPerFoot!==12&&<div className="kv"><span>Charged as</span><span>{result.billedWidthInches} × {result.billedHeightInches} in</span></div>}<div className="kv"><span>Area</span><span>{result.totalAreaSqFt} sq ft</span></div><div className="kv"><span>Base price</span><span>GH₵ {cedis(result.basePesewas)}</span></div><div className="try-total"><span>Total</span><strong>GH₵ {whole(result.totalPesewas)}</strong></div><span className="muted">{form.roundingMode==='up_to_cedi'?'Rounded up to the nearest cedi':'Rounded to the nearest cedi'} · {result.disposition.replaceAll('_',' ')}</span></div>}
     </aside>
   </div>;
 }

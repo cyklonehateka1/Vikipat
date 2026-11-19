@@ -192,6 +192,7 @@ export class SavePricingDraftDto {
   @IsInt() @Min(0) @Max(100000000) onlineRatePesewas!: number;
   @IsInt() @Min(10000) @Max(100000000) designMinimumPesewas!: number;
   @IsIn(['nearest_cedi','up_to_cedi']) roundingMode!: 'nearest_cedi'|'up_to_cedi';
+  @IsNumber() @Min(1) @Max(24) billedInchesPerFoot!: number;
   @IsString() @Length(3,300) changeNote!: string;
 }
 
@@ -204,6 +205,7 @@ export class CreateServiceRuleDto {
   @IsInt() @Min(0) @Max(100000000) onlineRatePesewas!: number;
   @IsInt() @Min(10000) @Max(100000000) designMinimumPesewas!: number;
   @IsIn(['nearest_cedi','up_to_cedi']) roundingMode!: 'nearest_cedi'|'up_to_cedi';
+  @IsOptional() @IsNumber() @Min(1) @Max(24) billedInchesPerFoot?: number;
 }
 
 export class MaterialSizeDto {

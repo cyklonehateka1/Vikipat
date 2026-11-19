@@ -93,3 +93,37 @@ test('rejects pesewa rounding for job prices', () => {
     width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'online', needsDesign: false,
   }), /whole cedi/);
 });
+
+test('charges 3 ft as 40 in when the material bills 40/3 inches per foot', () => {
+  const result = calculateLargeFormat(rule({ billedInchesPerFoot: 40 / 3 }), {
+    width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false,
+  });
+  assert.equal(result.billedWidthInches, 40);
+  assert.equal(result.billedHeightInches, 40);
+  assert.equal(result.totalAreaSqFt, Number(((40 * 40) / 144).toFixed(6)));
+  assert.equal(result.basePesewas, 2900);
+});
+
+test('the extra length scales with size and applies to inch entries too', () => {
+  const r = rule({ billedInchesPerFoot: 40 / 3 });
+  const six = calculateLargeFormat(r, { width: 6, height: 1, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(six.billedWidthInches, 80);
+  assert.equal(six.billedHeightInches, Number((40 / 3).toFixed(6)));
+  const inches = calculateLargeFormat(r, { width: 36, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(inches.billedWidthInches, 40);
+  assert.equal(inches.totalAreaSqFt, Number(((40 * 40) / 144).toFixed(6)));
+});
+
+test('defaults to 12 inches per foot and keeps existing fingerprints', () => {
+  const input = { width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false };
+  const plain = calculateLargeFormat(rule(), input);
+  const explicit = calculateLargeFormat(rule({ billedInchesPerFoot: 12 }), input);
+  assert.equal(plain.totalAreaSqFt, 9);
+  assert.equal(plain.fingerprint, explicit.fingerprint);
+  assert.equal(plain.billedWidthInches, 36);
+});
+
+test('rejects a billed length that is not a positive number', () => {
+  const input = { width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false };
+  assert.throws(() => calculateLargeFormat(rule({ billedInchesPerFoot: 0 }), input), RangeError);
+});

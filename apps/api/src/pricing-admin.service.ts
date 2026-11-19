@@ -94,6 +94,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       imageUrl: rule.imageUrl || undefined,
       ratePesewasPerSqFt: rule.onlineRatePesewas,
       designMinimumPesewas: rule.designMinimumPesewas,
+      billedInchesPerFoot: rule.billedInchesPerFoot ?? 12,
       allowCustomSize: rule.allowCustomSize !== false,
       fixedSizes: parseFixedSizes(rule.fixedSizes),
     }));
@@ -121,6 +122,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       employeeRatePesewas: dto.employeeRatePesewas, marketerRatePesewas: dto.marketerRatePesewas,
       walkInRatePesewas: dto.walkInRatePesewas, onlineRatePesewas: dto.onlineRatePesewas,
       designMinimumPesewas: dto.designMinimumPesewas, roundingMode: dto.roundingMode,
+      billedInchesPerFoot: dto.billedInchesPerFoot ?? 12,
       active: true, category: 'finish',
     }));
     await this.versions.save(this.versions.create(this.versionSnapshot(rule, email)));
@@ -182,6 +184,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
         onlineRatePesewas: draft.onlineRatePesewas,
         designMinimumPesewas: draft.designMinimumPesewas,
         roundingMode: draft.roundingMode,
+        billedInchesPerFoot: draft.billedInchesPerFoot,
         version: rule.version + 1,
       });
       const savedRule = await ruleRepo.save(rule);
@@ -214,6 +217,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       ratesPesewasPerSqFt: { online: source.onlineRatePesewas, walk_in: source.walkInRatePesewas, marketer: source.marketerRatePesewas, employee: source.employeeRatePesewas },
       designMinimumPesewas: source.designMinimumPesewas,
       roundingMode: source.roundingMode as 'nearest_cedi'|'up_to_cedi', roundingStage: 'line' as const,
+      billedInchesPerFoot: source.billedInchesPerFoot,
     };
   }
 
@@ -222,7 +226,8 @@ export class PricingAdminService implements OnApplicationBootstrap {
       ruleId: rule.id, code: rule.code, name: rule.name, material: rule.material, calculator: rule.calculator,
       version: rule.version, employeeRatePesewas: rule.employeeRatePesewas, marketerRatePesewas: rule.marketerRatePesewas,
       walkInRatePesewas: rule.walkInRatePesewas, onlineRatePesewas: rule.onlineRatePesewas,
-      designMinimumPesewas: rule.designMinimumPesewas, roundingMode: rule.roundingMode, publishedBy: actor,
+      designMinimumPesewas: rule.designMinimumPesewas, roundingMode: rule.roundingMode,
+      billedInchesPerFoot: rule.billedInchesPerFoot, publishedBy: actor,
     };
   }
 

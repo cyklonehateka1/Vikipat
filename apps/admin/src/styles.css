@@ -995,3 +995,13 @@ label input,label select,label textarea{font-weight:400;color:var(--color-ink)}
 .product-media{aspect-ratio:auto;height:190px;overflow:hidden;width:100%}
 .product-media img{display:block}
 .pricing-hint{margin:8px 0 0;font-size:13px;color:#9A5B13}
+
+.pricing-stretch{margin-top:14px;display:grid;gap:8px;padding:12px;border:1px solid var(--line,#e5e2db);border-radius:10px}
+.pricing-stretch p{margin:0;font-size:13px}
+.pricing-stretch .sandbox-check{font-size:13px;font-weight:600;color:var(--ink,#1f2a37)}
+.pricing-stretch-input{display:grid;gap:5px;font-size:11.5px;font-weight:600;color:var(--ink-3);max-width:240px}
+.pricing-stretch-example{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pricing-stretch-example li{display:grid;gap:2px;padding:8px;border-radius:8px;background:rgba(0,0,0,.03);font-size:12px}
+.pricing-stretch-example strong{font-variant-numeric:tabular-nums}
+.pricing-stretch-example small{color:var(--ink-3)}
+@media(max-width:560px){.pricing-stretch-example{grid-template-columns:1fr 1fr}}
