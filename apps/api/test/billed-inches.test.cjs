@@ -12,10 +12,11 @@ const rule = (overrides = {}) => ({
 const quote = (current) => new OrderService({ findOneBy: async () => current })
   .estimate({ serviceCode: 'sav-sticker', quantity: 1, width: 3, height: 3, unit: 'ft' });
 
-test('a material billed at 40/3 inches per foot charges 3 ft as 40 in', async () => {
+test('a material billed at 40/3 inches per foot charges a 3 ft width as 40 in and leaves the height', async () => {
   const q = await quote(rule({ billedInchesPerFoot: 40 / 3 }));
   assert.equal(q.billedWidthInches, 40);
-  assert.equal(q.basePesewas, 2900);
+  assert.equal(q.billedHeightInches, 36);
+  assert.equal(q.basePesewas, 2600);
 });
 
 test('a normal material still charges 3 ft as 36 in', async () => {

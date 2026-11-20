@@ -20,7 +20,7 @@ export interface LargeFormatRule {
   designMinimumPesewas: number;
   roundingMode: RoundingMode;
   roundingStage: RoundingStage;
-  /** Inches charged for each foot. 12 unless the material is thick enough to need extra. */
+  /** Inches charged for each foot of width. 12 unless the material is thick enough to need extra. */
   billedInchesPerFoot?: number;
 }
 
@@ -92,10 +92,10 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
   validate(rule, input);
   const billedInchesPerFoot = rule.billedInchesPerFoot ?? STANDARD_INCHES_PER_FOOT;
   const toInches = input.unit === 'in' ? 1 : STANDARD_INCHES_PER_FOOT;
-  // The extra length grows and shrinks with the size, so it scales both sides.
+  // Only the width carries the extra length; it grows and shrinks with the width.
   const stretch = billedInchesPerFoot / STANDARD_INCHES_PER_FOOT;
   const billedWidthInches = input.width * toInches * stretch;
-  const billedHeightInches = input.height * toInches * stretch;
+  const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;
   const ratePesewasPerSqFt = rule.ratesPesewasPerSqFt[input.priceBook];

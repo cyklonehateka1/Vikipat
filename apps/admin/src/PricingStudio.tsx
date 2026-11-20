@@ -105,12 +105,12 @@ export default function PricingStudio({rules,onReload,notify}:Props){
         <div className="pricing-policy"><label>Design minimum (GH₵)<input type="number" min="100" step="0.01" value={form.designMinimum} onChange={e=>setForm({...form,designMinimum:e.target.value})}/></label><label>Rounding<select value={form.roundingMode} onChange={e=>setForm({...form,roundingMode:e.target.value as PricingRule['roundingMode']})}><option value="nearest_cedi">Nearest cedi</option><option value="up_to_cedi">Always round up</option></select></label></div>
         <div className="pricing-stretch">
           <label className="sandbox-check"><input type="checkbox" checked={form.stretch} onChange={e=>setForm({...form,stretch:e.target.checked})}/>Charge extra length on this material</label>
-          {!form.stretch&&<p className="muted">Off: lengths are charged as measured, so 3 ft is 36 in.</p>}
+          {!form.stretch&&<p className="muted">Off: sizes are charged as measured, so 3 ft of width is 36 in.</p>}
           {form.stretch&&<>
-            <p className="muted">Some materials, such as thick vinyl, are charged a little longer than they measure. Set what 3 ft is charged as and every other length grows or shrinks by the same share.</p>
-            <label className="pricing-stretch-input">3 ft is charged as (inches)<input type="number" min="36" max="72" step="0.5" value={form.threeFtInches} onChange={e=>setForm({...form,threeFtInches:e.target.value})}/></label>
-            {stretchValid?<ul className="pricing-stretch-example">{[1,3,6,10].map(ft=><li key={ft}><span>{ft} ft</span><strong>{Number((ft*billedPerFoot).toFixed(2))} in charged</strong><small>instead of {ft*12} in</small></li>)}</ul>:<p className="pricing-hint">Enter between 36 and 72 inches.</p>}
-            {stretchValid&&<p className="muted">Example: a 3 ft × 3 ft job is priced as {inchesFor3Ft(billedPerFoot)} × {inchesFor3Ft(billedPerFoot)} in. Inch sizes grow the same way, so 36 in is charged as {inchesFor3Ft(billedPerFoot)} in.</p>}
+            <p className="muted">Some materials, such as thick vinyl, are charged a little wider than they measure. Set what 3 ft of width is charged as and every other width grows or shrinks by the same share. The height is always charged as measured.</p>
+            <label className="pricing-stretch-input">3 ft of width is charged as (inches)<input type="number" min="36" max="72" step="0.5" value={form.threeFtInches} onChange={e=>setForm({...form,threeFtInches:e.target.value})}/></label>
+            {stretchValid?<ul className="pricing-stretch-example">{[1,3,6,10].map(ft=><li key={ft}><span>{ft} ft wide</span><strong>{Number((ft*billedPerFoot).toFixed(2))} in charged</strong><small>instead of {ft*12} in</small></li>)}</ul>:<p className="pricing-hint">Enter between 36 and 72 inches.</p>}
+            {stretchValid&&<p className="muted">Example: a 3 ft × 3 ft job is priced as {inchesFor3Ft(billedPerFoot)} × 36 in. Widths entered in inches grow the same way, so 36 in wide is charged as {inchesFor3Ft(billedPerFoot)} in.</p>}
           </>}
         </div>
         <label className="pricing-note">Reason for change<textarea value={form.changeNote} maxLength={300} onChange={e=>setForm({...form,changeNote:e.target.value})} placeholder="Example: Approved November walk in rate update"/></label>

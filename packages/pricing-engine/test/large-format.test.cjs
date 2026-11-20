@@ -94,24 +94,25 @@ test('rejects pesewa rounding for job prices', () => {
   }), /whole cedi/);
 });
 
-test('charges 3 ft as 40 in when the material bills 40/3 inches per foot', () => {
+test('charges the width of 3 ft as 40 in, and not the height, when the material bills 40/3 inches per foot', () => {
   const result = calculateLargeFormat(rule({ billedInchesPerFoot: 40 / 3 }), {
     width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false,
   });
   assert.equal(result.billedWidthInches, 40);
-  assert.equal(result.billedHeightInches, 40);
-  assert.equal(result.totalAreaSqFt, Number(((40 * 40) / 144).toFixed(6)));
-  assert.equal(result.basePesewas, 2900);
+  assert.equal(result.billedHeightInches, 36);
+  assert.equal(result.totalAreaSqFt, Number(((40 * 36) / 144).toFixed(6)));
+  assert.equal(result.basePesewas, 2600);
 });
 
-test('the extra length scales with size and applies to inch entries too', () => {
+test('the extra length scales with the width and applies to inch entries too', () => {
   const r = rule({ billedInchesPerFoot: 40 / 3 });
   const six = calculateLargeFormat(r, { width: 6, height: 1, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false });
   assert.equal(six.billedWidthInches, 80);
-  assert.equal(six.billedHeightInches, Number((40 / 3).toFixed(6)));
+  assert.equal(six.billedHeightInches, 12);
   const inches = calculateLargeFormat(r, { width: 36, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
   assert.equal(inches.billedWidthInches, 40);
-  assert.equal(inches.totalAreaSqFt, Number(((40 * 40) / 144).toFixed(6)));
+  assert.equal(inches.billedHeightInches, 36);
+  assert.equal(inches.totalAreaSqFt, Number(((40 * 36) / 144).toFixed(6)));
 });
 
 test('defaults to 12 inches per foot and keeps existing fingerprints', () => {
