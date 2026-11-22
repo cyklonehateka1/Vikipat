@@ -152,6 +152,8 @@ export class CreateMaterialItemDto {
   @ValidateIf(o=>o.kind==='roll') @IsIn(['ft','in','cm']) rollWidthUnit?:'ft'|'in'|'cm';
   @ValidateIf(o=>o.kind==='roll') @IsString() @Length(2,80) serviceCode?:string;
   @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(100) tolerancePercent?:number;
+  @ValidateIf(o=>o.kind==='roll') @IsOptional() @IsInt() @Min(1) @Max(200) rollCount?:number;
+  @ValidateIf(o=>o.kind==='roll') @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(1) @Max(1000) rollLengthMetres?:number;
 }
 export class UpdateMaterialItemDto {
   @IsOptional() @IsString() @Length(2,120) name?:string;
@@ -179,8 +181,17 @@ export class AdjustMaterialStockDto {
   @IsOptional() @IsString() @Length(1,120) deviceId?:string;
   @IsOptional() @IsInt() @Min(1) expectedVersion?:number;
 }
+export class AddMaterialRollsDto {
+  @IsInt() @Min(1) @Max(200) count!:number;
+  @IsNumber({maxDecimalPlaces:2}) @Min(1) @Max(1000) lengthMetres!:number;
+}
+export class CountRollDto {
+  @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000) remainingMetres!:number;
+  @IsOptional() @IsString() @Length(0,300) note?:string;
+}
 export class LogMaterialConsumptionDto {
   @IsUUID() materialItemId!:string;
+  @IsOptional() @IsUUID() rollId?:string;
   @IsNumber({maxDecimalPlaces:2}) @Min(0.01) @Max(1000000) quantity!:number;
   @IsString() @Length(1,20) unit!:string;
 }

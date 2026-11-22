@@ -441,6 +441,27 @@ export class MaterialItem {
   @UpdateDateColumn() updatedAt!: Date;
 }
 
+const numeric={to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)};
+
+/**
+ * One physical roll. The material item is the stock line for a roll width; its
+ * quantity is always the sum of its rolls' remaining length.
+ */
+@Entity('material_rolls')
+export class MaterialRoll {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Index() @Column() materialItemId!: string;
+  @Index() @Column() serviceCode!: string;
+  @Column('decimal',{precision:12,scale:4,transformer:numeric}) widthInches!: number;
+  @Column() label!: string;
+  @Column('decimal',{precision:12,scale:2,transformer:numeric}) initialMetres!: number;
+  @Column('decimal',{precision:12,scale:2,transformer:numeric}) remainingMetres!: number;
+  @Column({default:'system'}) receivedBy!: string;
+  @Column('integer',{default:1}) version!: number;
+  @CreateDateColumn() createdAt!: Date;
+  @UpdateDateColumn() updatedAt!: Date;
+}
+
 /** Mirrors StockActivity for material_items instead of products. */
 @Entity('material_stock_activity')
 export class MaterialStockActivity {
@@ -461,6 +482,7 @@ export class MaterialConsumption {
   @Index() @Column() jobId!: string;
   @Column() materialItemId!: string;
   @Column() materialName!: string;
+  @Column({type:'varchar',nullable:true}) rollId!: string | null;
   @Column('decimal',{precision:12,scale:2,transformer:{to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) quantity!: number;
   @Column() unit!: string;
   @Column() recordedBy!: string;

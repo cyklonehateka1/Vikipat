@@ -8,7 +8,7 @@ import { AuthService } from './auth.service';
 import { MaterialService } from './material.service';
 import { PricingAdminService } from './pricing-admin.service';
 import { StorageService } from './storage.service';
-import { AdjustMaterialStockDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
+import { AddMaterialRollsDto,AdjustMaterialStockDto,CountRollDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
 import { AdminOnlyGuard, AuthGuard, CsrfGuard, OperationsGuard, PasswordChangedGuard } from './security';
 const cookieSecure=process.env.COOKIE_SECURE==='true';
 const cookieOptions={httpOnly:true,sameSite:(cookieSecure?'none':'strict') as 'none'|'strict',secure:cookieSecure,maxAge:8*60*60*1000,path:'/'};
@@ -58,6 +58,8 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Get(':id') one(@Param('id') id:string){return this.materials.one(id)}
   @Post() @UseGuards(AdminOnlyGuard) create(@Req() req:Request,@Body() dto:CreateMaterialItemDto){return this.materials.create(dto,req.user!.email)}
   @Patch(':id') @UseGuards(AdminOnlyGuard) update(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateMaterialItemDto){return this.materials.update(id,dto,req.user!.email)}
+  @Post(':id/rolls') @UseGuards(AdminOnlyGuard) addRolls(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:AddMaterialRollsDto){return this.materials.addRolls(id,dto,req.user!.email)}
+  @Post('rolls/:rollId/count') @UseGuards(AdminOnlyGuard) countRoll(@Req() req:Request,@Param('rollId',ParseUUIDPipe) rollId:string,@Body() dto:CountRollDto){return this.materials.countRoll(rollId,dto,req.user!.email)}
   @Post(':id/stock') @UseGuards(AdminOnlyGuard) adjust(@Req() req:Request,@Param('id') id:string,@Body() dto:AdjustMaterialStockDto){return this.materials.adjust(id,dto,req.user!.email)}
   @Post(':id/count') @UseGuards(AdminOnlyGuard) recordCount(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordPhysicalCountDto){return this.materials.recordPhysicalCount('material_item',id,dto.measuredQuantity,req.user!.email,dto.note,{commandId:dto.commandId!,deviceId:dto.deviceId!,expectedVersion:dto.expectedVersion})}
 }

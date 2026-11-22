@@ -1,106 +1,133 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
-const { computeRollConsumption } = require('../dist/roll-consumption');
-const { MaterialItem, MaterialConsumption, MaterialStockActivity } = require('../dist/entities');
-
-function fixture({ rolls = [] } = {}) {
-  const state = { rolls: rolls.map((r, i) => ({ id: `m${i + 1}`, ...r })), consumption: [], stockActivity: [] };
-  const manager = {
-    connection: { options: { type: 'sqlite' } },
-    getRepository: (entity) => {
-      if (entity === MaterialItem) return {
-        find: async ({ where }) => state.rolls.filter((r) => r.kind === where.kind && r.serviceCode === where.serviceCode),
-        save: async (r) => { const i = state.rolls.findIndex((x) => x.id === r.id); state.rolls[i] = r; return r; },
-      };
-      if (entity === MaterialConsumption) return { create: (d) => ({ ...d }), save: async (d) => { state.consumption.push(d); return d; } };
-      if (entity === MaterialStockActivity) return { create: (d) => ({ ...d }), save: async (d) => { state.stockActivity.push(d); return d; } };
-    },
-  };
-  return { manager, state };
-}
-const job = (overrides) => ({ id: 'job1', jobNumber: 'VP-TEST-J01', serviceCode: 'flexy-banner', specification: JSON.stringify({ width: 6, height: 3, unit: 'ft', totalAreaSqFt: 18 }), ...overrides });
-
-test('draws the smallest roll width that fits and has stock, length computed from area', async () => {
-  const { manager, state } = fixture({ rolls: [
-    { kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 5ft', rollWidthMetres: 1.524, stockQuantity: 50 },
-    { kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 7ft', rollWidthMetres: 2.1336, stockQuantity: 50 },
-  ] });
-  const result = await computeRollConsumption(manager, job(), 'operator@vikipat.com');
-  assert.ok(result);
-  assert.equal(state.rolls[0].name, 'Flexy 5ft'); // the 5ft roll was drawn, not the 7ft
-  assert.ok(state.rolls[0].stockQuantity < 50);
-});
-
-test('a roll whose width in metres exactly equals the job dimension in feet is not skipped on float error', async () => {
-  // 3ft * 0.3048 === 0.9144000000000001 in JS float arithmetic, not 0.9144 —
-  // an unguarded "<" comparison treats the exact-fit roll as too narrow and
-  // silently falls back to the next wider one.
-  const { manager, state } = fixture({ rolls: [
-    { kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 3ft', rollWidthMetres: 0.9144, stockQuantity: 50 },
-    { kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 5ft', rollWidthMetres: 1.524, stockQuantity: 50 },
-  ] });
-  const result = await computeRollConsumption(manager, job({ specification: JSON.stringify({ width: 6, height: 3, unit: 'ft', totalAreaSqFt: 18 }) }), 'operator@vikipat.com');
-  assert.ok(result);
-  assert.equal(state.rolls[0].name, 'Flexy 3ft'); // the exact-width roll was drawn, not the 5ft
-  assert.ok(state.rolls[0].stockQuantity < 50);
-  assert.equal(state.rolls[1].stockQuantity, 50); // 5ft untouched
-});
-
-test('falls back to the next wider roll when the right-sized one has run out', async () => {
-  const { manager, state } = fixture({ rolls: [
-    { kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 5ft', rollWidthMetres: 1.524, stockQuantity: 0.1 },
-    { kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 7ft', rollWidthMetres: 2.1336, stockQuantity: 50 },
-  ] });
-  await computeRollConsumption(manager, job(), 'operator@vikipat.com');
-  assert.equal(state.rolls[0].stockQuantity, 0.1); // untouched
-  assert.ok(state.rolls[1].stockQuantity < 50); // the 7ft roll was drawn instead
-});
-
-test('no roll wide enough, or none with enough stock anywhere, returns null and touches nothing', async () => {
-  const { manager, state } = fixture({ rolls: [{ kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 5ft', rollWidthMetres: 1.524, stockQuantity: 0 }] });
-  const result = await computeRollConsumption(manager, job(), 'operator@vikipat.com');
-  assert.equal(result, null);
-  assert.equal(state.consumption.length, 0);
-  assert.equal(state.rolls[0].stockQuantity, 0);
-});
-
-test('a job with no dimensions on its specification returns null', async () => {
-  const { manager } = fixture({ rolls: [{ kind: 'roll', serviceCode: 'flexy-banner', rollWidthMetres: 1.524, stockQuantity: 50 }] });
-  const result = await computeRollConsumption(manager, job({ specification: '{}' }), 'operator@vikipat.com');
-  assert.equal(result, null);
-});
-
+const { computeRollConsumption, stockLineWidthMatches } = require('../dist/roll-consumption');
 const { OrderService } = require('../dist/order.service');
-const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, MaterialConsumption: MC, MaterialItem: MI } = require('../dist/entities');
+const { STICKER_ROLLS } = require('../dist/roll-sizes');
+const { MaterialItem, MaterialRoll, MaterialConsumption, MaterialStockActivity, ServicePriceRule, ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department } = require('../dist/entities');
+
+const INCHES = 0.0254;
+const line = (id, inches, stockQuantity, name = `Sticker ${inches}in`) => ({ id, kind: 'roll', serviceCode: 'sav-sticker', name, rollWidthMetres: inches * INCHES, stockQuantity, version: 1 });
+const roll = (id, itemId, widthInches, remainingMetres, label = id) => ({ id, materialItemId: itemId, serviceCode: 'sav-sticker', widthInches, label, initialMetres: 50, remainingMetres, version: 1 });
+
+function repositories(state) {
+  return new Map([
+    [MaterialItem, {
+      find: async ({ where }) => state.lines.filter((r) => r.kind === where.kind && r.serviceCode === where.serviceCode),
+      existsBy: async ({ kind, serviceCode }) => state.lines.some((r) => r.kind === kind && r.serviceCode === serviceCode),
+      save: async (r) => { const i = state.lines.findIndex((x) => x.id === r.id); state.lines[i] = r; return r; },
+    }],
+    [MaterialRoll, {
+      find: async ({ where }) => state.rolls.filter((r) => r.serviceCode === where.serviceCode),
+      save: async (r) => { const i = state.rolls.findIndex((x) => x.id === r.id); state.rolls[i] = r; return r; },
+    }],
+    [MaterialConsumption, {
+      existsBy: async ({ jobId }) => state.consumption.some((c) => c.jobId === jobId),
+      create: (d) => ({ ...d }),
+      save: async (d) => { state.consumption.push(d); return d; },
+    }],
+    [MaterialStockActivity, { create: (d) => ({ ...d }), save: async (d) => { state.stockActivity.push(d); return d; } }],
+    [ServicePriceRule, { findOneBy: async () => ({ code: 'sav-sticker', rolls: JSON.stringify(STICKER_ROLLS) }) }],
+  ]);
+}
+
+function fixture({ lines = [], rolls = [] } = {}) {
+  const state = { lines, rolls, consumption: [], stockActivity: [] };
+  const repos = repositories(state);
+  return { manager: { connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repos.get(entity) }, state };
+}
+
+// A 3 ft wide, 10 ft long sticker job: cut from the 3 ft (42 in) roll, 3.048 m along it.
+const spec = (extra = {}) => JSON.stringify({ width: 3, height: 10, unit: 'ft', totalAreaSqFt: 35, rollFeet: 3, rollWidthInches: 42, ...extra });
+const job = (overrides) => ({ id: 'job1', jobNumber: 'VP-TEST-J01', serviceCode: 'sav-sticker', specification: spec(), ...overrides });
+
+test('draws the length from the roll with the least left that still fits', async () => {
+  const { manager, state } = fixture({ lines: [line('l1', 42, 62)], rolls: [roll('r1', 'l1', 42, 50), roll('r2', 'l1', 42, 12)] });
+  const { consumption, note } = await computeRollConsumption(manager, job(), 'operator@vikipat.com');
+  assert.ok(consumption);
+  assert.equal(note, '');
+  assert.equal(consumption.rollId, 'r2');
+  assert.equal(consumption.quantity, 3.05);
+  assert.equal(state.rolls[1].remainingMetres, 8.95);
+  assert.equal(state.rolls[0].remainingMetres, 50);
+  assert.equal(state.lines[0].stockQuantity, 58.95);
+});
+
+test('a 3.01 ft job is drawn from the 4 ft roll, never the 3 ft one', async () => {
+  const { manager, state } = fixture({
+    lines: [line('l3', 42, 50), line('l4', 50, 50)],
+    rolls: [roll('r3', 'l3', 42, 50), roll('r4', 'l4', 50, 50)],
+  });
+  const { consumption } = await computeRollConsumption(manager, job({ specification: spec({ width: 3.01, rollFeet: 4, rollWidthInches: 50, totalAreaSqFt: 41.67 }) }), 'operator@vikipat.com');
+  assert.equal(consumption.rollId, 'r4');
+  assert.equal(state.rolls[0].remainingMetres, 50);
+});
+
+test('when the right width is too short nothing is deducted and the nearest roll that fits is suggested', async () => {
+  const { manager, state } = fixture({
+    lines: [line('l3', 42, 1), line('l4', 50, 50)],
+    rolls: [roll('r3', 'l3', 42, 1, 'Roll 1'), roll('r4', 'l4', 50, 50, 'Roll 2')],
+  });
+  const { consumption, note } = await computeRollConsumption(manager, job(), 'operator@vikipat.com');
+  assert.equal(consumption, null);
+  assert.equal(state.consumption.length, 0);
+  assert.equal(state.rolls[0].remainingMetres, 1);
+  assert.match(note, /needs 3\.05 m of the 3 ft roll/);
+  assert.match(note, /longest left is Roll 1 with 1 m/);
+  assert.match(note, /Roll 2 \(50 in wide, 50 m left\)/);
+  assert.match(note, /Log material use manually/);
+});
+
+test('says so when no roll of the width is in stock and no wider roll has enough', async () => {
+  const { manager } = fixture({ lines: [line('l3', 42, 0)], rolls: [] });
+  const { consumption, note } = await computeRollConsumption(manager, job(), 'operator@vikipat.com');
+  assert.equal(consumption, null);
+  assert.match(note, /No 3 ft roll is in stock/);
+  assert.match(note, /No wider roll has enough/);
+});
+
+test('a job priced before roll widths existed works out its roll from the material', async () => {
+  const { manager, state } = fixture({ lines: [line('l3', 42, 50)], rolls: [roll('r3', 'l3', 42, 50)] });
+  const { consumption } = await computeRollConsumption(manager, job({ specification: JSON.stringify({ width: 3, height: 10, unit: 'ft', totalAreaSqFt: 35 }) }), 'operator@vikipat.com');
+  assert.equal(consumption.rollId, 'r3');
+  assert.equal(state.rolls[0].remainingMetres, 46.95);
+});
+
+test('no stock line for the service means nothing to draw and no note', async () => {
+  const { manager } = fixture({ lines: [], rolls: [] });
+  assert.deepEqual(await computeRollConsumption(manager, job(), 'operator@vikipat.com'), { consumption: null, note: '' });
+});
+
+test('a job with no dimensions on its specification draws nothing', async () => {
+  const { manager } = fixture({ lines: [line('l3', 42, 50)], rolls: [roll('r3', 'l3', 42, 50)] });
+  const result = await computeRollConsumption(manager, job({ specification: '{}' }), 'operator@vikipat.com');
+  assert.equal(result.consumption, null);
+});
+
+test('a stock line recorded by nominal feet still matches its roll', () => {
+  const sticker3ft = { feet: 3, inches: 42 };
+  assert.equal(stockLineWidthMatches({ rollWidthMetres: 42 * INCHES }, sticker3ft), true);
+  assert.equal(stockLineWidthMatches({ rollWidthMetres: 36 * INCHES }, sticker3ft), true);
+  assert.equal(stockLineWidthMatches({ rollWidthMetres: 50 * INCHES }, sticker3ft), false);
+  assert.equal(stockLineWidthMatches({ rollWidthMetres: null }, sticker3ft), false);
+});
 
 const admin = { email: 'staff', role: 'admin', departmentId: null, strict: true };
 
-function jobFixture({ existingConsumption = false, rolls = [] } = {}) {
+function jobFixture({ existingConsumption = false, lines = [], rolls = [] } = {}) {
   const state = {
-    job: { id: 'job', orderId: 'order', jobNumber: 'VP-J1', stage: 'client_review', internalNote: '', assignedTo: '', departmentId: 'dept-lf', internalApprovalStatus: 'pending', clientApprovalStatus: 'pending', serviceCode: 'flexy-banner', specification: JSON.stringify({ width: 6, height: 3, unit: 'ft', totalAreaSqFt: 18 }) },
+    job: { id: 'job', orderId: 'order', jobNumber: 'VP-J1', stage: 'client_review', internalNote: '', assignedTo: '', departmentId: 'dept-lf', internalApprovalStatus: 'pending', clientApprovalStatus: 'pending', serviceCode: 'sav-sticker', specification: spec() },
     order: { id: 'order', orderNumber: 'VP', customerName: 'Customer', status: 'ready_for_production' },
-    activity: [], history: [], rolls: rolls.map((r, i) => ({ id: `m${i + 1}`, ...r })), consumption: existingConsumption ? [{ jobId: 'job' }] : [],
+    activity: [], history: [], lines, rolls, stockActivity: [], consumption: existingConsumption ? [{ jobId: 'job' }] : [],
   };
   const jobs = { manager: { connection: { options: { type: 'sqlite' } }, transaction: async (fn) => {
-    const repositories = new Map([
-      [ProductionJob, { findOne: async () => state.job, save: async (j) => { Object.assign(state.job, j); return state.job; } }],
-      [Order, { findOne: async () => state.order, save: async (o) => { Object.assign(state.order, o); return state.order; } }],
-      [ProductionJobActivity, { save: async (a) => { state.activity.push(a); } }],
-      [OrderStatusHistory, { save: async (h) => { state.history.push(h); } }],
-      [MC, {
-        existsBy: async ({ jobId }) => state.consumption.some((c) => c.jobId === jobId),
-        create: (d) => ({ ...d }),
-        save: async (d) => { state.consumption.push(d); return d; },
-      }],
-      [MI, {
-        find: async ({ where }) => state.rolls.filter((r) => r.kind === where.kind && r.serviceCode === where.serviceCode),
-        existsBy: async ({ kind, serviceCode }) => state.rolls.some((r) => r.kind === kind && r.serviceCode === serviceCode),
-        save: async (r) => { const i = state.rolls.findIndex((x) => x.id === r.id); state.rolls[i] = r; return r; },
-      }],
-      [Department, { findOne: async () => ({ id: 'dept-lf', code: 'large_format' }) }],
-    ]);
-    return fn({ connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repositories.get(entity) });
+    const repos = repositories(state);
+    repos.set(ProductionJob, { findOne: async () => state.job, save: async (j) => { Object.assign(state.job, j); return state.job; } });
+    repos.set(Order, { findOne: async () => state.order, save: async (o) => { Object.assign(state.order, o); return state.order; } });
+    repos.set(ProductionJobActivity, { save: async (a) => { state.activity.push(a); } });
+    repos.set(OrderStatusHistory, { save: async (h) => { state.history.push(h); } });
+    repos.set(Department, { findOne: async () => ({ id: 'dept-lf', code: 'large_format' }) });
+    return fn({ connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repos.get(entity) });
   } } };
   const notify = async () => {};
   const service = new OrderService(null, null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify }, null, null, null, null);
@@ -108,21 +135,30 @@ function jobFixture({ existingConsumption = false, rolls = [] } = {}) {
 }
 
 test('a job already carrying a consumption row is not drawn from again on a second convert entry', async () => {
-  const { service, state } = jobFixture({ existingConsumption: true });
+  const { service, state } = jobFixture({ existingConsumption: true, lines: [line('l3', 42, 50)], rolls: [roll('r3', 'l3', 42, 50)] });
   await service.updateProductionJob('job', { stage: 'convert' }, admin);
   assert.equal(state.job.stage, 'convert');
-  assert.equal(state.consumption.length, 1); // unchanged — no new row was added
+  assert.equal(state.consumption.length, 1);
+  assert.equal(state.rolls[0].remainingMetres, 50);
 });
 
-test('a roll exists for the service but none fits in stock: the activity note flags it instead of silently skipping', async () => {
-  const { service, state } = jobFixture({ rolls: [{ kind: 'roll', serviceCode: 'flexy-banner', name: 'Flexy 5ft', rollWidthMetres: 1.524, stockQuantity: 0 }] });
+test('entering convert draws the job from its roll', async () => {
+  const { service, state } = jobFixture({ lines: [line('l3', 42, 50)], rolls: [roll('r3', 'l3', 42, 50)] });
+  await service.updateProductionJob('job', { stage: 'convert' }, admin);
+  assert.equal(state.consumption.length, 1);
+  assert.equal(state.rolls[0].remainingMetres, 46.95);
+  assert.equal(state.activity[0].note, '');
+});
+
+test('a roll exists for the service but none fits: the activity note says what to do instead of silently skipping', async () => {
+  const { service, state } = jobFixture({ lines: [line('l3', 42, 0.1)], rolls: [roll('r3', 'l3', 42, 0.1, 'Roll 1')] });
   await service.updateProductionJob('job', { stage: 'convert' }, admin);
   assert.equal(state.consumption.length, 0);
-  assert.match(state.activity[0].note, /log material use manually/);
+  assert.match(state.activity[0].note, /Log material use manually/);
 });
 
 test('no roll material is configured for the service at all: no false flag is raised', async () => {
-  const { service, state } = jobFixture({ rolls: [] });
+  const { service, state } = jobFixture({ lines: [], rolls: [] });
   await service.updateProductionJob('job', { stage: 'convert' }, admin);
   assert.equal(state.activity[0].note, '');
 });

@@ -333,13 +333,7 @@ export class OrderService implements OnApplicationBootstrap {
       if(stageChanged&&job.stage==='convert'){
         const alreadyConsumed=await manager.getRepository(MaterialConsumption).existsBy({jobId:job.id});
         if(!alreadyConsumed){
-          const consumed=await computeRollConsumption(manager,job,actor.email);
-          if(!consumed){
-            // A roll exists for this service but none fit/had stock — flag the gap
-            // rather than letting it surface later as an unexplained physical-count shortfall.
-            const hasRollMaterial=await manager.getRepository(MaterialItem).existsBy({kind:'roll',serviceCode:job.serviceCode});
-            if(hasRollMaterial)rollConsumptionGapNote='No roll material had a fitting width in stock — log material use manually.';
-          }
+          rollConsumptionGapNote=(await computeRollConsumption(manager,job,actor.email)).note;
         }
       }
       await manager.getRepository(ProductionJobActivity).save({

@@ -1,10 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import { assertVersion, dedupeCommand, lockedFindOne } from './db';
 import { dateOnly } from './finance';
-import { AdjustMaterialStockDto, CreateMaterialItemDto, LogMaterialConsumptionDto, UpdateMaterialItemDto } from './dto';
-import { MaterialConsumption, MaterialItem, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
+import { AddMaterialRollsDto, AdjustMaterialStockDto, CountRollDto, CreateMaterialItemDto, LogMaterialConsumptionDto, UpdateMaterialItemDto } from './dto';
+import { MaterialConsumption, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
 import { AuthService } from './auth.service';
 import { canActOnJob } from '@vikipat/domain';
 
@@ -23,11 +23,90 @@ export class MaterialService {
     @InjectRepository(MaterialConsumption) private consumption: Repository<MaterialConsumption>,
     @InjectRepository(Product) private products: Repository<Product>,
     @InjectRepository(MaterialPhysicalCount) private counts: Repository<MaterialPhysicalCount>,
+    @InjectRepository(MaterialRoll) private rolls: Repository<MaterialRoll>,
   ) {}
 
   async list() {
     const all = await this.materials.find({ order: { name: 'ASC' } });
-    return all.map((item) => ({ ...item, lowStock: item.stockQuantity <= item.lowStockThreshold }));
+    const rolls = await this.rolls.find({ order: { createdAt: 'ASC' } });
+    return all.map((item) => this.view(item, rolls.filter((r) => r.materialItemId === item.id)));
+  }
+
+  /** A roll stock line with its rolls still in use, narrowest history last. */
+  private view(item: MaterialItem, rolls: MaterialRoll[]) {
+    const inUse = rolls.filter((r) => r.remainingMetres > 0);
+    return {
+      ...item,
+      lowStock: item.stockQuantity <= item.lowStockThreshold,
+      rollWidthInches: item.rollWidthMetres == null ? null : Math.round((item.rollWidthMetres / 0.0254) * 100) / 100,
+      rolls: item.kind === 'roll' ? inUse : [],
+      usedUpRolls: rolls.length - inUse.length,
+    };
+  }
+
+  private assertCountedPerRoll(item: MaterialItem) {
+    if (item.kind === 'roll') throw new BadRequestException('Roll stock is counted roll by roll. Add rolls, or count a roll.');
+  }
+
+  private async nextRollLabel(manager: EntityManager, itemId: string) {
+    return (await manager.getRepository(MaterialRoll).countBy({ materialItemId: itemId })) + 1;
+  }
+
+  /** Receives `count` new rolls of `lengthMetres` onto a roll stock line. */
+  private async receiveRolls(manager: EntityManager, item: MaterialItem, count: number, lengthMetres: number, actor: string) {
+    if (item.kind !== 'roll' || item.rollWidthMetres == null || !item.serviceCode) throw new BadRequestException('Rolls can only be added to a roll material with a width and print service.');
+    const repo = manager.getRepository(MaterialRoll);
+    const first = await this.nextRollLabel(manager, item.id);
+    const widthInches = Math.round((item.rollWidthMetres / 0.0254) * 100) / 100;
+    for (let i = 0; i < count; i++) {
+      await repo.save(repo.create({ materialItemId: item.id, serviceCode: item.serviceCode, widthInches, label: `Roll ${first + i}`, initialMetres: lengthMetres, remainingMetres: lengthMetres, receivedBy: actor }));
+    }
+    const previous = item.stockQuantity;
+    item.stockQuantity = Math.round((item.stockQuantity + count * lengthMetres) * 100) / 100;
+    item.version += 1;
+    await manager.getRepository(MaterialItem).save(item);
+    const stocks = manager.getRepository(MaterialStockActivity);
+    await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previous, newQuantity: item.stockQuantity, reason: `Received ${count} roll${count === 1 ? '' : 's'} of ${lengthMetres} m`, actorEmail: actor }));
+  }
+
+  async addRolls(id: string, dto: AddMaterialRollsDto, email: string) {
+    const item = await this.materials.manager.transaction(async (manager) => {
+      const found = await lockedFindOne(manager, MaterialItem, { id });
+      if (!found) throw new NotFoundException('Material item not found');
+      await this.receiveRolls(manager, found, dto.count, dto.lengthMetres, email);
+      return found;
+    });
+    await this.auth.audit(email, 'add_rolls', 'material_item', id, dto);
+    return this.view(item, await this.rolls.find({ where: { materialItemId: id }, order: { createdAt: 'ASC' } }));
+  }
+
+  /** Sets what is physically left on one roll and records the difference as a count. */
+  async countRoll(rollId: string, dto: CountRollDto, email: string) {
+    const item = await this.materials.manager.transaction(async (manager) => {
+      const roll = await lockedFindOne(manager, MaterialRoll, { id: rollId });
+      if (!roll) throw new NotFoundException('Roll not found');
+      const item = await lockedFindOne(manager, MaterialItem, { id: roll.materialItemId });
+      if (!item) throw new NotFoundException('Material item not found');
+      if (dto.remainingMetres > roll.initialMetres) throw new BadRequestException(`${roll.label} started at ${roll.initialMetres} m, so it cannot have more left than that.`);
+      const previousTotal = item.stockQuantity;
+      const measured = Math.round((previousTotal - roll.remainingMetres + dto.remainingMetres) * 100) / 100;
+      const counts = manager.getRepository(MaterialPhysicalCount);
+      await counts.save(counts.create({
+        targetKind: 'material_item', targetId: item.id, targetName: `${item.name} (${roll.label})`, measuredQuantity: measured, expectedQuantity: previousTotal,
+        accountedForPercent: previousTotal > 0 ? Math.round((measured / previousTotal) * 10000) / 100 : null,
+        toleranceAtRecordPercent: item.tolerancePercent, recordedBy: email, note: dto.note ?? null,
+      }));
+      roll.remainingMetres = dto.remainingMetres;
+      roll.version += 1;
+      await manager.getRepository(MaterialRoll).save(roll);
+      item.stockQuantity = measured;
+      item.version += 1;
+      await manager.getRepository(MaterialItem).save(item);
+      const stocks = manager.getRepository(MaterialStockActivity);
+      await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previousTotal, newQuantity: measured, reason: `Physical count (${roll.label})`, actorEmail: email }));
+      return item;
+    });
+    return this.view(item, await this.rolls.find({ where: { materialItemId: item.id }, order: { createdAt: 'ASC' } }));
   }
 
   async one(id: string) {
@@ -43,18 +122,23 @@ export class MaterialService {
   }
 
   async create(dto: CreateMaterialItemDto, email: string) {
-    const { rollWidthValue, rollWidthUnit, ...rest } = dto;
+    const { rollWidthValue, rollWidthUnit, rollCount, rollLengthMetres, ...rest } = dto;
     const entity = this.materials.create({ kind: 'count', rollWidthMetres: null, serviceCode: null, tolerancePercent: 90, ...rest });
     if (dto.kind === 'roll' && rollWidthValue !== undefined && rollWidthUnit) {
       entity.rollWidthMetres = this.rollWidthMetresFrom(rollWidthValue, rollWidthUnit);
     }
+    if (dto.kind === 'roll') entity.stockQuantity = 0;
     const item = await this.materials.save(entity);
+    if (dto.kind === 'roll' && rollCount) {
+      await this.materials.manager.transaction((manager) => this.receiveRolls(manager, item, rollCount, rollLengthMetres ?? 50, email));
+    }
     await this.auth.audit(email, 'create', 'material_item', item.id, { name: item.name });
     return item;
   }
 
   async update(id: string, dto: UpdateMaterialItemDto, email: string) {
     const item = await this.one(id);
+    if (dto.stockQuantity !== undefined) this.assertCountedPerRoll(item);
     const previousStock = item.stockQuantity;
     const { rollWidthValue, rollWidthUnit, ...rest } = dto;
     Object.assign(item, rest);
@@ -74,6 +158,7 @@ export class MaterialService {
       const run = async () => {
         const item = await lockedFindOne(manager, MaterialItem, { id });
         if (!item) throw new NotFoundException('Material item not found');
+        this.assertCountedPerRoll(item);
         if (!dto.delta) assertVersion(item.version, dto.expectedVersion);
         const previous = item.stockQuantity;
         const newQuantity = dto.delta ? previous + dto.stockQuantity : dto.stockQuantity;
@@ -107,13 +192,29 @@ export class MaterialService {
       if (!job) throw new NotFoundException('Production job not found');
       if (actor.role !== 'admin' && !canActOnJob(actor, job)) throw new ForbiddenException('This job belongs to another department');
       if (dto.quantity > item.stockQuantity) throw new BadRequestException(`Only ${item.stockQuantity} ${item.unit} of "${item.name}" left in stock`);
+      let rollId: string | null = null;
+      if (item.kind === 'roll') {
+        const candidates = (await manager.getRepository(MaterialRoll).find({ where: { materialItemId: item.id } })).filter((r) => r.remainingMetres > 0);
+        const roll = dto.rollId
+          ? candidates.find((r) => r.id === dto.rollId)
+          : candidates.filter((r) => r.remainingMetres >= dto.quantity).sort((a, b) => a.remainingMetres - b.remainingMetres)[0];
+        if (!roll) {
+          const longest = Math.max(0, ...candidates.map((r) => r.remainingMetres));
+          throw new BadRequestException(`No single roll of "${item.name}" has ${dto.quantity} m left. The longest has ${longest} m.`);
+        }
+        if (roll.remainingMetres < dto.quantity) throw new BadRequestException(`${roll.label} only has ${roll.remainingMetres} m left.`);
+        roll.remainingMetres = Math.round((roll.remainingMetres - dto.quantity) * 100) / 100;
+        roll.version += 1;
+        await manager.getRepository(MaterialRoll).save(roll);
+        rollId = roll.id;
+      }
       const previous = item.stockQuantity;
       item.stockQuantity -= dto.quantity;
       await manager.getRepository(MaterialItem).save(item);
       const stocks = manager.getRepository(MaterialStockActivity);
       await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previous, newQuantity: item.stockQuantity, reason: `Job ${job.jobNumber}`, actorEmail: actor.email }));
       const consumption = manager.getRepository(MaterialConsumption);
-      return consumption.save(consumption.create({ jobId, materialItemId: item.id, materialName: item.name, quantity: dto.quantity, unit: dto.unit, recordedBy: actor.email }));
+      return consumption.save(consumption.create({ jobId, materialItemId: item.id, rollId, materialName: item.name, quantity: dto.quantity, unit: dto.unit, recordedBy: actor.email }));
     });
   }
 
@@ -133,6 +234,7 @@ export class MaterialService {
           ? await lockedFindOne(manager, MaterialItem, { id: targetId })
           : await lockedFindOne(manager, Product, { id: targetId });
         if (!target) throw new NotFoundException(`${targetKind === 'material_item' ? 'Material item' : 'Product'} not found`);
+        if (targetKind === 'material_item') this.assertCountedPerRoll(target as MaterialItem);
         assertVersion(target.version, sync?.expectedVersion);
         const previousQuantity = targetKind === 'material_item' ? (target as MaterialItem).stockQuantity : (target as Product).stock;
 
