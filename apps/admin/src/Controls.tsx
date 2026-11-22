@@ -313,7 +313,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
             {shown.map((m) => (
               <div key={m.id} className={'grid-row clickable' + (selected?.id === m.id ? ' selected' : '')} onClick={() => setSelectedId(m.id)}>
                 <strong className="cell-strong">{m.name}</strong>
-                <span>{m.rollWidthInches ? `${m.rollWidthInches} in` : 'Not a roll'}</span>
+                <span className="roll-width-cell">{m.rollWidthInches ? <><span className="roll-thumb"><RollVisual id={m.id.replace(/\W/g, '')} code={m.serviceCode} name={m.name} widthInches={m.rollWidthInches} remaining={m.rolls.length ? Math.max(...m.rolls.map((r) => r.remainingMetres)) : 0} initial={50} label={m.name} mini /></span><b>{m.rollWidthInches} in</b></> : 'Not a roll'}</span>
                 <div className="stock-cell"><div className="stock-bar"><i style={{ width: `${Math.min(m.stockQuantity / capacity(m), 1) * 100}%`, background: m.lowStock ? '#B42318' : '#14703F' }} /></div><span className={m.lowStock ? 'bad-text' : ''}>{m.stockQuantity} {m.unit}{m.lowStock ? ', low' : ''}</span></div>
                 <span className="muted">{updated(m.updatedAt)}</span>
               </div>
@@ -336,7 +336,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
               <button className="button ghost" onClick={() => adjust(selected)}>Adjust stock</button>
             </> : <p className="muted">Count and restock roll by roll below.</p>}
           </aside>}
-          {selected?.kind === 'roll' && <RollShelf material={selected} onReceive={receiveRolls} onCount={countRoll} defaultLength={rules.find((r) => r.code === selected.serviceCode)?.rollLengthMetres || 50} />}
+          {selected?.kind === 'roll' && <RollShelf material={selected} onReceive={receiveRolls} onCount={countRoll} rule={rules.find((r) => r.code === selected.serviceCode)} />}
         </div>
       ) : (
         <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to track stock against production jobs." />
@@ -345,7 +345,8 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   );
 }
 
-function RollShelf({ material, onReceive, onCount, defaultLength }: { material: MaterialItem; onReceive: (m: MaterialItem, count: number, lengthMetres: number) => Promise<void>; onCount: (r: RollRecord) => void; defaultLength: number }) {
+function RollShelf({ material, onReceive, onCount, rule }: { material: MaterialItem; onReceive: (m: MaterialItem, count: number, lengthMetres: number) => Promise<void>; onCount: (r: RollRecord) => void; rule?: PricingRule }) {
+  const defaultLength = rule?.rollLengthMetres || 50;
   const [count, setCount] = useState('1');
   const [length, setLength] = useState(String(defaultLength));
   useEffect(() => { setLength(String(defaultLength)); }, [material.id, defaultLength]);
@@ -364,12 +365,17 @@ function RollShelf({ material, onReceive, onCount, defaultLength }: { material: 
         <div className="roll-cards">
           {material.rolls.map((roll) => {
             const percent = Math.round((roll.remainingMetres / roll.initialMetres) * 100);
+            const feet = rule?.rolls.find((r) => Math.abs(r.inches - roll.widthInches) < 0.5)?.feet;
+            const tone = percent <= 10 ? ' low' : percent <= 30 ? ' warn' : '';
             return (
-              <article key={roll.id} className={'roll-card' + (percent <= 10 ? ' low' : '')}>
-                <div className="roll3d"><RollVisual id={roll.id.replace(/\W/g, '')} seed={material.serviceCode || material.name} widthInches={roll.widthInches} remaining={roll.remainingMetres} initial={roll.initialMetres} label={roll.label} /></div>
-                <strong>{roll.label}</strong>
-                <span className="roll-left">{roll.remainingMetres} m left</span>
-                <span className="muted">of {roll.initialMetres} m · {percent}%</span>
+              <article key={roll.id} className={'roll-card' + tone}>
+                <div className="roll-stage"><RollVisual id={roll.id.replace(/\W/g, '')} code={material.serviceCode} name={material.name} widthInches={roll.widthInches} feet={feet} remaining={roll.remainingMetres} initial={roll.initialMetres} label={roll.label} /></div>
+                <div className="roll-meta">
+                  <strong>{roll.label}</strong>
+                  <span className="roll-left">{roll.remainingMetres} m <small>of {roll.initialMetres} m</small></span>
+                  <div className="roll-bar"><i style={{ width: `${Math.max(percent, 2)}%` }} /></div>
+                  <span className="muted">{percent >= 100 ? 'Full roll' : percent <= 10 ? `Nearly finished · ${percent}% left` : `${percent}% left`}</span>
+                </div>
                 <button className="button ghost" onClick={() => onCount(roll)}>Count</button>
               </article>
             );
