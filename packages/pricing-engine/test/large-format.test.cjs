@@ -94,37 +94,47 @@ test('rejects pesewa rounding for job prices', () => {
   }), /whole cedi/);
 });
 
-test('charges the width of 3 ft as 40 in, and not the height, when the material bills 40/3 inches per foot', () => {
-  const result = calculateLargeFormat(rule({ billedInchesPerFoot: 40 / 3 }), {
-    width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false,
-  });
-  assert.equal(result.billedWidthInches, 40);
+const flexy = [[3, 39], [4, 51], [5, 63], [6, 73], [7, 90], [8, 102], [10, 126]].map(([feet, inches]) => ({ feet, inches }));
+const sticker = [[3, 42], [4, 50], [5, 60]].map(([feet, inches]) => ({ feet, inches }));
+const calc = (r, width, unit = 'ft', height = 3) => calculateLargeFormat(r, { width, height, unit, quantity: 1, priceBook: 'walk_in', needsDesign: false });
+
+test('charges the roll width, not the entered width, when the material has rolls', () => {
+  const result = calc(rule({ rolls: sticker }), 3);
+  assert.equal(result.rollFeet, 3);
+  assert.equal(result.rollWidthInches, 42);
+  assert.equal(result.billedWidthInches, 42);
   assert.equal(result.billedHeightInches, 36);
-  assert.equal(result.totalAreaSqFt, Number(((40 * 36) / 144).toFixed(6)));
-  assert.equal(result.basePesewas, 2600);
+  assert.equal(result.totalAreaSqFt, Number(((42 * 36) / 144).toFixed(6)));
+  assert.equal(result.basePesewas, 2700);
 });
 
-test('the extra length scales with the width and applies to inch entries too', () => {
-  const r = rule({ billedInchesPerFoot: 40 / 3 });
-  const six = calculateLargeFormat(r, { width: 6, height: 1, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false });
-  assert.equal(six.billedWidthInches, 80);
-  assert.equal(six.billedHeightInches, 12);
-  const inches = calculateLargeFormat(r, { width: 36, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
-  assert.equal(inches.billedWidthInches, 40);
-  assert.equal(inches.billedHeightInches, 36);
-  assert.equal(inches.totalAreaSqFt, Number(((40 * 36) / 144).toFixed(6)));
+test('a width just over a nominal roll moves up to the next roll', () => {
+  const r = rule({ rolls: sticker });
+  assert.equal(calc(r, 3.01).rollWidthInches, 50);
+  assert.equal(calc(r, 36, 'in').rollWidthInches, 42);
+  assert.equal(calc(r, 37, 'in').rollWidthInches, 50);
+  assert.equal(calc(r, 5).rollWidthInches, 60);
+  assert.equal(calc(rule({ rolls: flexy }), 8.5).rollWidthInches, 126);
 });
 
-test('defaults to 12 inches per foot and keeps existing fingerprints', () => {
-  const input = { width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false };
-  const plain = calculateLargeFormat(rule(), input);
-  const explicit = calculateLargeFormat(rule({ billedInchesPerFoot: 12 }), input);
+test('the height is never rounded or rotated', () => {
+  const result = calc(rule({ rolls: flexy }), 2, 'ft', 8);
+  assert.equal(result.rollWidthInches, 39);
+  assert.equal(result.billedHeightInches, 96);
+});
+
+test('a width wider than the widest roll is refused', () => {
+  assert.throws(() => calc(rule({ rolls: flexy }), 10.5), (e) => e instanceof RangeError && /10 ft/.test(e.message));
+  assert.equal(calc(rule({ rolls: flexy }), 10).rollWidthInches, 126);
+});
+
+test('a material without rolls is charged as entered and keeps its fingerprint', () => {
+  const plain = calc(rule(), 3);
+  assert.equal(plain.rollWidthInches, null);
   assert.equal(plain.totalAreaSqFt, 9);
-  assert.equal(plain.fingerprint, explicit.fingerprint);
-  assert.equal(plain.billedWidthInches, 36);
+  assert.equal(plain.fingerprint, calc(rule({ rolls: [] }), 3).fingerprint);
 });
 
-test('rejects a billed length that is not a positive number', () => {
-  const input = { width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false };
-  assert.throws(() => calculateLargeFormat(rule({ billedInchesPerFoot: 0 }), input), RangeError);
+test('rejects roll widths that are not positive numbers', () => {
+  assert.throws(() => calc(rule({ rolls: [{ feet: 3, inches: 0 }] }), 3), RangeError);
 });

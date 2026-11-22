@@ -15,8 +15,8 @@ export interface PrintMaterial {
   imageUrl?: string;
   ratePesewasPerSqFt: number;
   designMinimumPesewas: number;
-  /** Inches charged per foot of width; 12 unless the material is billed longer than it measures. */
-  billedInchesPerFoot?: number;
+  /** Roll widths the material comes in. Priced at the roll's real width; not shown to customers. */
+  rolls?: { feet: number; inches: number }[];
   /** False for stock sold in set sizes only; then `fixedSizes` lists them. */
   allowCustomSize?: boolean;
   fixedSizes?: MaterialSize[];

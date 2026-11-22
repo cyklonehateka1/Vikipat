@@ -6,6 +6,7 @@ import { CreateServiceRuleDto, SavePricingDraftDto, TestPricingDraftDto, UpdateP
 import { AuditLog, PricingRuleDraft, ServicePriceRule, ServicePriceRuleVersion } from './entities';
 import { CANONICAL_MATERIALS } from './pricing-material-seed';
 import { PHOTOPAPER_SIZES, parseFixedSizes } from './material-sizes';
+import { DEFAULT_ROLLS, parseRolls, sortedRolls } from './roll-sizes';
 
 @Injectable()
 export class PricingAdminService implements OnApplicationBootstrap {
@@ -19,6 +20,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
   async onApplicationBootstrap() {
     await this.seedCanonicalMaterials();
     await this.seedSizeLimitExample();
+    await this.seedDefaultRolls();
     await this.normaliseToWholeCedis();
     const rules = await this.rules.find();
     for (const rule of rules) {
@@ -80,6 +82,15 @@ export class PricingAdminService implements OnApplicationBootstrap {
     await audit.save({ action: 'seed_size_limits', entity: 'pricing_rule', entityId: photopaper?.id ?? '', actorEmail: 'system:seed', details: JSON.stringify({ code: 'photopaper' }) });
   }
 
+  /** The shop's standard roll widths, applied once to materials that have none set. */
+  private async seedDefaultRolls() {
+    for (const [code, preset] of Object.entries(DEFAULT_ROLLS)) {
+      const rule = await this.rules.findOneBy({ code });
+      if (!rule || parseRolls(rule.rolls).length) continue;
+      await this.rules.save(Object.assign(rule, { rolls: JSON.stringify(preset.rolls), rollLengthMetres: preset.lengthMetres }));
+    }
+  }
+
   /** Public, customer-facing material list: active rules only, no internal price books. */
   async publicMaterials() {
     const rules = await this.rules.find({ where: { active: true }, order: { sortOrder: 'ASC', name: 'ASC' } });
@@ -94,7 +105,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       imageUrl: rule.imageUrl || undefined,
       ratePesewasPerSqFt: rule.onlineRatePesewas,
       designMinimumPesewas: rule.designMinimumPesewas,
-      billedInchesPerFoot: rule.billedInchesPerFoot ?? 12,
+      rolls: parseRolls(rule.rolls),
       allowCustomSize: rule.allowCustomSize !== false,
       fixedSizes: parseFixedSizes(rule.fixedSizes),
     }));
@@ -122,7 +133,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       employeeRatePesewas: dto.employeeRatePesewas, marketerRatePesewas: dto.marketerRatePesewas,
       walkInRatePesewas: dto.walkInRatePesewas, onlineRatePesewas: dto.onlineRatePesewas,
       designMinimumPesewas: dto.designMinimumPesewas, roundingMode: dto.roundingMode,
-      billedInchesPerFoot: dto.billedInchesPerFoot ?? 12,
+      rolls: JSON.stringify(sortedRolls(dto.rolls ?? [])), rollLengthMetres: dto.rollLengthMetres ?? 50,
       active: true, category: 'finish',
     }));
     await this.versions.save(this.versions.create(this.versionSnapshot(rule, email)));
@@ -138,7 +149,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
     const rules = await this.rules.find({ order: { name: 'ASC' } });
     const openDrafts = await this.drafts.find({ where: { status: 'draft' } });
     const byRule = new Map(openDrafts.map((draft) => [draft.ruleId, draft]));
-    return rules.map((rule) => ({ ...rule, fixedSizes: parseFixedSizes(rule.fixedSizes), draft: byRule.get(rule.id) ?? null }));
+    return rules.map((rule) => ({ ...rule, fixedSizes: parseFixedSizes(rule.fixedSizes), rolls: parseRolls(rule.rolls), draft: this.draftView(byRule.get(rule.id)) }));
   }
 
   async history(ruleId: string) {
@@ -149,21 +160,28 @@ export class PricingAdminService implements OnApplicationBootstrap {
   async saveDraft(ruleId: string, dto: SavePricingDraftDto, actor: string) {
     const rule = await this.rule(ruleId);
     let draft = await this.drafts.findOneBy({ ruleId, status: 'draft' });
+    const { rolls, ...rates } = dto;
+    const stored = { ...rates, rolls: JSON.stringify(sortedRolls(rolls)) };
     if (!draft) draft = this.drafts.create({
       ruleId, code: rule.code, name: rule.name, material: rule.material, calculator: rule.calculator,
-      baseVersion: rule.version, createdBy: actor, updatedBy: actor, status: 'draft', ...dto,
+      baseVersion: rule.version, createdBy: actor, updatedBy: actor, status: 'draft', ...stored,
     });
-    else Object.assign(draft, dto, { updatedBy: actor });
+    else Object.assign(draft, stored, { updatedBy: actor });
     const saved = await this.drafts.save(draft);
     await this.audit(actor, 'save_draft', 'pricing_rule', ruleId, { draftId: saved.id, baseVersion: saved.baseVersion, changeNote: dto.changeNote });
-    return saved;
+    return this.draftView(saved);
   }
 
   async testDraft(id: string, input: TestPricingDraftDto) {
     const draft = await this.draft(id);
-    return calculateLargeFormat(this.engineRule(draft, draft.baseVersion + 1), {
-      ...input, needsDesign: Boolean(input.needsDesign),
-    });
+    try {
+      return calculateLargeFormat(this.engineRule(draft, draft.baseVersion + 1), {
+        ...input, needsDesign: Boolean(input.needsDesign),
+      });
+    } catch (error) {
+      if (error instanceof RangeError) throw new BadRequestException(error.message);
+      throw error;
+    }
   }
 
   async publish(id: string, actor: string) {
@@ -184,7 +202,8 @@ export class PricingAdminService implements OnApplicationBootstrap {
         onlineRatePesewas: draft.onlineRatePesewas,
         designMinimumPesewas: draft.designMinimumPesewas,
         roundingMode: draft.roundingMode,
-        billedInchesPerFoot: draft.billedInchesPerFoot,
+        rolls: draft.rolls,
+        rollLengthMetres: draft.rollLengthMetres,
         version: rule.version + 1,
       });
       const savedRule = await ruleRepo.save(rule);
@@ -197,6 +216,10 @@ export class PricingAdminService implements OnApplicationBootstrap {
       }));
       return savedRule;
     });
+  }
+
+  private draftView(draft: PricingRuleDraft | undefined) {
+    return draft ? { ...draft, rolls: parseRolls(draft.rolls) } : null;
   }
 
   private async rule(id: string) {
@@ -217,7 +240,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       ratesPesewasPerSqFt: { online: source.onlineRatePesewas, walk_in: source.walkInRatePesewas, marketer: source.marketerRatePesewas, employee: source.employeeRatePesewas },
       designMinimumPesewas: source.designMinimumPesewas,
       roundingMode: source.roundingMode as 'nearest_cedi'|'up_to_cedi', roundingStage: 'line' as const,
-      billedInchesPerFoot: source.billedInchesPerFoot,
+      rolls: parseRolls(source.rolls),
     };
   }
 
@@ -227,7 +250,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       version: rule.version, employeeRatePesewas: rule.employeeRatePesewas, marketerRatePesewas: rule.marketerRatePesewas,
       walkInRatePesewas: rule.walkInRatePesewas, onlineRatePesewas: rule.onlineRatePesewas,
       designMinimumPesewas: rule.designMinimumPesewas, roundingMode: rule.roundingMode,
-      billedInchesPerFoot: rule.billedInchesPerFoot, publishedBy: actor,
+      rolls: rule.rolls, rollLengthMetres: rule.rollLengthMetres, publishedBy: actor,
     };
   }
 

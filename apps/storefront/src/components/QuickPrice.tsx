@@ -10,6 +10,7 @@ import { computeLocalEstimate, fetchServerEstimate } from '../lib/calculator';
 import { cedis, cedisFromPesewas, greetingLink } from '../lib/format';
 import { parseDimension } from '../lib/printSteps';
 import { isListedSize, lockedSizes } from '../lib/materialSizes';
+import { isTooWide, widestFeet } from '../lib/rolls';
 import { useMaterials } from '../lib/useMaterials';
 import '../styles/pages/quickprice.css';
 
@@ -215,7 +216,8 @@ export function QuickPrice() {
 
   // Rounding to the nearest cedi means one tiny sticker can come to GH₵0.
   const tooSmall = Boolean(calculated && estimate && validSize && estimate.basePesewas === 0);
-  const showPrice = Boolean(calculated && estimate && validSize && !tooSmall);
+  const tooWide = validSize && isTooWide(material, width, unit);
+  const showPrice = Boolean(calculated && estimate && validSize && !tooSmall && !tooWide);
   const canContinue = Boolean(showPrice && material);
   const total = estimate ? estimate.totalPesewas : 0;
   const printShare = estimate && total > 0 ? Math.round((estimate.basePesewas / total) * 100) : 100;
@@ -456,6 +458,8 @@ export function QuickPrice() {
                       ? 'Enter a size to see the price'
                       : !calculated
                         ? 'Set it up, then tap Calculate price'
+                        : tooWide
+                        ? `The widest we print is ${widestFeet(material)} ft. Please contact us for wider.`
                         : tooSmall
                         ? 'Too small to print on its own. Add more pieces.'
                         : qty > 1 && estimate

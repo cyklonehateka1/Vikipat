@@ -25,8 +25,8 @@ export class ServicePriceRule {
   @Column('integer',{ default: 1 }) version!: number;
   @Column('integer',{ default: 10000 }) designMinimumPesewas!: number;
   @Column({ default: 'nearest_cedi' }) roundingMode!: 'nearest_cedi'|'up_to_cedi';
-  /** Inches charged per foot; 12 is exact, more is for thick materials. */
-  @Column('float',{ default: 12 }) billedInchesPerFoot!: number;
+  @Column({ type: 'text', default: '[]' }) rolls!: string; // JSON RollWidth[], see roll-sizes.ts
+  @Column('float',{ default: 50 }) rollLengthMetres!: number;
   @Column({ default: true }) active!: boolean;
   @Column({ default: 'finish' }) category!: 'banner'|'sticker'|'board'|'fabric'|'finish';
   @Column({ type: 'text', default: '' }) description!: string;
@@ -56,7 +56,8 @@ export class ServicePriceRuleVersion {
   @Column('integer') onlineRatePesewas!: number;
   @Column('integer') designMinimumPesewas!: number;
   @Column() roundingMode!: string;
-  @Column('float',{ default: 12 }) billedInchesPerFoot!: number;
+  @Column({ type: 'text', default: '[]' }) rolls!: string; // JSON RollWidth[], see roll-sizes.ts
+  @Column('float',{ default: 50 }) rollLengthMetres!: number;
   @Column() publishedBy!: string;
   @CreateDateColumn() publishedAt!: Date;
 }
@@ -76,7 +77,8 @@ export class PricingRuleDraft {
   @Column('integer') onlineRatePesewas!: number;
   @Column('integer') designMinimumPesewas!: number;
   @Column({ default: 'nearest_cedi' }) roundingMode!: string;
-  @Column('float',{ default: 12 }) billedInchesPerFoot!: number;
+  @Column({ type: 'text', default: '[]' }) rolls!: string; // JSON RollWidth[], see roll-sizes.ts
+  @Column('float',{ default: 50 }) rollLengthMetres!: number;
   @Column({ default: 'draft' }) status!: 'draft'|'published'|'superseded';
   @Column() createdBy!: string;
   @Column() updatedBy!: string;

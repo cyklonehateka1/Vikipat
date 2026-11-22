@@ -1,5 +1,6 @@
 import { CalculatedEstimate, DimensionUnit, PrintMaterial } from "../types/pricing";
 import { API_BASE } from "./api";
+import { chargedWidth } from "./rolls";
 
 export function computeLocalEstimate(
   material: PrintMaterial,
@@ -11,9 +12,9 @@ export function computeLocalEstimate(
 ): CalculatedEstimate {
   const ratePesewas = material.ratePesewasPerSqFt;
 
-  const stretch = (material.billedInchesPerFoot ?? 12) / 12;
+  const billedWidth = chargedWidth(material, width, unit);
   const areaPerPieceSqFt =
-    (unit === "in" ? (width * height) / 144 : width * height) * stretch;
+    unit === "in" ? (billedWidth * height) / 144 : billedWidth * height;
   const totalAreaSqFt = areaPerPieceSqFt * quantity;
 
   // Raw base in pesewas

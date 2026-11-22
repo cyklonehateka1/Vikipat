@@ -1,6 +1,7 @@
 import { releaseProductionJobs } from './production-release';
 import { computeRollConsumption } from './roll-consumption';
 import { allowedProductionStages, canLeaveProduceStage, permittedProductionStages, type DepartmentCode } from './production-workflow';
+import { parseRolls } from './roll-sizes';
 import { assertVersion, dedupeCommand, lockedFindOne } from './db';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnApplicationBootstrap, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -39,19 +40,22 @@ export class OrderService implements OnApplicationBootstrap {
     const rule=await this.rules.findOneBy({code:dto.serviceCode,active:true}); if(!rule)throw new NotFoundException('Service is unavailable');
     // Materials sold in set sizes only accept one of their listed sizes.
     if(rule.allowCustomSize===false){const sizes=parseFixedSizes(rule.fixedSizes);if(!matchesFixedSize(sizes,dto.width,dto.height,dto.unit))throw new BadRequestException(`${rule.name} only comes in these sizes: ${sizes.map(s=>`${s.label} (${s.width} × ${s.height} ${s.unit})`).join(', ')}.`);}
-    const quote=calculateLargeFormat({
-      serviceCode:rule.code,
-      serviceName:rule.name,
-      version:rule.version,
-      ratesPesewasPerSqFt:{online:rule.onlineRatePesewas,walk_in:rule.walkInRatePesewas,marketer:rule.marketerRatePesewas,employee:rule.employeeRatePesewas},
-      designMinimumPesewas:rule.designMinimumPesewas,
-      roundingMode:rule.roundingMode,
-      roundingStage:'line',
-      billedInchesPerFoot:rule.billedInchesPerFoot,
-    },{
-      width:dto.width,height:dto.height,unit:dto.unit,quantity:dto.quantity,priceBook:context.priceBook,needsDesign:Boolean(dto.needsDesign),
-      confirmedDesignFeePesewas:context.allowConfirmedDesignFee?dto.designFeePesewas:undefined,
-    });
+    let quote;
+    try{
+      quote=calculateLargeFormat({
+        serviceCode:rule.code,
+        serviceName:rule.name,
+        version:rule.version,
+        ratesPesewasPerSqFt:{online:rule.onlineRatePesewas,walk_in:rule.walkInRatePesewas,marketer:rule.marketerRatePesewas,employee:rule.employeeRatePesewas},
+        designMinimumPesewas:rule.designMinimumPesewas,
+        roundingMode:rule.roundingMode,
+        roundingStage:'line',
+        rolls:parseRolls(rule.rolls),
+      },{
+        width:dto.width,height:dto.height,unit:dto.unit,quantity:dto.quantity,priceBook:context.priceBook,needsDesign:Boolean(dto.needsDesign),
+        confirmedDesignFeePesewas:context.allowConfirmedDesignFee?dto.designFeePesewas:undefined,
+      });
+    }catch(error){if(error instanceof RangeError)throw new BadRequestException(error.message);throw error}
     return {...quote,name:quote.serviceName,areaSqFt:quote.areaPerPieceSqFt,ratePesewas:quote.ratePesewasPerSqFt,roundingPolicy:quote.roundingMode,designMessage:quote.requiresReview?'Design starts from GH₵100. Final fee is confirmed after review.':null};
   }
   async createPublicEstimate(dto:LargeFormatEstimateDto){
@@ -125,7 +129,7 @@ export class OrderService implements OnApplicationBootstrap {
           await this.assertEstimateMatches(line,quote);
           if(quote.requiresReview)requiresReview=true;
           subtotalPesewas+=quote.basePesewas; designFeePesewas+=quote.designFeePesewas;
-          lines.push({kind:'large_format',productId:'',serviceCode:quote.serviceCode,name:quote.name,quantity:quote.quantity,unitPricePesewas:Math.round(quote.basePesewas/quote.quantity),totalPesewas:quote.totalPesewas,specification:JSON.stringify({estimateId:line.estimateId||'',width:quote.width,height:quote.height,unit:quote.unit,areaSqFt:quote.areaSqFt,totalAreaSqFt:quote.totalAreaSqFt,ratePesewas:quote.ratePesewas,priceBook:quote.priceBook,ruleVersion:quote.ruleVersion,fingerprint:quote.fingerprint,needsDesign:Boolean(line.needsDesign),roundingPolicy:quote.roundingPolicy,artworkOption:dto.artworkOption||'',artworkUrl:line.artworkUrl||dto.artworkUrl||'',artworkName:line.artworkName||dto.artworkName||'',artworkLink:dto.artworkLink||'',fulfilmentMethod:dto.fulfilmentMethod||'',deliveryAddress:dto.deliveryAddress||'',deliveryLandmark:dto.deliveryLandmark||''})});
+          lines.push({kind:'large_format',productId:'',serviceCode:quote.serviceCode,name:quote.name,quantity:quote.quantity,unitPricePesewas:Math.round(quote.basePesewas/quote.quantity),totalPesewas:quote.totalPesewas,specification:JSON.stringify({estimateId:line.estimateId||'',width:quote.width,height:quote.height,unit:quote.unit,areaSqFt:quote.areaSqFt,totalAreaSqFt:quote.totalAreaSqFt,rollFeet:quote.rollFeet,rollWidthInches:quote.rollWidthInches,ratePesewas:quote.ratePesewas,priceBook:quote.priceBook,ruleVersion:quote.ruleVersion,fingerprint:quote.fingerprint,needsDesign:Boolean(line.needsDesign),roundingPolicy:quote.roundingPolicy,artworkOption:dto.artworkOption||'',artworkUrl:line.artworkUrl||dto.artworkUrl||'',artworkName:line.artworkName||dto.artworkName||'',artworkLink:dto.artworkLink||'',fulfilmentMethod:dto.fulfilmentMethod||'',deliveryAddress:dto.deliveryAddress||'',deliveryLandmark:dto.deliveryLandmark||''})});
         }
       }
       const totalPesewas=subtotalPesewas+designFeePesewas+(dto.deliveryFeePesewas||0);

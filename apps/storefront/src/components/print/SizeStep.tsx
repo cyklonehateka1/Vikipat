@@ -1,6 +1,7 @@
 import { AlertCircle } from 'lucide-react';
 import { Outcome } from '../../outcomes';
 import { lockedSizes } from '../../lib/materialSizes';
+import { widestFeet } from '../../lib/rolls';
 import { PrintMaterial } from '../../types/pricing';
 import { Stepper } from '../Primitives';
 import { SizePreview } from './SizePreview';
@@ -18,6 +19,7 @@ export function SizeStep({
   height,
   areaPerPiece,
   tooSmall,
+  tooWide,
   onChangeMaterial,
 }: {
   outcome?: Outcome;
@@ -30,6 +32,7 @@ export function SizeStep({
   height: number | null;
   areaPerPiece: number | null;
   tooSmall: boolean;
+  tooWide: boolean;
   onChangeMaterial: () => void;
 }) {
   // Stock sold in set sizes only shows its own sizes, with no custom option.
@@ -192,6 +195,11 @@ export function SizeStep({
           onSet={(value) => setQty(Math.min(10000, value))}
         />
       </div>
+      {tooWide && (
+        <p className="field-hint print-too-small" role="status">
+          The widest we print {material?.name ?? 'this material'} is {widestFeet(material)} ft. For anything wider, please contact us.
+        </p>
+      )}
       {tooSmall && (
         <p className="field-hint print-too-small" role="status">
           At this size one piece rounds to GH₵0. Add more pieces to get a price.

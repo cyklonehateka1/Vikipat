@@ -12,6 +12,7 @@ import { computeLocalEstimate, fetchServerEstimate } from '../../lib/calculator'
 import { cedisFromPesewas, greetingLink } from '../../lib/format';
 import { parseDimension, PrintStep, resolveStep } from '../../lib/printSteps';
 import { isListedSize, lockedSizes } from '../../lib/materialSizes';
+import { chargedWidth, isTooWide } from '../../lib/rolls';
 import { useMaterials } from '../../lib/useMaterials';
 import { useTitle } from '../../lib/useTitle';
 import { site } from '../../site';
@@ -153,10 +154,11 @@ export function PrintFlow() {
   const width = parseDimension(size.widthText);
   const height = parseDimension(size.heightText);
   const validSize = width !== null && height !== null;
-  const stretch = (material?.billedInchesPerFoot ?? 12) / 12;
+  const billedWidth = validSize ? chargedWidth(material, width, size.unit) : 0;
   const areaPerPiece = validSize
-    ? Math.round((size.unit === 'in' ? (width * height) / 144 : width * height) * stretch * 100) / 100
+    ? Math.round((size.unit === 'in' ? (billedWidth * height) / 144 : billedWidth * height) * 100) / 100
     : null;
+  const tooWide = isTooWide(material, width, size.unit);
   const needsDesign = artwork.option === 'design_service';
 
   // Price locally at once, then confirm with the server a moment later. The
@@ -308,6 +310,7 @@ export function PrintFlow() {
   let note = '';
   if (!validSize) note = 'Enter a valid size to see the price';
   else if (!calculated) note = 'Tap Calculate price';
+  else if (tooWide) note = 'Wider than we can print';
   else if (tooSmall) note = 'Too small to print on its own. Add more pieces';
   else if (pricing || !estimate) note = 'Checking the price';
   else {
@@ -346,7 +349,7 @@ export function PrintFlow() {
       <button
         type="button"
         className="btn print-next"
-        disabled={!validSize || !material || loading || tooSmall}
+        disabled={!validSize || !material || loading || tooSmall || tooWide}
         onClick={() => {
           setSizeConfirmed(true);
           goStep('artwork');
@@ -359,7 +362,7 @@ export function PrintFlow() {
       <button
         type="button"
         className="btn print-next"
-        disabled={!artworkReady || pricing || !estimate || uploading || tooSmall}
+        disabled={!artworkReady || pricing || !estimate || uploading || tooSmall || tooWide}
         onClick={addToCart}
       >
         <Plus aria-hidden="true" />
@@ -448,6 +451,7 @@ export function PrintFlow() {
             height={height}
             areaPerPiece={areaPerPiece}
             tooSmall={tooSmall}
+            tooWide={tooWide}
             onChangeMaterial={() => setSheet('size-material')}
           />
         ) : (

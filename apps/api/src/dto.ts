@@ -185,6 +185,11 @@ export class LogMaterialConsumptionDto {
   @IsString() @Length(1,20) unit!:string;
 }
 
+export class RollWidthDto {
+  @IsNumber() @Min(0.5) @Max(50) feet!: number;
+  @IsNumber() @Min(1) @Max(1000) inches!: number;
+}
+
 export class SavePricingDraftDto {
   @IsInt() @Min(0) @Max(100000000) employeeRatePesewas!: number;
   @IsInt() @Min(0) @Max(100000000) marketerRatePesewas!: number;
@@ -192,7 +197,8 @@ export class SavePricingDraftDto {
   @IsInt() @Min(0) @Max(100000000) onlineRatePesewas!: number;
   @IsInt() @Min(10000) @Max(100000000) designMinimumPesewas!: number;
   @IsIn(['nearest_cedi','up_to_cedi']) roundingMode!: 'nearest_cedi'|'up_to_cedi';
-  @IsNumber() @Min(1) @Max(24) billedInchesPerFoot!: number;
+  @ValidateNested({ each: true }) @Type(() => RollWidthDto) @ArrayMaxSize(20) rolls!: RollWidthDto[];
+  @IsNumber() @Min(1) @Max(1000) rollLengthMetres!: number;
   @IsString() @Length(3,300) changeNote!: string;
 }
 
@@ -205,7 +211,8 @@ export class CreateServiceRuleDto {
   @IsInt() @Min(0) @Max(100000000) onlineRatePesewas!: number;
   @IsInt() @Min(10000) @Max(100000000) designMinimumPesewas!: number;
   @IsIn(['nearest_cedi','up_to_cedi']) roundingMode!: 'nearest_cedi'|'up_to_cedi';
-  @IsOptional() @IsNumber() @Min(1) @Max(24) billedInchesPerFoot?: number;
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => RollWidthDto) @ArrayMaxSize(20) rolls?: RollWidthDto[];
+  @IsOptional() @IsNumber() @Min(1) @Max(1000) rollLengthMetres?: number;
 }
 
 export class MaterialSizeDto {

@@ -5,6 +5,12 @@ import type { DimensionUnit, EstimateDisposition, PriceBookCode } from '@vikipat
 export type RoundingMode = 'nearest_cedi' | 'up_to_cedi';
 export type RoundingStage = 'line';
 
+/** A roll sold as `feet` wide that actually measures `inches`; the job is charged at the measured width. */
+export interface RollWidth {
+  feet: number;
+  inches: number;
+}
+
 export interface AreaRateBook {
   online: number;
   walk_in: number;
@@ -20,8 +26,8 @@ export interface LargeFormatRule {
   designMinimumPesewas: number;
   roundingMode: RoundingMode;
   roundingStage: RoundingStage;
-  /** Inches charged for each foot of width. 12 unless the material is thick enough to need extra. */
-  billedInchesPerFoot?: number;
+  /** Rolls the material comes in. A job is cut from the narrowest roll whose nominal width fits it. */
+  rolls?: RollWidth[];
 }
 
 export interface LargeFormatInput {
@@ -44,6 +50,9 @@ export interface LargeFormatEstimate {
   height: number;
   unit: DimensionUnit;
   quantity: number;
+  /** The roll the job is cut from, or null for a material without rolls. */
+  rollFeet: number | null;
+  rollWidthInches: number | null;
   billedWidthInches: number;
   billedHeightInches: number;
   areaPerPieceSqFt: number;
@@ -60,7 +69,13 @@ export interface LargeFormatEstimate {
   fingerprint: string;
 }
 
-export const STANDARD_INCHES_PER_FOOT = 12;
+const INCHES_PER_FOOT = 12;
+// Float noise from feet-to-inches conversion must not push a 3 ft job off a 3 ft roll.
+const WIDTH_EPSILON = 1e-6;
+
+/** The narrowest roll that fits, or null when the job is wider than every roll. */
+export const pickRoll = (rolls: RollWidth[], widthFeet: number): RollWidth | null =>
+  [...rolls].sort((a, b) => a.feet - b.feet).find((roll) => roll.feet >= widthFeet - WIDTH_EPSILON) ?? null;
 
 const normalizeNumber = (value: number): number => Number(value.toFixed(6));
 
@@ -72,9 +87,7 @@ const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
   if (!Number.isInteger(rule.version) || rule.version < 1) throw new RangeError('Rule version must be a positive integer');
   if (!Number.isFinite(input.width) || input.width <= 0) throw new RangeError('Width must be greater than zero');
   if (!Number.isFinite(input.height) || input.height <= 0) throw new RangeError('Height must be greater than zero');
-  if (rule.billedInchesPerFoot !== undefined && (!Number.isFinite(rule.billedInchesPerFoot) || rule.billedInchesPerFoot < 1 || rule.billedInchesPerFoot > 24)) {
-    throw new RangeError('Billed inches per foot must be between 1 and 24');
-  }
+  if (rule.rolls?.some((roll) => !(roll.feet > 0) || !(roll.inches > 0))) throw new RangeError('Roll widths must be positive numbers');
   if (!Number.isSafeInteger(input.quantity) || input.quantity < 1) throw new RangeError('Quantity must be a positive integer');
   const rate = rule.ratesPesewasPerSqFt[input.priceBook];
   if (!Number.isSafeInteger(rate) || rate < 0) throw new RangeError('Rate must be a non-negative integer number of pesewas');
@@ -90,11 +103,12 @@ const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
 
 export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput): LargeFormatEstimate => {
   validate(rule, input);
-  const billedInchesPerFoot = rule.billedInchesPerFoot ?? STANDARD_INCHES_PER_FOOT;
-  const toInches = input.unit === 'in' ? 1 : STANDARD_INCHES_PER_FOOT;
-  // Only the width carries the extra length; it grows and shrinks with the width.
-  const stretch = billedInchesPerFoot / STANDARD_INCHES_PER_FOOT;
-  const billedWidthInches = input.width * toInches * stretch;
+  const toInches = input.unit === 'in' ? 1 : INCHES_PER_FOOT;
+  const enteredWidthInches = input.width * toInches;
+  const rolls = rule.rolls ?? [];
+  const roll = rolls.length ? pickRoll(rolls, enteredWidthInches / INCHES_PER_FOOT) : null;
+  if (rolls.length && !roll) throw new RangeError(`Width is more than the widest roll (${Math.max(...rolls.map((r) => r.feet))} ft)`);
+  const billedWidthInches = roll?.inches ?? enteredWidthInches;
   const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;
@@ -121,7 +135,7 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
     confirmedDesignFeePesewas: input.confirmedDesignFeePesewas ?? null,
     roundingMode: rule.roundingMode,
     roundingStage: rule.roundingStage,
-    ...(billedInchesPerFoot !== STANDARD_INCHES_PER_FOOT ? { billedInchesPerFoot: normalizeNumber(billedInchesPerFoot) } : {}),
+    ...(roll ? { rollFeet: roll.feet, rollWidthInches: roll.inches } : {}),
   };
 
   return {
@@ -134,6 +148,8 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
     height: input.height,
     unit: input.unit,
     quantity: input.quantity,
+    rollFeet: roll?.feet ?? null,
+    rollWidthInches: roll?.inches ?? null,
     billedWidthInches: normalizeNumber(billedWidthInches),
     billedHeightInches: normalizeNumber(billedHeightInches),
     areaPerPieceSqFt: normalizeNumber(areaPerPieceSqFt),
