@@ -46,3 +46,24 @@ test('the standard roll lists match the shop sizes', () => {
   assert.deepEqual(DEFAULT_ROLLS['sav-sticker'].rolls.map((r) => r.inches), [42, 50, 60]);
   assert.equal(DEFAULT_ROLLS['photopaper'].lengthMetres, 30);
 });
+
+test('seeding standard rolls also fills an open draft so publishing it cannot wipe them', async () => {
+  const { PricingAdminService } = require('../dist/pricing-admin.service');
+  const saved = [];
+  const rules = { findOneBy: async ({ code }) => (code === 'sav-sticker' ? { id: 'r1', code, rolls: '[]' } : null), save: async (r) => { saved.push(['rule', r]); return r; } };
+  const drafts = { findOneBy: async () => ({ id: 'd1', ruleId: 'r1', rolls: '[]' }), save: async (d) => { saved.push(['draft', d]); return d; } };
+  const service = new PricingAdminService(rules, drafts, null, null);
+  await service.seedDefaultRolls();
+  const draft = saved.find(([kind]) => kind === 'draft')[1];
+  assert.deepEqual(JSON.parse(draft.rolls).map((r) => r.inches), [42, 50, 60]);
+  assert.equal(JSON.parse(saved.find(([kind]) => kind === 'rule')[1].rolls).length, 3);
+});
+
+test('a rule that already has rolls is left alone', async () => {
+  const { PricingAdminService } = require('../dist/pricing-admin.service');
+  const saved = [];
+  const rules = { findOneBy: async ({ code }) => ({ id: 'r1', code, rolls: JSON.stringify([{ feet: 3, inches: 40 }]) }), save: async (r) => { saved.push(r); return r; } };
+  const service = new PricingAdminService(rules, { findOneBy: async () => null, save: async (d) => d }, null, null);
+  await service.seedDefaultRolls();
+  assert.equal(saved.length, 0);
+});

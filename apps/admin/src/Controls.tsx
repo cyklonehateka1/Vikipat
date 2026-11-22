@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, ShieldAlert } from 'lucide-react';
+import { RollVisual } from './RollVisual';
 import { api } from './api';
 import { recordMaterialCount as recordVersionedCount, setMaterialStock } from './versionedActions';
 import { Empty, money, when } from './main';
@@ -12,11 +13,13 @@ const TAB_LABEL: Record<Tab, string> = { flags: 'Flags', reconciliation: 'Reconc
 
 type MaterialItem = { version?: number;
   id: string; name: string; unit: string; stockQuantity: number; lowStockThreshold: number; lowStock: boolean;
-  kind: 'roll' | 'count'; rollWidthMetres: number | null; serviceCode: string | null;
+  kind: 'roll' | 'count'; rollWidthMetres: number | null; rollWidthInches: number | null; serviceCode: string | null;
+  rolls: RollRecord[]; usedUpRolls: number;
   createdAt: string; updatedAt: string;
 };
 
-type PricingRule = { id: string; code: string; name: string };
+type RollRecord = { id: string; label: string; widthInches: number; initialMetres: number; remainingMetres: number; receivedBy: string; createdAt: string };
+type PricingRule = { id: string; code: string; name: string; rolls: { feet: number; inches: number }[]; rollLengthMetres: number };
 
 type CustomPricedItem = {
   orderId: string; orderNumber: string; customerName: string; name: string;
@@ -175,7 +178,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '' });
+  const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50' });
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState<PricingRule[]>([]);
   const [filter, setFilter] = useState<'all' | 'low' | 'roll' | 'count'>('all');
@@ -190,24 +193,53 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   useEffect(() => { load(); api.pricingRules<PricingRule[]>().then(setRules).catch(() => {}); }, []);
   useEffect(() => { if (addSignal) setAdding(true); }, [addSignal]);
 
+  const emptyForm = { name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50' };
+
   async function addMaterial(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      await api.createMaterial({
+      const created = await api.createMaterial<MaterialItem>(form.kind === 'roll' ? {
+        name: form.name,
+        unit: 'm',
+        stockQuantity: 0,
+        lowStockThreshold: Number(form.lowStockThreshold) || 0,
+        kind: 'roll',
+        rollWidthValue: Number(form.rollInches),
+        rollWidthUnit: 'in',
+        serviceCode: form.serviceCode,
+        rollCount: Number(form.rollCount) || 1,
+        rollLengthMetres: Number(form.rollLength) || 50,
+        ...(form.tolerancePercent ? { tolerancePercent: Number(form.tolerancePercent) } : {}),
+      } : {
         name: form.name,
         unit: form.unit,
         stockQuantity: Number(form.stockQuantity) || 0,
         lowStockThreshold: Number(form.lowStockThreshold) || 0,
-        kind: form.kind,
-        ...(form.kind === 'roll' ? { rollWidthValue: Number(form.rollWidthValue) || 0, rollWidthUnit: form.rollWidthUnit, serviceCode: form.serviceCode } : {}),
+        kind: 'count',
         ...(form.tolerancePercent ? { tolerancePercent: Number(form.tolerancePercent) } : {}),
       });
-      setForm({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count', rollWidthValue: '', rollWidthUnit: 'ft', serviceCode: '', tolerancePercent: '' });
+      setForm(emptyForm);
       setAdding(false);
       await load();
+      setSelectedId(created.id);
     } catch (e) { setError(errText(e)); }
     finally { setBusy(false); }
+  }
+
+  async function receiveRolls(material: MaterialItem, count: number, lengthMetres: number) {
+    try { await api.receiveMaterialRolls(material.id, { count, lengthMetres }); await load(); }
+    catch (e) { setError(errText(e)); }
+  }
+
+  async function countRoll(roll: RollRecord) {
+    const raw = prompt(`Metres left on ${roll.label} (it started at ${roll.initialMetres} m)`, String(roll.remainingMetres));
+    if (raw === null) return;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0 || value > roll.initialMetres) { setError(`Enter a length from 0 to ${roll.initialMetres} m`); return; }
+    const note = prompt('Note (optional)', '') || undefined;
+    try { await api.countMaterialRoll(roll.id, { remainingMetres: value, note }); await load(); }
+    catch (e) { setError(errText(e)); }
   }
 
   async function adjust(material: MaterialItem) {
@@ -255,15 +287,19 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
         <form className="staff-add" onSubmit={addMaterial}>
           <h3>Add a material</h3>
           <div className="staff-add-grid">
-            <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label>Unit<input required placeholder="sq ft, m, litre, sheet" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></label>
-            <label>Starting stock<input required type="number" min="0" step="0.01" value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })} /></label>
-            <label>Low stock at<input required type="number" min="0" step="0.01" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} /></label>
-            <label>Kind<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as 'roll' | 'count' })}><option value="count">Count</option><option value="roll">Roll</option></select></label>
-            {form.kind === 'roll' && <>
-              <label>Roll width<input required type="number" min="0.01" step="0.01" value={form.rollWidthValue} onChange={(e) => setForm({ ...form, rollWidthValue: e.target.value })} /></label>
-              <label>Width unit<select value={form.rollWidthUnit} onChange={(e) => setForm({ ...form, rollWidthUnit: e.target.value as 'ft' | 'in' | 'cm' })}><option value="ft">ft</option><option value="in">in</option><option value="cm">cm</option></select></label>
-              <label>Print service<select required value={form.serviceCode} onChange={(e) => setForm({ ...form, serviceCode: e.target.value })}><option value="">Select a service</option>{rules.map((r) => <option key={r.id} value={r.code}>{r.name}</option>)}</select></label>
+            <label>Kind<select value={form.kind} onChange={(e) => setForm({ ...emptyForm, kind: e.target.value as 'roll' | 'count' })}><option value="count">Count</option><option value="roll">Roll</option></select></label>
+            {form.kind === 'count' ? <>
+              <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+              <label>Unit<input required placeholder="sq ft, litre, sheet" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></label>
+              <label>Starting stock<input required type="number" min="0" step="0.01" value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })} /></label>
+              <label>Low stock at<input required type="number" min="0" step="0.01" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} /></label>
+            </> : <>
+              <label>Print service<select required value={form.serviceCode} onChange={(e) => { const r = rules.find((x) => x.code === e.target.value); setForm({ ...form, serviceCode: e.target.value, rollInches: '', rollLength: String(r?.rollLengthMetres || 50) }); }}><option value="">Select a service</option>{rules.filter((r) => r.rolls?.length).map((r) => <option key={r.id} value={r.code}>{r.name}</option>)}</select></label>
+              <label>Roll width<select required value={form.rollInches} disabled={!form.serviceCode} onChange={(e) => { const roll = (rules.find((r) => r.code === form.serviceCode))?.rolls.find((x) => String(x.inches) === e.target.value); const svc = rules.find((r) => r.code === form.serviceCode); setForm({ ...form, rollInches: e.target.value, name: form.name || (svc && roll ? `${svc.name} ${roll.feet} ft` : '') }); }}><option value="">Select a width</option>{(rules.find((r) => r.code === form.serviceCode)?.rolls || []).map((r) => <option key={r.feet} value={r.inches}>{r.feet} ft ({r.inches} in)</option>)}</select></label>
+              <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+              <label>Rolls received<input required type="number" min="1" max="200" step="1" value={form.rollCount} onChange={(e) => setForm({ ...form, rollCount: e.target.value })} /></label>
+              <label>Length of each roll (m)<input required type="number" min="1" max="1000" step="0.5" value={form.rollLength} onChange={(e) => setForm({ ...form, rollLength: e.target.value })} /></label>
+              <label>Low stock at (m)<input required type="number" min="0" step="0.5" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} /></label>
             </>}
             <label>Accounted-for tolerance, %<input type="number" min="0" max="100" step="0.01" placeholder="90" value={form.tolerancePercent} onChange={(e) => setForm({ ...form, tolerancePercent: e.target.value })} /></label>
           </div>
@@ -277,7 +313,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
             {shown.map((m) => (
               <div key={m.id} className={'grid-row clickable' + (selected?.id === m.id ? ' selected' : '')} onClick={() => setSelectedId(m.id)}>
                 <strong className="cell-strong">{m.name}</strong>
-                <span>{m.rollWidthMetres ? `${m.rollWidthMetres.toFixed(2)} m` : 'Not a roll'}</span>
+                <span>{m.rollWidthInches ? `${m.rollWidthInches} in` : 'Not a roll'}</span>
                 <div className="stock-cell"><div className="stock-bar"><i style={{ width: `${Math.min(m.stockQuantity / capacity(m), 1) * 100}%`, background: m.lowStock ? '#B42318' : '#14703F' }} /></div><span className={m.lowStock ? 'bad-text' : ''}>{m.stockQuantity} {m.unit}{m.lowStock ? ', low' : ''}</span></div>
                 <span className="muted">{updated(m.updatedAt)}</span>
               </div>
@@ -288,20 +324,59 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
             <strong className="panel-title">{selected.name}</strong>
             <div className="kvs">
               <div className="kv"><span>Kind</span><span>{selected.kind === 'roll' ? 'Roll' : 'Count'}</span></div>
-              {selected.rollWidthMetres && <div className="kv"><span>Roll width</span><span>{selected.rollWidthMetres.toFixed(2)} m</span></div>}
+              {selected.rollWidthInches && <div className="kv"><span>Roll width</span><span>{selected.rollWidthInches} in</span></div>}
+              {selected.kind === 'roll' && <div className="kv"><span>Rolls in use</span><span>{selected.rolls.length}{selected.usedUpRolls ? ` · ${selected.usedUpRolls} used up` : ''}</span></div>}
               <div className="kv"><span>In stock</span><span className={selected.lowStock ? 'bad-text' : ''}>{selected.stockQuantity} {selected.unit}</span></div>
               <div className="kv"><span>Low stock at</span><span>{selected.lowStockThreshold} {selected.unit}</span></div>
               {selected.serviceCode && <div className="kv"><span>Print service</span><span>{rules.find((r) => r.code === selected.serviceCode)?.name || selected.serviceCode}</span></div>}
               <div className="kv"><span>Updated</span><span>{when(selected.updatedAt)}</span></div>
             </div>
-            <button className="button primary" onClick={() => recordCount(selected)}>Record physical count</button>
-            <button className="button ghost" onClick={() => adjust(selected)}>Adjust stock</button>
+            {selected.kind === 'count' ? <>
+              <button className="button primary" onClick={() => recordCount(selected)}>Record physical count</button>
+              <button className="button ghost" onClick={() => adjust(selected)}>Adjust stock</button>
+            </> : <p className="muted">Count and restock roll by roll below.</p>}
           </aside>}
+          {selected?.kind === 'roll' && <RollShelf material={selected} onReceive={receiveRolls} onCount={countRoll} defaultLength={rules.find((r) => r.code === selected.serviceCode)?.rollLengthMetres || 50} />}
         </div>
       ) : (
         <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to track stock against production jobs." />
       )}
     </div>
+  );
+}
+
+function RollShelf({ material, onReceive, onCount, defaultLength }: { material: MaterialItem; onReceive: (m: MaterialItem, count: number, lengthMetres: number) => Promise<void>; onCount: (r: RollRecord) => void; defaultLength: number }) {
+  const [count, setCount] = useState('1');
+  const [length, setLength] = useState(String(defaultLength));
+  useEffect(() => { setLength(String(defaultLength)); }, [material.id, defaultLength]);
+  const valid = Number(count) >= 1 && Number(length) >= 1;
+  return (
+    <section className="roll-shelf surface">
+      <div className="section-title">
+        <div><h2>Rolls of {material.name}</h2><p>{material.rolls.length ? `${material.rolls.length} in use · ${material.stockQuantity} m in total` : 'No rolls in stock'}{material.usedUpRolls ? ` · ${material.usedUpRolls} used up` : ''}</p></div>
+        <form className="roll-receive" onSubmit={(e) => { e.preventDefault(); if (valid) onReceive(material, Number(count), Number(length)); }}>
+          <label>Rolls<input type="number" min="1" max="200" step="1" value={count} onChange={(e) => setCount(e.target.value)} /></label>
+          <label>Metres each<input type="number" min="1" max="1000" step="0.5" value={length} onChange={(e) => setLength(e.target.value)} /></label>
+          <button className="button primary" type="submit" disabled={!valid}><Plus />Receive rolls</button>
+        </form>
+      </div>
+      {material.rolls.length ? (
+        <div className="roll-cards">
+          {material.rolls.map((roll) => {
+            const percent = Math.round((roll.remainingMetres / roll.initialMetres) * 100);
+            return (
+              <article key={roll.id} className={'roll-card' + (percent <= 10 ? ' low' : '')}>
+                <div className="roll3d"><RollVisual id={roll.id.replace(/\W/g, '')} seed={material.serviceCode || material.name} widthInches={roll.widthInches} remaining={roll.remainingMetres} initial={roll.initialMetres} label={roll.label} /></div>
+                <strong>{roll.label}</strong>
+                <span className="roll-left">{roll.remainingMetres} m left</span>
+                <span className="muted">of {roll.initialMetres} m · {percent}%</span>
+                <button className="button ghost" onClick={() => onCount(roll)}>Count</button>
+              </article>
+            );
+          })}
+        </div>
+      ) : <p className="muted">Receive rolls to start tracking this width.</p>}
+    </section>
   );
 }
 

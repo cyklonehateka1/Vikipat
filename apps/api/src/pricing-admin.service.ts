@@ -87,7 +87,11 @@ export class PricingAdminService implements OnApplicationBootstrap {
     for (const [code, preset] of Object.entries(DEFAULT_ROLLS)) {
       const rule = await this.rules.findOneBy({ code });
       if (!rule || parseRolls(rule.rolls).length) continue;
-      await this.rules.save(Object.assign(rule, { rolls: JSON.stringify(preset.rolls), rollLengthMetres: preset.lengthMetres }));
+      const patch = { rolls: JSON.stringify(preset.rolls), rollLengthMetres: preset.lengthMetres };
+      await this.rules.save(Object.assign(rule, patch));
+      // An open draft from before roll widths existed would otherwise publish an empty list over them.
+      const draft = await this.drafts.findOneBy({ ruleId: rule.id, status: 'draft' });
+      if (draft && !parseRolls(draft.rolls).length) await this.drafts.save(Object.assign(draft, patch));
     }
   }
 
