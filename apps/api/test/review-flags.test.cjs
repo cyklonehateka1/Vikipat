@@ -87,7 +87,7 @@ test('ordersCreatedOn counts orders by source without a dialect-specific query (
   });
   const result = await service.ordersCreatedOn('2026-10-30');
   assert.equal(result.count, 3);
-  assert.deepEqual(result.bySource, { online: 2, walk_in: 1, salesperson: 0 });
+  assert.deepEqual(result.bySource, { online: 2, walk_in: 1, salesperson: 0, affiliate: 0 });
 });
 
 test('a custom-priced item created during the "to" day is included, not excluded by an end-of-day cutoff', async () => {

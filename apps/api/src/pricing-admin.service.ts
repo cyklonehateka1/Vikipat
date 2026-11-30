@@ -7,6 +7,7 @@ import { AuditLog, PricingRuleDraft, ServicePriceRule, ServicePriceRuleVersion }
 import { CANONICAL_MATERIALS } from './pricing-material-seed';
 import { PHOTOPAPER_SIZES, parseFixedSizes } from './material-sizes';
 import { DEFAULT_ROLLS, parseRolls, sortedRolls } from './roll-sizes';
+import { FinishingService } from './finishing.service';
 
 @Injectable()
 export class PricingAdminService implements OnApplicationBootstrap {
@@ -15,6 +16,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
     @InjectRepository(PricingRuleDraft) private readonly drafts: Repository<PricingRuleDraft>,
     @InjectRepository(ServicePriceRuleVersion) private readonly versions: Repository<ServicePriceRuleVersion>,
     private readonly dataSource: DataSource,
+    private readonly finishing: FinishingService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -98,6 +100,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
   /** Public, customer-facing material list: active rules only, no internal price books. */
   async publicMaterials() {
     const rules = await this.rules.find({ where: { active: true }, order: { sortOrder: 'ASC', name: 'ASC' } });
+    const finishing = await this.finishing.rulesByService(rules.map((rule) => rule.code));
     return rules.map((rule) => ({
       code: rule.code,
       name: rule.name,
@@ -112,6 +115,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       rolls: parseRolls(rule.rolls),
       allowCustomSize: rule.allowCustomSize !== false,
       fixedSizes: parseFixedSizes(rule.fixedSizes),
+      finishing: finishing[rule.code],
     }));
   }
 
@@ -135,6 +139,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
     const rule = await this.rules.save(this.rules.create({
       code, name: dto.name, material: dto.name, calculator: 'large_format_area', version: 1,
       employeeRatePesewas: dto.employeeRatePesewas, marketerRatePesewas: dto.marketerRatePesewas,
+      affiliateRatePesewas: dto.affiliateRatePesewas ?? dto.marketerRatePesewas,
       walkInRatePesewas: dto.walkInRatePesewas, onlineRatePesewas: dto.onlineRatePesewas,
       designMinimumPesewas: dto.designMinimumPesewas, roundingMode: dto.roundingMode,
       rolls: JSON.stringify(sortedRolls(dto.rolls ?? [])), rollLengthMetres: dto.rollLengthMetres ?? 50,
@@ -202,6 +207,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
       Object.assign(rule, {
         employeeRatePesewas: draft.employeeRatePesewas,
         marketerRatePesewas: draft.marketerRatePesewas,
+        affiliateRatePesewas: draft.affiliateRatePesewas,
         walkInRatePesewas: draft.walkInRatePesewas,
         onlineRatePesewas: draft.onlineRatePesewas,
         designMinimumPesewas: draft.designMinimumPesewas,
@@ -241,7 +247,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
   private engineRule(source: ServicePriceRule | PricingRuleDraft, version: number) {
     return {
       serviceCode: source.code, serviceName: source.name, version,
-      ratesPesewasPerSqFt: { online: source.onlineRatePesewas, walk_in: source.walkInRatePesewas, marketer: source.marketerRatePesewas, employee: source.employeeRatePesewas },
+      ratesPesewasPerSqFt: { online: source.onlineRatePesewas, walk_in: source.walkInRatePesewas, marketer: source.marketerRatePesewas, affiliate: source.affiliateRatePesewas, employee: source.employeeRatePesewas },
       designMinimumPesewas: source.designMinimumPesewas,
       roundingMode: source.roundingMode as 'nearest_cedi'|'up_to_cedi', roundingStage: 'line' as const,
       rolls: parseRolls(source.rolls),
@@ -252,6 +258,7 @@ export class PricingAdminService implements OnApplicationBootstrap {
     return {
       ruleId: rule.id, code: rule.code, name: rule.name, material: rule.material, calculator: rule.calculator,
       version: rule.version, employeeRatePesewas: rule.employeeRatePesewas, marketerRatePesewas: rule.marketerRatePesewas,
+      affiliateRatePesewas: rule.affiliateRatePesewas,
       walkInRatePesewas: rule.walkInRatePesewas, onlineRatePesewas: rule.onlineRatePesewas,
       designMinimumPesewas: rule.designMinimumPesewas, roundingMode: rule.roundingMode,
       rolls: rule.rolls, rollLengthMetres: rule.rollLengthMetres, publishedBy: actor,

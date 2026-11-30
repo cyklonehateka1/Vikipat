@@ -7,6 +7,7 @@ import { AdminService } from './admin.service';
 import { AuthService } from './auth.service';
 import { MaterialService } from './material.service';
 import { PricingAdminService } from './pricing-admin.service';
+import { PullUpService } from './pullup.service';
 import { StorageService } from './storage.service';
 import { AddMaterialRollsDto,AdjustMaterialStockDto,CountRollDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
 import { AdminOnlyGuard, AuthGuard, CsrfGuard, OperationsGuard, PasswordChangedGuard } from './security';
@@ -75,8 +76,9 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
 }
 
 @Controller('catalog') export class CatalogController {
-  constructor(private admin:AdminService,private pricing:PricingAdminService){}
+  constructor(private admin:AdminService,private pricing:PricingAdminService,private pullups:PullUpService){}
   @Get() catalog(){return this.admin.publicCatalog()}
   @Get('products/:id') product(@Param('id') id:string){return this.admin.publicProduct(id)}
   @Get('print-materials') printMaterials(){return this.pricing.publicMaterials()}
+  @Get('pullups') pullUpPrices(){return this.pullups.available()}
 }

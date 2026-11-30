@@ -7,7 +7,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn, PrimaryGenerate
 @Entity('audit_log') export class AuditLog { @PrimaryGeneratedColumn('uuid') id!:string; @Column() action!:string; @Column() entity!:string; @Column({default:''}) entityId!:string; @Column() actorEmail!:string; @Column({type:'text',default:'{}'}) details!:string; @CreateDateColumn() createdAt!:Date; }
 @Entity('quote_requests') export class QuoteRequest { @PrimaryGeneratedColumn('uuid') id!:string; @Column() name!:string; @Column({default:''}) company!:string; @Column() phone!:string; @Column({default:''}) email!:string; @Column() need!:string; @Column() quantity!:string; @Column({default:''}) size!:string; @Column({default:''}) material!:string; @Column({default:''}) deadline!:string; @Column({default:''}) location!:string; @Column({default:''}) artworkUrl!:string; @Column({default:''}) artworkName!:string; @Column({type:'text',default:''}) message!:string; @Column({default:'New'}) status!:'New'|'Contacted'|'Quoted'|'Won'|'Closed'; @CreateDateColumn() createdAt!:Date; @UpdateDateColumn() updatedAt!:Date; }
 
-export type OrderSource = 'online' | 'walk_in' | 'salesperson';
+export type OrderSource = 'online' | 'walk_in' | 'salesperson' | 'affiliate';
 export type OrderStatus = 'pending_review' | 'awaiting_payment' | 'paid' | 'artwork_review' | 'awaiting_proof' | 'ready_for_production' | 'in_production' | 'quality_check' | 'ready' | 'out_for_delivery' | 'completed' | 'on_hold' | 'cancelled';
 export type ProductionStage = 'intake' | 'design' | 'internal_review' | 'client_review' | 'convert' | 'print' | 'finishing' | 'produce' | 'in_progress' | 'deliver' | 'blocked' | 'cancelled';
 
@@ -20,6 +20,7 @@ export class ServicePriceRule {
   @Column({ default: 'large_format_area' }) calculator!: string;
   @Column('integer') employeeRatePesewas!: number;
   @Column('integer') marketerRatePesewas!: number;
+  @Column('integer',{default:0}) affiliateRatePesewas!: number;
   @Column('integer') walkInRatePesewas!: number;
   @Column('integer') onlineRatePesewas!: number;
   @Column('integer',{ default: 1 }) version!: number;
@@ -52,6 +53,7 @@ export class ServicePriceRuleVersion {
   @Column('integer') version!: number;
   @Column('integer') employeeRatePesewas!: number;
   @Column('integer') marketerRatePesewas!: number;
+  @Column('integer',{default:0}) affiliateRatePesewas!: number;
   @Column('integer') walkInRatePesewas!: number;
   @Column('integer') onlineRatePesewas!: number;
   @Column('integer') designMinimumPesewas!: number;
@@ -73,6 +75,7 @@ export class PricingRuleDraft {
   @Column('integer') baseVersion!: number;
   @Column('integer') employeeRatePesewas!: number;
   @Column('integer') marketerRatePesewas!: number;
+  @Column('integer',{default:0}) affiliateRatePesewas!: number;
   @Column('integer') walkInRatePesewas!: number;
   @Column('integer') onlineRatePesewas!: number;
   @Column('integer') designMinimumPesewas!: number;
@@ -190,7 +193,7 @@ export class PaymentTransaction {
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Index() @Column() orderId!: string;
-  @Column({ default: 'large_format' }) kind!: 'large_format' | 'product' | 'custom' | 'customization' | 'secretarial';
+  @Column({ default: 'large_format' }) kind!: 'large_format' | 'product' | 'custom' | 'customization' | 'secretarial' | 'pullup';
   @Column({ default: '' }) productId!: string;
   @Column() serviceCode!: string;
   @Column() name!: string;
@@ -515,4 +518,34 @@ export class SyncedCommand {
   @Column() actorEmail!: string;
   @Column({ type: 'text' }) result!: string;
   @CreateDateColumn() createdAt!: Date;
+}
+
+/** An optional extra on a print job (lamination, eyelets, cutting), priced from settings the admin edits. */
+@Entity('finishing_options')
+export class FinishingOption {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ unique: true }) code!: 'lamination' | 'cutting' | 'eyelets';
+  @Column() name!: string;
+  @Column({ default: true }) active!: boolean;
+  @Column({ type: 'text', default: '[]' }) serviceCodes!: string; // JSON string[]; empty means every material
+  @Column({ type: 'text', default: '{}' }) config!: string; // JSON, shape depends on the code
+  @Column({ default: 'system' }) updatedBy!: string;
+  @Column('integer', { default: 1 }) version!: number;
+  @CreateDateColumn() createdAt!: Date;
+  @UpdateDateColumn() updatedAt!: Date;
+}
+
+/** Fixed price of a pull-up banner for a material, service level and size. */
+@Entity('pullup_prices')
+@Index(['material', 'level', 'sizeCm'], { unique: true })
+export class PullUpPrice {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column() material!: 'flexy' | 'pvc';
+  @Column() level!: 'complete' | 'print_fix' | 'machine_only';
+  @Column('integer') sizeCm!: number;
+  @Column('integer') pricePesewas!: number;
+  @Column({ default: true }) active!: boolean;
+  @Column({ default: 'system' }) updatedBy!: string;
+  @CreateDateColumn() createdAt!: Date;
+  @UpdateDateColumn() updatedAt!: Date;
 }

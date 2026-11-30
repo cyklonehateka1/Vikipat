@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayMinSize, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, MinLength, Validate, ValidateIf, ValidateNested, ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, MinLength, Validate, ValidateIf, ValidateNested, ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { CATEGORIES } from './catalog.seed';
 import { TECHNIQUES } from './production-workflow';
@@ -29,6 +29,14 @@ export class UpdateSettingsDto { @IsString() @Length(2,100) businessName!:string
 export class CreateQuoteDto { @IsString() @Length(2,120) name!:string; @IsOptional() @IsString() @Length(0,120) company?:string; @IsString() @Matches(/^[+0-9 ()-]{8,24}$/) phone!:string; @IsOptional() @IsEmail() email?:string; @IsIn(CATEGORIES) need!:string; @IsString() @Length(1,80) quantity!:string; @IsOptional() @IsString() @Length(0,80) size?:string; @IsOptional() @IsString() @Length(0,100) material?:string; @IsOptional() @IsString() @Length(0,40) deadline?:string; @IsOptional() @IsString() @Length(0,180) location?:string; @IsOptional() @IsUrl({require_protocol:true}) artworkUrl?:string; @IsOptional() @IsString() @Length(0,180) artworkName?:string; @IsOptional() @StripTags() @IsString() @Length(0,2000) message?:string; @IsOptional() @IsString() @Length(0,0) website?:string; }
 export class UpdateQuoteStatusDto { @IsIn(['New','Contacted','Quoted','Won','Closed']) status!:'New'|'Contacted'|'Quoted'|'Won'|'Closed'; }
 
+/** What was ticked for finishing. Cutting method is for staff only: the customer just asks for cutting. */
+export class FinishingSelectionDto {
+  @IsOptional() @IsBoolean() lamination?: boolean;
+  @IsOptional() @IsBoolean() cutting?: boolean;
+  @IsOptional() @IsInt() @Min(1) @Max(500) eyelets?: number;
+  @IsOptional() @IsIn(['manual','machine']) cuttingMethod?: 'manual'|'machine';
+}
+
 export class LargeFormatEstimateDto {
   @IsString() @Length(2,80) serviceCode!: string;
   @IsOptional() @IsString() @Matches(/^EST-[A-Z0-9]{12}$/) estimateId?: string;
@@ -37,13 +45,14 @@ export class LargeFormatEstimateDto {
   @IsNumber() @Min(0.1) @Max(10000) height!: number;
   @IsIn(['ft','in']) unit!: 'ft'|'in';
   @IsInt() @Min(1) @Max(100000) quantity!: number;
-  @IsOptional() @IsIn(['online','walk_in','marketer','employee']) priceBook?: 'online'|'walk_in'|'marketer'|'employee';
+  @IsOptional() @IsIn(['online','walk_in','marketer','affiliate','employee']) priceBook?: 'online'|'walk_in'|'marketer'|'affiliate'|'employee';
   @IsOptional() @IsBoolean() needsDesign?: boolean;
   @IsOptional() @IsInt() @Min(10000) @Max(100000000) designFeePesewas?: number;
+  @IsOptional() @ValidateNested() @Type(() => FinishingSelectionDto) finishing?: FinishingSelectionDto;
 }
 
 export class OrderLineItemDto {
-  @IsIn(['large_format','product','custom','customization','secretarial']) type!: 'large_format'|'product'|'custom'|'customization'|'secretarial';
+  @IsIn(['large_format','product','custom','customization','secretarial','pullup']) type!: 'large_format'|'product'|'custom'|'customization'|'secretarial'|'pullup';
   @ValidateIf(o=>['custom','customization','secretarial'].includes(o.type)) @IsString() @Length(2,160) name?:string;
   @IsOptional() @IsInt() @Min(1) @Max(100000000) unitPricePesewas?:number;
   @IsOptional() @StripTags() @IsString() @Length(0,2000) description?:string;
@@ -64,6 +73,12 @@ export class OrderLineItemDto {
   @ValidateIf(o => o.type === 'large_format') @IsIn(['ft','in']) unit?: 'ft'|'in';
   @IsOptional() @IsBoolean() needsDesign?: boolean;
   @IsOptional() @IsInt() @Min(10000) @Max(100000000) designFeePesewas?: number;
+  @IsOptional() @ValidateNested() @Type(() => FinishingSelectionDto) finishing?: FinishingSelectionDto;
+
+  // pull-up banner fields
+  @ValidateIf(o => o.type === 'pullup') @IsIn(['flexy','pvc']) pullupMaterial?: 'flexy'|'pvc';
+  @ValidateIf(o => o.type === 'pullup') @IsIn(['complete','print_fix','machine_only']) pullupLevel?: 'complete'|'print_fix'|'machine_only';
+  @ValidateIf(o => o.type === 'pullup') @IsInt() @Min(20) @Max(300) pullupSizeCm?: number;
 
   // product fields
   @ValidateIf(o => o.type === 'product') @IsUUID() productId?: string;
@@ -79,7 +94,7 @@ export class CreateGuestOrderDto {
   @IsOptional() @IsString() @Length(0,120) salesperson?:string;
   @IsOptional() @IsInt() @Min(0) @Max(100000000) deliveryFeePesewas?:number;
   @IsOptional() @IsString() @Matches(/^[+0-9 ()-]{8,24}$/) customerPhone?: string;
-  @IsOptional() @IsIn(['online','walk_in','salesperson']) source?: 'online'|'walk_in'|'salesperson';
+  @IsOptional() @IsIn(['online','walk_in','salesperson','affiliate']) source?: 'online'|'walk_in'|'salesperson'|'affiliate';
   @ValidateNested({ each: true }) @Type(() => OrderLineItemDto) @ArrayMinSize(1) @ArrayMaxSize(30) items!: OrderLineItemDto[];
   @IsOptional() @StripTags() @IsString() @Length(0,1000) customerNote?: string;
   @IsOptional() @IsString() @Length(0,80) fulfilmentMethod?: string;
@@ -125,6 +140,7 @@ export class UpdateProductionJobDto {
   @IsOptional() @IsIn(['internal','client']) approvalGate?: 'internal'|'client';
   @ValidateIf(o => o.approvalGate !== undefined) @IsBoolean() approved?: boolean;
   @IsOptional() @IsIn(TECHNIQUES) technique?: string;
+  @IsOptional() @IsIn(['manual','machine']) cuttingMethod?: 'manual'|'machine';
   @IsOptional() checklist?: Record<string,boolean>;
   @IsOptional() @IsUUID() commandId?: string;
   @IsOptional() @IsString() @Length(1, 120) deviceId?: string;
@@ -204,6 +220,7 @@ export class RollWidthDto {
 export class SavePricingDraftDto {
   @IsInt() @Min(0) @Max(100000000) employeeRatePesewas!: number;
   @IsInt() @Min(0) @Max(100000000) marketerRatePesewas!: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100000000) affiliateRatePesewas?: number;
   @IsInt() @Min(0) @Max(100000000) walkInRatePesewas!: number;
   @IsInt() @Min(0) @Max(100000000) onlineRatePesewas!: number;
   @IsInt() @Min(10000) @Max(100000000) designMinimumPesewas!: number;
@@ -218,6 +235,7 @@ export class CreateServiceRuleDto {
   @IsOptional() @IsString() @Length(2,80) @Matches(/^[a-z0-9-]+$/) code?: string;
   @IsInt() @Min(0) @Max(100000000) employeeRatePesewas!: number;
   @IsInt() @Min(0) @Max(100000000) marketerRatePesewas!: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100000000) affiliateRatePesewas?: number;
   @IsInt() @Min(0) @Max(100000000) walkInRatePesewas!: number;
   @IsInt() @Min(0) @Max(100000000) onlineRatePesewas!: number;
   @IsInt() @Min(10000) @Max(100000000) designMinimumPesewas!: number;
@@ -250,10 +268,30 @@ export class TestPricingDraftDto {
   @IsNumber() @Min(0.1) @Max(10000) height!: number;
   @IsIn(['ft','in']) unit!: 'ft'|'in';
   @IsInt() @Min(1) @Max(100000) quantity!: number;
-  @IsIn(['online','walk_in','marketer','employee']) priceBook!: 'online'|'walk_in'|'marketer'|'employee';
+  @IsIn(['online','walk_in','marketer','affiliate','employee']) priceBook!: 'online'|'walk_in'|'marketer'|'affiliate'|'employee';
   @IsOptional() @IsBoolean() needsDesign?: boolean;
   @IsOptional() @IsInt() @Min(10000) @Max(100000000) confirmedDesignFeePesewas?: number;
 }
 
 export class CreateCustomerDto { @StripTags() @IsString() @Length(2,120) name!:string; @IsOptional() @IsEmail() @Length(3,254) email?:string; @IsOptional() @IsString() @Matches(/^[+0-9 ()-]{8,24}$/) phone?:string; @IsOptional() @StripTags() @IsString() @Length(0,120) company?:string; @IsOptional() @IsUUID() commandId?:string; @IsOptional() @IsString() @Length(1,120) deviceId?:string; }
 export class UpdateCustomerDto { @IsOptional() @StripTags() @IsString() @Length(2,120) name?:string; @IsOptional() @IsEmail() @Length(3,254) email?:string; @IsOptional() @IsString() @Matches(/^[+0-9 ()-]{8,24}$/) phone?:string; @IsOptional() @StripTags() @IsString() @Length(0,120) company?:string; @IsOptional() @IsUUID() commandId?:string; @IsOptional() @IsString() @Length(1,120) deviceId?:string; @IsOptional() @IsInt() @Min(1) expectedVersion?:number; }
+
+export class EyeletBandDto {
+  @IsNumber() @Min(0.1) @Max(100000) upToSqFt!: number;
+  @IsInt() @Min(0) @Max(500) free!: number;
+}
+/** Settings for one finishing option; the rate fields that apply depend on which option it is. */
+export class UpdateFinishingDto {
+  @IsBoolean() active!: boolean;
+  @IsArray() @ArrayMaxSize(40) @IsString({ each: true }) @Length(2, 80, { each: true }) serviceCodes!: string[];
+  @IsOptional() @IsInt() @Min(0) @Max(100000000) ratePesewasPerSqFt?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100000000) extraPesewasEach?: number;
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => EyeletBandDto) @ArrayMinSize(1) @ArrayMaxSize(12) freeBands?: EyeletBandDto[];
+}
+export class SavePullUpPriceDto {
+  @IsIn(['flexy','pvc']) material!: 'flexy'|'pvc';
+  @IsIn(['complete','print_fix','machine_only']) level!: 'complete'|'print_fix'|'machine_only';
+  @IsInt() @Min(20) @Max(300) sizeCm!: number;
+  @IsInt() @Min(100) @Max(100000000) pricePesewas!: number;
+  @IsBoolean() active!: boolean;
+}

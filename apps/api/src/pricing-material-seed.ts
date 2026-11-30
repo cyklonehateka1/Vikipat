@@ -15,6 +15,7 @@ export interface CanonicalMaterialSeed {
   calculator: string;
   employeeRatePesewas: number;
   marketerRatePesewas: number;
+  affiliateRatePesewas: number;
   walkInRatePesewas: number;
   onlineRatePesewas: number;
   designMinimumPesewas: number;
@@ -28,11 +29,13 @@ export interface CanonicalMaterialSeed {
   sortOrder: number;
 }
 
-const rate = (pesewas: number) => ({
-  employeeRatePesewas: pesewas,
-  marketerRatePesewas: pesewas,
-  walkInRatePesewas: pesewas,
-  onlineRatePesewas: pesewas,
+// Each price book steps down from the walk-in rate: staff, then marketers, then affiliate presses.
+const rate = (walkIn: number) => ({
+  employeeRatePesewas: walkIn - 30,
+  marketerRatePesewas: walkIn - 20,
+  affiliateRatePesewas: walkIn - 25,
+  walkInRatePesewas: walkIn,
+  onlineRatePesewas: walkIn,
 });
 
 export const CANONICAL_MATERIALS: CanonicalMaterialSeed[] = [
