@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Car, Image, MessageCircle, Presentation, RefreshCw, Sticker, Store } from 'lucide-react';
+import { Car, Image, MessageCircle, MoveVertical, Presentation, RefreshCw, Sticker, Store } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { OUTCOMES } from '../../outcomes';
 import { PrintMaterial } from '../../types/pricing';
@@ -74,6 +74,18 @@ export function JobStep({
                 </li>
               );
             })}
+            <li>
+              <Link className="opt" to="/print/pull-up">
+                <span className="opt-icon" aria-hidden="true">
+                  <MoveVertical />
+                </span>
+                <span className="opt-body">
+                  <span className="opt-title">Pull-up banners</span>
+                  <span className="opt-note">Roll-up stands with a fixed price, ready to use.</span>
+                </span>
+                <span className="opt-radio" aria-hidden="true" />
+              </Link>
+            </li>
           </ul>
 
           <div className="print-job-more">

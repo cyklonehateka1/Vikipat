@@ -64,6 +64,7 @@ const routes: RouteObject[] = [
     children: [
       { path: '/', element: <Home /> },
       { path: '/print', lazy: page(() => import('./pages/PrintServices')) },
+      { path: '/print/pull-up', lazy: page(() => import('./pages/PullUp')) },
       { path: '/shop', lazy: page(() => import('./pages/Shop')) },
       { path: '/department/:slug', lazy: page(() => import('./pages/Shop')) },
       { path: '/search', lazy: page(() => import('./pages/Shop')) },

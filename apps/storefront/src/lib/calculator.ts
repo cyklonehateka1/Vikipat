@@ -1,4 +1,5 @@
-import { CalculatedEstimate, DimensionUnit, PrintMaterial } from "../types/pricing";
+import { CalculatedEstimate, DimensionUnit, FinishingSelection, PrintMaterial } from "../types/pricing";
+import { cleanSelection, priceFinishing } from "./finishing";
 import { API_BASE } from "./api";
 import { chargedWidth } from "./rolls";
 
@@ -9,6 +10,7 @@ export function computeLocalEstimate(
   unit: DimensionUnit,
   quantity: number,
   needsDesign: boolean,
+  finishing?: FinishingSelection,
 ): CalculatedEstimate {
   const ratePesewas = material.ratePesewasPerSqFt;
 
@@ -24,7 +26,9 @@ export function computeLocalEstimate(
 
   // Same as the API: the starting design fee is shown in whole cedis.
   const designFeePesewas = needsDesign ? Math.round(material.designMinimumPesewas / 100) * 100 : 0;
-  const totalPesewas = basePesewas + designFeePesewas;
+  const selection = cleanSelection(finishing);
+  const priced = priceFinishing(material, selection, areaPerPieceSqFt, totalAreaSqFt, quantity);
+  const totalPesewas = basePesewas + designFeePesewas + priced.pesewas;
 
   return {
     serviceCode: material.code,
@@ -38,6 +42,9 @@ export function computeLocalEstimate(
     ratePesewasPerSqFt: ratePesewas,
     basePesewas,
     designFeePesewas,
+    finishingPesewas: priced.pesewas,
+    finishing: priced.breakdown,
+    finishingSelection: selection,
     totalPesewas,
     requiresReview: needsDesign,
     reviewReasons: needsDesign ? ["design_fee_requires_review"] : [],
@@ -54,6 +61,7 @@ export async function fetchServerEstimate(
   unit: DimensionUnit,
   quantity: number,
   needsDesign: boolean,
+  finishing?: FinishingSelection,
 ): Promise<CalculatedEstimate> {
   try {
     const response = await fetch(`${API_BASE}/estimates/large-format`, {
@@ -66,6 +74,7 @@ export async function fetchServerEstimate(
         unit,
         quantity,
         needsDesign,
+        ...(cleanSelection(finishing) ? { finishing: cleanSelection(finishing) } : {}),
       }),
     });
 
@@ -83,6 +92,9 @@ export async function fetchServerEstimate(
         ratePesewasPerSqFt: data.ratePesewas ?? data.ratePesewasPerSqFt,
         basePesewas: data.basePesewas,
         designFeePesewas: data.designFeePesewas,
+        finishingPesewas: data.finishingPesewas ?? 0,
+        finishing: data.finishing,
+        finishingSelection: cleanSelection(finishing),
         totalPesewas: data.totalPesewas,
         requiresReview: data.requiresReview,
         reviewReasons: data.reviewReasons || [],
@@ -95,5 +107,5 @@ export async function fetchServerEstimate(
     console.warn("Using client-side pricing engine fallback", err);
   }
 
-  return computeLocalEstimate(material, width, height, unit, quantity, needsDesign);
+  return computeLocalEstimate(material, width, height, unit, quantity, needsDesign, finishing);
 }

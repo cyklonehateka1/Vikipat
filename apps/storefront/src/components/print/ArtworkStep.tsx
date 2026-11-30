@@ -17,6 +17,8 @@ export function ArtworkStep({
   summary,
   onEditSize,
   linkError,
+  allowDesign = true,
+  embedded = false,
 }: {
   artwork: ArtworkState;
   setArtwork: (next: ArtworkState) => void;
@@ -25,11 +27,15 @@ export function ArtworkStep({
   summary: string;
   onEditSize: () => void;
   linkError: boolean;
+  /** False when the job's price already covers design or the customer brings their own. */
+  allowDesign?: boolean;
+  /** Inside another page: no step heading or job summary. */
+  embedded?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
-  const options: { value: ArtworkOption; title: string; note: string; icon: typeof Upload }[] = [
+  const allOptions: { value: ArtworkOption; title: string; note: string; icon: typeof Upload }[] = [
     { value: 'upload', title: 'Upload a file', note: 'PDF, PNG, JPG or WebP, up to 10 MB', icon: Upload },
     { value: 'link', title: 'Share a link', note: 'Google Drive, WeTransfer or Dropbox. Best for AI and EPS files', icon: Link2 },
     {
@@ -42,6 +48,7 @@ export function ArtworkStep({
     },
     { value: 'later', title: 'Send it later', note: 'On WhatsApp after you order', icon: Clock },
   ];
+  const options = allowDesign ? allOptions : allOptions.filter((option) => option.value !== 'design_service');
 
   const upload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -71,20 +78,24 @@ export function ArtworkStep({
 
   return (
     <div className="print-step print-artwork print-flow">
-      <header className="print-head">
-        <h1>Send us your artwork</h1>
-        <p>Choose how the design reaches us.</p>
-      </header>
+      {!embedded && (
+        <>
+          <header className="print-head">
+            <h1>Send us your artwork</h1>
+            <p>Choose how the design reaches us.</p>
+          </header>
 
-      <div className="opt is-static print-summary">
-        <span className="opt-body">
-          <span className="opt-title">Your job</span>
-          <span className="opt-note">{summary}</span>
-        </span>
-        <button type="button" className="opt-link" onClick={onEditSize}>
-          Edit
-        </button>
-      </div>
+          <div className="opt is-static print-summary">
+            <span className="opt-body">
+              <span className="opt-title">Your job</span>
+              <span className="opt-note">{summary}</span>
+            </span>
+            <button type="button" className="opt-link" onClick={onEditSize}>
+              Edit
+            </button>
+          </div>
+        </>
+      )}
 
       <fieldset className="print-fieldset print-group">
         <legend className="print-group-title">Artwork</legend>

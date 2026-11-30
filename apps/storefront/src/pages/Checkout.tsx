@@ -8,6 +8,7 @@ import { StatusPanel } from '../components/ProductGrid';
 import { useOrder } from '../order';
 import { API_BASE } from '../lib/api';
 import { cedis, cedisFromPesewas } from '../lib/format';
+import { describeFinishing } from '../lib/finishing';
 import { useTitle } from '../lib/useTitle';
 import { site } from '../site';
 import '../styles/pages/checkout.css';
@@ -147,7 +148,15 @@ export default function Checkout() {
       const orderArtwork = deriveOrderArtwork(customJobs);
 
       const buildLineItems = () => [
-        ...customJobs.map((job) => ({
+        ...customJobs.map((job) => job.pullup
+          ? {
+              type: 'pullup' as const,
+              pullupMaterial: job.pullup.material,
+              pullupLevel: job.pullup.level,
+              pullupSizeCm: job.pullup.sizeCm,
+              quantity: job.estimate.quantity,
+            }
+          : {
           type: 'large_format' as const,
           serviceCode: job.estimate.serviceCode,
           width: job.estimate.width,
@@ -156,8 +165,9 @@ export default function Checkout() {
           quantity: job.estimate.quantity,
           estimateId: job.estimate.estimateId,
           fingerprint: job.estimate.fingerprint,
+          ...(job.estimate.finishingSelection ? { finishing: job.estimate.finishingSelection } : {}),
           needsDesign: job.estimate.designFeePesewas > 0 || job.artworkOption === 'design_service',
-        })),
+        }),
         ...items.map((item) => ({
           type: 'product' as const,
           productId: item.product.id,
@@ -168,7 +178,8 @@ export default function Checkout() {
       const jobNotes = customJobs
         .map((job) =>
           [
-            `${job.estimate.serviceName} (${job.estimate.width}${job.estimate.unit}×${job.estimate.height}${job.estimate.unit}): ${artworkSummary[job.artworkOption]}`,
+            `${job.estimate.serviceName}${job.pullup ? '' : ` (${job.estimate.width}${job.estimate.unit}×${job.estimate.height}${job.estimate.unit})`}: ${job.pullup?.level === 'complete' ? 'We design it' : job.pullup?.level === 'machine_only' ? 'Customer brings the printed banner' : artworkSummary[job.artworkOption]}`,
+            describeFinishing(job.estimate.finishingSelection, job.estimate.finishing) ? `  finishing: ${describeFinishing(job.estimate.finishingSelection, job.estimate.finishing)}` : '',
             job.artworkUrl ? `  file: ${job.artworkUrl}` : '',
             job.artworkLink ? `  link: ${job.artworkLink}` : '',
             job.notes ? `  note: ${job.notes}` : '',
@@ -216,6 +227,7 @@ export default function Checkout() {
         if (/estimate has changed/i.test(data.message || '')) {
           await Promise.all(
             customJobs.map(async (job) => {
+              if (job.pullup) return;
               const refreshed = await fetch(`${API_BASE}/estimates/large-format`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -226,6 +238,7 @@ export default function Checkout() {
                   unit: job.estimate.unit,
                   quantity: job.estimate.quantity,
                   needsDesign: job.estimate.designFeePesewas > 0,
+                  ...(job.estimate.finishingSelection ? { finishing: job.estimate.finishingSelection } : {}),
                 }),
               });
               if (!refreshed.ok) return;
@@ -242,6 +255,9 @@ export default function Checkout() {
                 ratePesewasPerSqFt: fresh.ratePesewas ?? fresh.ratePesewasPerSqFt,
                 basePesewas: fresh.basePesewas,
                 designFeePesewas: fresh.designFeePesewas,
+                finishingPesewas: fresh.finishingPesewas ?? 0,
+                finishing: fresh.finishing,
+                finishingSelection: job.estimate.finishingSelection,
                 totalPesewas: fresh.totalPesewas,
                 requiresReview: fresh.requiresReview,
                 reviewReasons: fresh.reviewReasons || [],

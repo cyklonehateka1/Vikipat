@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast';
 import { productImage } from '../catalog';
 import { buildOrderMessage, CustomPrintJobItem, ResolvedLine, useOrder } from '../order';
 import { cedisFromPesewas, perUnit, whatsappLink } from '../lib/format';
+import { describeFinishing } from '../lib/finishing';
 import { useTitle } from '../lib/useTitle';
 import { site } from '../site';
 import '../styles/pages/cart.css';
@@ -109,7 +110,8 @@ export default function Cart() {
         <div className="cart-layout">
           <ul className="cart-lines" aria-label="Items in your cart">
             {customJobs.map((job) => {
-              const artwork = artworkLine[job.artworkOption];
+              const pullupNote = job.pullup?.level === 'complete' ? 'We design it for you' : job.pullup?.level === 'machine_only' ? 'You bring the printed banner' : undefined;
+              const artwork = pullupNote ? { ...artworkLine[job.artworkOption], text: pullupNote } : artworkLine[job.artworkOption];
               const ArtIcon = artwork.icon;
               const { estimate } = job;
               return (
@@ -119,16 +121,17 @@ export default function Cart() {
                       <Printer />
                     </span>
                     <div className="cart-line-body">
-                      <span className="cart-line-kicker">Print job</span>
+                      <span className="cart-line-kicker">{job.pullup ? 'Pull-up banner' : 'Print job'}</span>
                       <span className="cart-line-name">{estimate.serviceName}</span>
                       <ul className="cart-chips" aria-label="Job details">
-                        <li>
-                          {estimate.width} × {estimate.height} {estimate.unit}
-                        </li>
+                        <li>{job.pullup ? `${job.pullup.sizeCm} cm wide` : `${estimate.width} × ${estimate.height} ${estimate.unit}`}</li>
                         <li>
                           {estimate.quantity} {estimate.quantity === 1 ? 'piece' : 'pieces'}
                         </li>
-                        <li>{estimate.totalAreaSqFt} sq ft</li>
+                        {!job.pullup && <li>{estimate.totalAreaSqFt} sq ft</li>}
+                        {describeFinishing(estimate.finishingSelection, estimate.finishing) && (
+                          <li>{describeFinishing(estimate.finishingSelection, estimate.finishing)}</li>
+                        )}
                       </ul>
                     </div>
                   </div>

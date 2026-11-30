@@ -4,6 +4,7 @@ import { lockedSizes } from '../../lib/materialSizes';
 import { widestFeet } from '../../lib/rolls';
 import { PrintMaterial } from '../../types/pricing';
 import { Stepper } from '../Primitives';
+import { FinishingGroup, FinishingPick } from './FinishingGroup';
 import { SizePreview } from './SizePreview';
 import { SizeState } from './types';
 
@@ -21,6 +22,8 @@ export function SizeStep({
   tooSmall,
   tooWide,
   onChangeMaterial,
+  finishing,
+  setFinishing,
 }: {
   outcome?: Outcome;
   material?: PrintMaterial;
@@ -34,6 +37,8 @@ export function SizeStep({
   tooSmall: boolean;
   tooWide: boolean;
   onChangeMaterial: () => void;
+  finishing: FinishingPick;
+  setFinishing: (next: FinishingPick) => void;
 }) {
   // Stock sold in set sizes only shows its own sizes, with no custom option.
   const fixedSizes = lockedSizes(material);
@@ -195,6 +200,7 @@ export function SizeStep({
           onSet={(value) => setQty(Math.min(10000, value))}
         />
       </div>
+      <FinishingGroup material={material} pick={finishing} setPick={setFinishing} areaPerPiece={areaPerPiece} />
       {tooWide && (
         <p className="field-hint print-too-small" role="status">
           The widest we print {material?.name ?? 'this material'} is {widestFeet(material)} ft. For anything wider, please contact us.

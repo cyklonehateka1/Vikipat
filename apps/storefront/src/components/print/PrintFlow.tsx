@@ -10,6 +10,7 @@ import { useOrder } from '../../order';
 import { CalculatedEstimate, PrintMaterial } from '../../types/pricing';
 import { computeLocalEstimate, fetchServerEstimate } from '../../lib/calculator';
 import { cedisFromPesewas, greetingLink } from '../../lib/format';
+import { describeFinishing } from '../../lib/finishing';
 import { parseDimension, PrintStep, resolveStep } from '../../lib/printSteps';
 import { isListedSize, lockedSizes } from '../../lib/materialSizes';
 import { chargedWidth, isTooWide } from '../../lib/rolls';
@@ -19,6 +20,7 @@ import { site } from '../../site';
 import { ArtworkStep } from './ArtworkStep';
 import { JobStep } from './JobStep';
 import { MaterialSheet } from './MaterialSheet';
+import { FinishingPick, noFinishing } from './FinishingGroup';
 import { SizeStep } from './SizeStep';
 import { ArtworkState, SizeState } from './types';
 import '../../styles/pages/print.css';
@@ -160,6 +162,13 @@ export function PrintFlow() {
     : null;
   const tooWide = isTooWide(material, width, size.unit);
   const needsDesign = artwork.option === 'design_service';
+  const [finishing, setFinishing] = useState<FinishingPick>(noFinishing);
+  // Each material offers its own finishing, so start again when it changes.
+  useEffect(() => setFinishing(noFinishing), [material?.code]);
+  const selection = useMemo(
+    () => ({ lamination: finishing.lamination, cutting: finishing.cutting, eyelets: finishing.eyelets || undefined }),
+    [finishing.lamination, finishing.cutting, finishing.eyelets],
+  );
 
   // Price locally at once, then confirm with the server a moment later. The
   // server's estimate carries the id checkout needs, so adding waits for it.
@@ -168,11 +177,11 @@ export function PrintFlow() {
   const [calculatedKey, setCalculatedKey] = useState<string | null>(null);
   useEffect(() => {
     if (!material || width === null || height === null) return;
-    setEstimate(computeLocalEstimate(material, width, height, size.unit, qty, needsDesign));
+    setEstimate(computeLocalEstimate(material, width, height, size.unit, qty, needsDesign, selection));
     setPricing(true);
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      fetchServerEstimate(material, width, height, size.unit, qty, needsDesign).then((result) => {
+      fetchServerEstimate(material, width, height, size.unit, qty, needsDesign, selection).then((result) => {
         if (cancelled) return;
         setEstimate(result);
         setPricing(false);
@@ -182,7 +191,7 @@ export function PrintFlow() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [material, width, height, size.unit, qty, needsDesign]);
+  }, [material, width, height, size.unit, qty, needsDesign, selection]);
 
   // New step: start at the top, with focus on the page for screen readers.
   const firstStep = useRef(true);
@@ -405,6 +414,12 @@ export function PrintFlow() {
             <dt>Quantity</dt>
             <dd>{qty}</dd>
           </div>
+          {estimate && describeFinishing(estimate.finishingSelection, estimate.finishing) && (
+            <div>
+              <dt>Finishing</dt>
+              <dd>{describeFinishing(estimate.finishingSelection, estimate.finishing)}</dd>
+            </div>
+          )}
         </dl>
       )}
       <div className="print-aside-total">
@@ -453,6 +468,8 @@ export function PrintFlow() {
             tooSmall={tooSmall}
             tooWide={tooWide}
             onChangeMaterial={() => setSheet('size-material')}
+            finishing={finishing}
+            setFinishing={setFinishing}
           />
         ) : (
           <ArtworkStep

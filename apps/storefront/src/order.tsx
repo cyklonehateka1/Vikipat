@@ -23,6 +23,8 @@ export interface CustomPrintJobItem {
   artworkOption: "upload" | "design_service" | "link" | "later";
   artworkLink?: string;
   notes?: string;
+  /** Set for a pull-up banner, which is priced from a list instead of by area. */
+  pullup?: { material: "flexy" | "pvc"; level: "complete" | "print_fix" | "machine_only"; sizeCm: number };
 }
 
 const STORAGE_KEY = "vikipat.quote-list.v2";

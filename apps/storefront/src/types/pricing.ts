@@ -20,6 +20,28 @@ export interface PrintMaterial {
   /** False for stock sold in set sizes only; then `fixedSizes` lists them. */
   allowCustomSize?: boolean;
   fixedSizes?: MaterialSize[];
+  /** Lamination, cutting and eyelets this material offers. */
+  finishing?: FinishingRules;
+}
+
+/** The finishing a material offers, as served by the API. Prices follow the same rules as the server. */
+export interface FinishingRules {
+  lamination?: { ratePesewasPerSqFt: number };
+  cutting?: { ratePesewasPerSqFt: number };
+  eyelets?: { extraPesewasEach: number; freeBands: { upToSqFt: number; free: number }[] };
+}
+
+/** What the customer ticked; `eyelets` is how many they want on each piece. */
+export interface FinishingSelection {
+  lamination?: boolean;
+  cutting?: boolean;
+  eyelets?: number;
+}
+
+export interface FinishingBreakdown {
+  lamination?: { pesewas: number };
+  cutting?: { pesewas: number };
+  eyelets?: { requested: number; free: number; extra: number; pesewas: number };
 }
 
 export interface MaterialSize {
@@ -52,6 +74,10 @@ export interface CalculatedEstimate {
   ratePesewasPerSqFt: number;
   basePesewas: number;
   designFeePesewas: number;
+  finishingPesewas?: number;
+  finishing?: FinishingBreakdown;
+  /** What was ticked, kept so the order can be re-priced and placed. */
+  finishingSelection?: FinishingSelection;
   totalPesewas: number;
   requiresReview: boolean;
   reviewReasons: string[];
