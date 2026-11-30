@@ -39,6 +39,8 @@ import { AuthService } from './auth.service';
 import { AdminController, AuthController, CatalogController, HealthController, MaterialController, QuoteController } from './controllers';
 import { MaterialService } from './material.service';
 import { OwnerDigestService } from './owner-digest.service';
+import { LowStockService } from './low-stock.service';
+import { LowStockNotice1720000028000 } from './migrations/1720000028000-LowStockNotice';
 import { AdminOrderController, CustomerOrderController } from './order.controller';
 import { NotificationService } from './notification.service';
 import { OrderService } from './order.service';
@@ -78,7 +80,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
       ssl: process.env.POSTGRES_SSL === 'true' ? { rejectUnauthorized: true } : false,
       entities,
       synchronize: false,
-      migrations: [InitialPlatformSchema1720000000000, PaymentCheckoutSchema1720000001000, OperationsJobsSchema1720000002000, ProductionJobActivitySchema1720000003000, StaffAccessSchema1720000004000, UniqueProductionOrderItem1720000005000, MultiItemOrders1720000006000, OrderLookupIndices1720000007000, PricingRuleCopyFields1720000008000, CustomersPeopleAndRefunds1720000009000, CommerceIntegrity1720000010000, CustomerPhoneIdentity1720000011000, MaterialSizeLimits1720000012000, WholeCediAmounts1720000013000, ProductPriceDecimals1720000014000, ReleaseOverrides1720000015000, MaterialItems1720000016000, MaterialConsumption1720000017000, MaterialItemRoll1720000018000, TolerancePercent1720000019000, MaterialPhysicalCount1720000020000, OfflineSync1720000021000, CustomerLockedFields1720000022000, Departments1720000023000, StaffDepartments1720000024000, JobDepartmentsAndApproval1720000025000, MaterialRolls1720000026000, RollStock1720000027000],
+      migrations: [InitialPlatformSchema1720000000000, PaymentCheckoutSchema1720000001000, OperationsJobsSchema1720000002000, ProductionJobActivitySchema1720000003000, StaffAccessSchema1720000004000, UniqueProductionOrderItem1720000005000, MultiItemOrders1720000006000, OrderLookupIndices1720000007000, PricingRuleCopyFields1720000008000, CustomersPeopleAndRefunds1720000009000, CommerceIntegrity1720000010000, CustomerPhoneIdentity1720000011000, MaterialSizeLimits1720000012000, WholeCediAmounts1720000013000, ProductPriceDecimals1720000014000, ReleaseOverrides1720000015000, MaterialItems1720000016000, MaterialConsumption1720000017000, MaterialItemRoll1720000018000, TolerancePercent1720000019000, MaterialPhysicalCount1720000020000, OfflineSync1720000021000, CustomerLockedFields1720000022000, Departments1720000023000, StaffDepartments1720000024000, JobDepartmentsAndApproval1720000025000, MaterialRolls1720000026000, RollStock1720000027000, LowStockNotice1720000028000],
       migrationsRun: true,
     };
 
@@ -109,6 +111,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
     PricingAdminService,
     PaymentReconciliationService,
     OwnerDigestService,
+    LowStockService,
     PeopleService,
     AnalyticsService,
     CustomerService,

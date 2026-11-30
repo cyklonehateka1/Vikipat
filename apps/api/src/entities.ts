@@ -436,6 +436,7 @@ export class MaterialItem {
   @Column('decimal',{precision:12,scale:4,nullable:true,transformer:{to:(v:number|null)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) rollWidthMetres!: number | null;
   @Column({type:'varchar',nullable:true}) serviceCode!: string | null;
   @Column('decimal',{precision:5,scale:2,default:90,transformer:{to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) tolerancePercent!: number;
+  @Column({ type: Date, nullable: true }) lowStockNotifiedAt!: Date | null;
   @Column('integer', { default: 1 }) version!: number;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
