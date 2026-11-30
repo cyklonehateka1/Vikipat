@@ -35,7 +35,7 @@ function fixture() {
       },
     },
   };
-  const notifications = { queueEmail: async () => {}, queueWhatsApp: async () => {} };
+  const notifications = { queueEmail: async () => {}, queueWhatsApp: async () => {}, queueSms: async () => {} };
   const service = new OrderService(null, null, orders, null, null, orders, null, null, null, null, null, notifications);
   return { service, state };
 }

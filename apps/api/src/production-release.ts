@@ -72,6 +72,11 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
       const whatsapp = await outbox.save(outbox.create({orderId, channel: 'whatsapp', recipient: order.customerPhone, template: 'order_status', payload}));
       notificationIds.push(whatsapp.id);
     }
+    // Walk-in customers are at the counter, so they are not texted.
+    if (order.source !== 'walk_in' && process.env.SMS_API_KEY && settings?.smsNotificationsEnabled !== false) {
+      const sms = await outbox.save(outbox.create({orderId, channel: 'sms', recipient: order.customerPhone, template: 'order_status', payload}));
+      notificationIds.push(sms.id);
+    }
   }
   return {jobs: created, notificationIds};
 }

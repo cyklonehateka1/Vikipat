@@ -26,7 +26,7 @@ function fixture({ failAudit = false, departmentCode = 'large_format' } = {}) {
     return result;
   } } };
   const notify = async (...args) => { assert.equal(committed, true, 'notify only after commit'); messages.push(args); };
-  const service = new OrderService(null, null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify });
+  const service = new OrderService(null, null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify, queueSms: async () => {} });
   return { service, state, messages };
 }
 

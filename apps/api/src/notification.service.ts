@@ -3,11 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { NotificationOutbox, Order, StoreSettings } from './entities';
 import { MailService } from './mail.service';
+import { SmsService } from './sms.service';
 
 @Injectable()
 export class NotificationService {
   private readonly logger=new Logger(NotificationService.name);
-  constructor(@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,@InjectRepository(StoreSettings) private settings:Repository<StoreSettings>,private mail:MailService){}
+  constructor(@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,@InjectRepository(StoreSettings) private settings:Repository<StoreSettings>,private mail:MailService,private sms:SmsService){}
 
   async queueEmail(order:Order,template:string,payload:Record<string,unknown>){
     if(!order.customerEmail)return;
@@ -19,6 +20,14 @@ export class NotificationService {
     const config=(await this.settings.find({take:1}))[0];
     if(!config?.whatsappNotificationsEnabled)return;
     const record=await this.outbox.save(this.outbox.create({orderId:order.id,channel:'whatsapp',recipient:order.customerPhone,template,payload:JSON.stringify(payload)}));
+    await this.deliver(record);
+  }
+  /** A text message for an order. Walk-in customers are already at the counter, so they get none. */
+  async queueSms(order:Order,template:string,payload:Record<string,unknown>){
+    if(order.source==='walk_in'||!order.customerPhone||!this.sms.configured)return;
+    const config=(await this.settings.find({take:1}))[0];
+    if(config&&!config.smsNotificationsEnabled)return;
+    const record=await this.outbox.save(this.outbox.create({orderId:order.id,channel:'sms',recipient:order.customerPhone,template,payload:JSON.stringify(payload)}));
     await this.deliver(record);
   }
   async deliverQueued(ids:string[]){
@@ -35,6 +44,7 @@ export class NotificationService {
     try{
       record.attempts+=1;
       if(record.channel==='email')await this.sendEmail(record);
+      else if(record.channel==='sms')await this.sendSms(record);
       else await this.sendWhatsApp(record);
       record.status='sent'; record.lastError='';
     }catch(error){
@@ -46,6 +56,10 @@ export class NotificationService {
   private async sendEmail(record:NotificationOutbox){
     const payload=JSON.parse(record.payload) as {subject?:string;text?:string};
     await this.mail.send({to:record.recipient,subject:payload.subject||'Your Vikipat order',text:payload.text||'',idempotencyKey:record.id});
+  }
+  private async sendSms(record:NotificationOutbox){
+    const payload=JSON.parse(record.payload) as {text?:string};
+    await this.sms.send(record.recipient,`Vikipat: ${payload.text||''}`.slice(0,320));
   }
   private async sendWhatsApp(record:NotificationOutbox){
     if(!process.env.WHATSAPP_API_URL||!process.env.WHATSAPP_ACCESS_TOKEN)throw new Error('WhatsApp API is not configured');

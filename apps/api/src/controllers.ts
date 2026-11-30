@@ -42,8 +42,8 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Get('dashboard') @UseGuards(AdminOnlyGuard) dashboard(){return this.admin.summary()}
   @Get('insights') @UseGuards(AdminOnlyGuard) insights(){return this.admin.insights()}
   @Get('activity') @UseGuards(AdminOnlyGuard) activity(@Query('entity') entity?:string,@Query('entityId') entityId?:string){return this.admin.activity({entity,entityId})}
-  @Get('settings') @UseGuards(AdminOnlyGuard) settings(){return this.admin.getSettings()}
-  @Patch('settings') @UseGuards(AdminOnlyGuard) updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return this.admin.updateSettings(dto,req.user!.email)}
+  @Get('settings') @UseGuards(AdminOnlyGuard) async settings(){return {...await this.admin.getSettings(),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
+  @Patch('settings') @UseGuards(AdminOnlyGuard) async updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return {...await this.admin.updateSettings(dto,req.user!.email),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
   @Get('quotes') @UseGuards(AdminOnlyGuard) quotes(){return this.admin.listQuotes()}
   @Patch('quotes/:id/status') @UseGuards(AdminOnlyGuard) updateQuote(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateQuoteStatusDto){return this.admin.updateQuoteStatus(id,dto.status,req.user!.email)}
   @Post('media') @UseGuards(AdminOnlyGuard) @UseInterceptors(FileInterceptor('file',imageUpload)) upload(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('A valid JPG, PNG or WebP image is required');return this.storage.upload(file,{prefix:'catalogue',kind:'image'})}

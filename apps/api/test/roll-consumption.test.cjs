@@ -130,7 +130,7 @@ function jobFixture({ existingConsumption = false, lines = [], rolls = [] } = {}
     return fn({ connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repos.get(entity) });
   } } };
   const notify = async () => {};
-  const service = new OrderService(null, null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify }, null, null, null, null);
+  const service = new OrderService(null, null, null, null, null, jobs, null, null, null, null, null, { queueEmail: notify, queueWhatsApp: notify, queueSms: async () => {} }, null, null, null, null);
   return { service, state };
 }
 

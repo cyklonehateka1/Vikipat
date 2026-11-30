@@ -26,7 +26,7 @@ function fixture({ pullupPrice } = {}) {
   ]);
   const manager = { connection: { options: { type: 'sqlite' } }, getRepository: (e) => repos.get(e), query: async () => {} };
   const orders = { manager: { transaction: async (fn) => fn(manager) }, existsBy: async () => false, save: async (o) => o };
-  const notifications = { queueEmail: async () => {}, queueWhatsApp: async () => {} };
+  const notifications = { queueEmail: async () => {}, queueWhatsApp: async () => {}, queueSms: async () => {} };
   const finishing = { rulesFor: async () => finishingRules };
   const pullups = {
     quote: async (material, level, sizeCm) => {

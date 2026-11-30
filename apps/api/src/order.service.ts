@@ -159,6 +159,7 @@ export class OrderService implements OnApplicationBootstrap {
     const receipt={subject:`Vikipat order ${orderNumber} received`,text:`Hello ${order.customerName}, your order number is ${orderNumber}. Current status: ${PUBLIC_STATUS[order.status]}.`};
     await this.notifications.queueEmail(order,'order_created',receipt);
     await this.notifications.queueWhatsApp(order,'order_created',receipt);
+    await this.notifications.queueSms(order,'order_created',receipt);
     return{id:order.id,orderNumber:order.orderNumber,status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,requiresReview:order.requiresReview,payment:payment?{provider:'paystack',reference:payment.reference,authorizationUrl:payment.authorizationUrl,accessCode:payment.accessCode,providerConfigured:payment.providerConfigured}:null};
   }
   async requestOtp(orderNumber:string,email:string){
@@ -378,6 +379,7 @@ export class OrderService implements OnApplicationBootstrap {
       const {order,payload}=result.notification;
       await this.notifications.queueEmail(order,'order_status',payload);
       await this.notifications.queueWhatsApp(order,'order_status',payload);
+      await this.notifications.queueSms(order,'order_status',payload);
     }
     return result.job;
   }

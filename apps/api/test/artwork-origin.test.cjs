@@ -22,7 +22,7 @@ function fixture() {
   const manager = { connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repos.get(entity) };
   const orders = { manager: { transaction: (fn) => fn(manager) }, existsBy: async () => false };
   const customers = { linkOrder: async () => 'customer-1' };
-  const notifications = { queueEmail: async () => {}, queueWhatsApp: async () => {} };
+  const notifications = { queueEmail: async () => {}, queueWhatsApp: async () => {}, queueSms: async () => {} };
   const payments = { initializePaystack: async () => null };
   const service = Object.create(OrderService.prototype);
   Object.assign(service, { orders, customers, notifications, payments });
