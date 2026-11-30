@@ -11,11 +11,11 @@ export class FinishingAffiliatePullUp1720000029000 implements MigrationInterface
       await queryRunner.query(`UPDATE "${table}" SET "affiliateRatePesewas" = ROUND(("employeeRatePesewas" + "marketerRatePesewas") / 2.0) WHERE "affiliateRatePesewas" = 0`);
     }
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS "finishing_options" (
-      "id" uuid PRIMARY KEY, "code" varchar NOT NULL UNIQUE, "name" varchar NOT NULL, "active" boolean NOT NULL DEFAULT true,
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(), "code" varchar NOT NULL UNIQUE, "name" varchar NOT NULL, "active" boolean NOT NULL DEFAULT true,
       "serviceCodes" text NOT NULL DEFAULT '[]', "config" text NOT NULL DEFAULT '{}', "updatedBy" varchar NOT NULL DEFAULT 'system',
       "version" integer NOT NULL DEFAULT 1, "createdAt" timestamp NOT NULL DEFAULT now(), "updatedAt" timestamp NOT NULL DEFAULT now())`);
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS "pullup_prices" (
-      "id" uuid PRIMARY KEY, "material" varchar NOT NULL, "level" varchar NOT NULL, "sizeCm" integer NOT NULL,
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(), "material" varchar NOT NULL, "level" varchar NOT NULL, "sizeCm" integer NOT NULL,
       "pricePesewas" integer NOT NULL, "active" boolean NOT NULL DEFAULT true, "updatedBy" varchar NOT NULL DEFAULT 'system',
       "createdAt" timestamp NOT NULL DEFAULT now(), "updatedAt" timestamp NOT NULL DEFAULT now())`);
     await queryRunner.query(`CREATE UNIQUE INDEX IF NOT EXISTS "IDX_pullup_prices_option" ON "pullup_prices" ("material", "level", "sizeCm")`);

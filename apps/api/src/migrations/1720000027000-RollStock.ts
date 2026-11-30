@@ -7,7 +7,7 @@ export class RollStock1720000027000 implements MigrationInterface {
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`CREATE TABLE IF NOT EXISTS "material_rolls" (
-      "id" uuid PRIMARY KEY, "materialItemId" varchar NOT NULL, "serviceCode" varchar NOT NULL,
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(), "materialItemId" varchar NOT NULL, "serviceCode" varchar NOT NULL,
       "widthInches" decimal(12,4) NOT NULL, "label" varchar NOT NULL,
       "initialMetres" decimal(12,2) NOT NULL, "remainingMetres" decimal(12,2) NOT NULL,
       "receivedBy" varchar NOT NULL DEFAULT 'system', "version" integer NOT NULL DEFAULT 1,

@@ -44,6 +44,7 @@ import { FinishingService } from './finishing.service';
 import { ExpenseService } from './expense.service';
 import { SmsService } from './sms.service';
 import { SmsSetting1720000031000 } from './migrations/1720000031000-SmsSetting';
+import { UuidDefaults1720000032000 } from './migrations/1720000032000-UuidDefaults';
 import { ExpenseController } from './expense.controller';
 import { Expenses1720000030000 } from './migrations/1720000030000-Expenses';
 import { PullUpService } from './pullup.service';
@@ -89,7 +90,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
       ssl: process.env.POSTGRES_SSL === 'true' ? { rejectUnauthorized: true } : false,
       entities,
       synchronize: false,
-      migrations: [InitialPlatformSchema1720000000000, PaymentCheckoutSchema1720000001000, OperationsJobsSchema1720000002000, ProductionJobActivitySchema1720000003000, StaffAccessSchema1720000004000, UniqueProductionOrderItem1720000005000, MultiItemOrders1720000006000, OrderLookupIndices1720000007000, PricingRuleCopyFields1720000008000, CustomersPeopleAndRefunds1720000009000, CommerceIntegrity1720000010000, CustomerPhoneIdentity1720000011000, MaterialSizeLimits1720000012000, WholeCediAmounts1720000013000, ProductPriceDecimals1720000014000, ReleaseOverrides1720000015000, MaterialItems1720000016000, MaterialConsumption1720000017000, MaterialItemRoll1720000018000, TolerancePercent1720000019000, MaterialPhysicalCount1720000020000, OfflineSync1720000021000, CustomerLockedFields1720000022000, Departments1720000023000, StaffDepartments1720000024000, JobDepartmentsAndApproval1720000025000, MaterialRolls1720000026000, RollStock1720000027000, LowStockNotice1720000028000, FinishingAffiliatePullUp1720000029000, Expenses1720000030000, SmsSetting1720000031000],
+      migrations: [InitialPlatformSchema1720000000000, PaymentCheckoutSchema1720000001000, OperationsJobsSchema1720000002000, ProductionJobActivitySchema1720000003000, StaffAccessSchema1720000004000, UniqueProductionOrderItem1720000005000, MultiItemOrders1720000006000, OrderLookupIndices1720000007000, PricingRuleCopyFields1720000008000, CustomersPeopleAndRefunds1720000009000, CommerceIntegrity1720000010000, CustomerPhoneIdentity1720000011000, MaterialSizeLimits1720000012000, WholeCediAmounts1720000013000, ProductPriceDecimals1720000014000, ReleaseOverrides1720000015000, MaterialItems1720000016000, MaterialConsumption1720000017000, MaterialItemRoll1720000018000, TolerancePercent1720000019000, MaterialPhysicalCount1720000020000, OfflineSync1720000021000, CustomerLockedFields1720000022000, Departments1720000023000, StaffDepartments1720000024000, JobDepartmentsAndApproval1720000025000, MaterialRolls1720000026000, RollStock1720000027000, LowStockNotice1720000028000, FinishingAffiliatePullUp1720000029000, Expenses1720000030000, SmsSetting1720000031000, UuidDefaults1720000032000],
       migrationsRun: true,
     };
 
