@@ -138,7 +138,7 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
             <label>Reference<input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} placeholder="Receipt or transaction number" /></label>
           </div>
           <label>What it was for{form.category === 'Other' ? '' : ' · optional'}<input required={form.category === 'Other'} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label>Receipt · optional<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => upload(e.target.files?.[0])} />{form.receiptUrl && <a href={form.receiptUrl} target="_blank" rel="noreferrer">{form.receiptName}</a>}</label>
+          <label>Receipt · optional<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => upload(e.target.files?.[0])} />{/^https?:\/\//i.test(form.receiptUrl) && <a href={form.receiptUrl} target="_blank" rel="noreferrer">{form.receiptName}</a>}</label>
           {editing && <label>Why are you changing it?<input required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="The old values are kept with this reason" /></label>}
           <div className="action-row"><button className="button primary" disabled={busy || (Boolean(editing) && reason.trim().length < 3)} type="submit">{busy ? 'Saving…' : editing ? 'Save changes' : 'Save expense'}</button><button type="button" className="button ghost" onClick={() => { setOpen(false); setEditing(null); }}>Cancel</button></div>
         </form>
@@ -155,7 +155,7 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
               <span>{methodLabel[e.method] ?? e.method}{e.reference ? <small>{e.reference}</small> : null}</span>
               <span className="num">{money(e.amountPesewas)}</span>
               <span className="row-actions">
-                {e.receiptUrl && <a href={e.receiptUrl} target="_blank" rel="noreferrer" aria-label="Open receipt"><Receipt /></a>}
+                {/^https?:\/\//i.test(e.receiptUrl) && <a href={e.receiptUrl} target="_blank" rel="noreferrer" aria-label="Open receipt"><Receipt /></a>}
                 {e.version > 1 && <button onClick={() => showHistory(e)} aria-label="Edit history" title="Edit history"><History /></button>}
                 {e.status === 'recorded' && <button onClick={() => startEdit(e)} aria-label="Edit expense" title="Edit"><Pencil /></button>}
                 {e.status === 'recorded' && <button className="danger" onClick={() => voidRow(e)} aria-label="Void expense" title="Void"><Trash2 /></button>}

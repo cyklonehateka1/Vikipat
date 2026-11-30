@@ -32,6 +32,13 @@ export class ExpenseService {
     if (date > today()) throw new BadRequestException('An expense cannot be dated in the future');
   }
 
+  // Receipts come from this app's own upload endpoint, never an arbitrary link.
+  private assertReceiptUrl(url?: string) {
+    if (!url) return;
+    const origin = process.env.API_PUBLIC_URL || 'http://localhost:3000';
+    if (!url.startsWith(`${origin}/uploads/`)) throw new BadRequestException('Attach the receipt by uploading it');
+  }
+
   private audit(actor: string, action: string, id: string, details: unknown) {
     return this.auditLog.save(this.auditLog.create({ actorEmail: actor, action, entity: 'expense', entityId: id, details: JSON.stringify(details) }));
   }
@@ -42,6 +49,7 @@ export class ExpenseService {
 
   async create(dto: CreateExpenseDto, actor: string) {
     this.assertDate(dto.expenseDate);
+    this.assertReceiptUrl(dto.receiptUrl);
     if (dto.category === 'Other' && !dto.description?.trim()) throw new BadRequestException('Describe what this expense was for');
     const saved = await this.expenses.save(this.expenses.create({
       expenseDate: dto.expenseDate, category: dto.category, description: dto.description?.trim() ?? '', amountPesewas: dto.amountPesewas,
@@ -56,6 +64,7 @@ export class ExpenseService {
     if (!expense) throw new NotFoundException('Expense not found');
     if (expense.status === 'voided') throw new BadRequestException('A voided expense cannot be changed');
     if (dto.expenseDate !== undefined) this.assertDate(dto.expenseDate);
+    if (dto.receiptUrl !== undefined && dto.receiptUrl !== expense.receiptUrl) this.assertReceiptUrl(dto.receiptUrl);
     const before = { expenseDate: expense.expenseDate, category: expense.category, description: expense.description, amountPesewas: expense.amountPesewas, paidTo: expense.paidTo, method: expense.method, reference: expense.reference, receiptUrl: expense.receiptUrl };
     const { reason, ...changes } = dto;
     const next = { ...before, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) };

@@ -84,3 +84,12 @@ test('the summary totals by category, leaves out voided ones and works out what 
   assert.equal(summary.netPesewas, 320000 - 5000 - 160000);
   assert.ok(a.id);
 });
+
+test('a receipt must be one uploaded to this app, not an arbitrary link', async () => {
+  const { service } = fixture();
+  await assert.rejects(service.create({ ...base, receiptUrl: 'javascript:alert(1)' }, 'a'), /uploading/);
+  await assert.rejects(service.create({ ...base, receiptUrl: 'https://evil.example/x.pdf' }, 'a'), /uploading/);
+  const origin = process.env.API_PUBLIC_URL || 'http://localhost:3000';
+  const saved = await service.create({ ...base, receiptUrl: `${origin}/uploads/receipt.pdf` }, 'a');
+  assert.equal(saved.receiptUrl, `${origin}/uploads/receipt.pdf`);
+});
