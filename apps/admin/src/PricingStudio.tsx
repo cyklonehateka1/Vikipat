@@ -1,11 +1,12 @@
+import FinishingStudio from './FinishingStudio';
 import { useEffect, useRef, useState } from 'react';
 import { Calculator, Check, FlaskConical, History, Plus, Ruler, Save, Trash2 } from 'lucide-react';
 import { api } from './api';
 
-export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;changeNote:string;updatedAt:string};
+export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;changeNote:string;updatedAt:string};
 export type RollWidth={feet:number;inches:number};
 export type MaterialSize={label:string;width:number;height:number;unit:'ft'|'in'};
-export type PricingRule={id:string;code:string;name:string;material:string;version:number;allowCustomSize:boolean;fixedSizes:MaterialSize[];employeeRatePesewas:number;marketerRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;active:boolean;updatedAt:string;draft:PricingDraft|null};
+export type PricingRule={id:string;code:string;name:string;material:string;version:number;allowCustomSize:boolean;fixedSizes:MaterialSize[];employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;active:boolean;updatedAt:string;draft:PricingDraft|null};
 type PricingResult={rollFeet:number|null;rollWidthInches:number|null;billedWidthInches:number;billedHeightInches:number;disposition:string;totalAreaSqFt:number;basePesewas:number;totalPesewas:number;ratePesewasPerSqFt:number};
 type Props={rules:PricingRule[];onReload:()=>Promise<void>;notify:(text:string)=>void};
 
@@ -45,7 +46,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   const[selectedId,setSelectedId]=useState(rules[0]?.id||'');
   const selected=rules.find(rule=>rule.id===selectedId)||rules[0];
   const[addingService,setAddingService]=useState(false);
-  const[newService,setNewService]=useState({name:'',employee:'',marketer:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi' as PricingRule['roundingMode']});
+  const[newService,setNewService]=useState({name:'',employee:'',marketer:'',affiliate:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi' as PricingRule['roundingMode']});
   const[newRolls,setNewRolls]=useState<RollRow[]>([]);
   const[newRollLength,setNewRollLength]=useState('50');
   const[serviceBusy,setServiceBusy]=useState(false);
@@ -53,8 +54,8 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   async function addService(e:React.FormEvent){
     e.preventDefault();setServiceBusy(true);setServiceError('');
     try{
-      const created=await api.createPricingRule<PricingRule>({name:newService.name,employeeRatePesewas:pesewas(newService.employee),marketerRatePesewas:pesewas(newService.marketer),walkInRatePesewas:pesewas(newService.walkIn),onlineRatePesewas:pesewas(newService.online),designMinimumPesewas:pesewas(newService.designMinimum),roundingMode:newService.roundingMode,rolls:fromRows(newRolls),rollLengthMetres:Number(newRollLength)||50});
-      setNewService({name:'',employee:'',marketer:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi'});
+      const created=await api.createPricingRule<PricingRule>({name:newService.name,employeeRatePesewas:pesewas(newService.employee),marketerRatePesewas:pesewas(newService.marketer),affiliateRatePesewas:pesewas(newService.affiliate),walkInRatePesewas:pesewas(newService.walkIn),onlineRatePesewas:pesewas(newService.online),designMinimumPesewas:pesewas(newService.designMinimum),roundingMode:newService.roundingMode,rolls:fromRows(newRolls),rollLengthMetres:Number(newRollLength)||50});
+      setNewService({name:'',employee:'',marketer:'',affiliate:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi'});
       setNewRolls([]);setNewRollLength('50');
       setAddingService(false);
       await onReload();
@@ -67,14 +68,14 @@ export default function PricingStudio({rules,onReload,notify}:Props){
     {serviceError&&<div className="alert" role="alert">{serviceError}</div>}
     {addingService&&<form className="form-grid three" onSubmit={addService} style={{margin:'12px 0'}}>
       <label>Name<input required value={newService.name} onChange={e=>setNewService({...newService,name:e.target.value})}/></label>
-      {(['employee','marketer','walkIn','online'] as const).map(key=><label key={key}>{key} rate (GH₵/ft²)<input required type="number" min="0" step="0.01" value={newService[key]} onChange={e=>setNewService({...newService,[key]:e.target.value})}/></label>)}
+      {(['employee','marketer','affiliate','walkIn','online'] as const).map(key=><label key={key}>{key} rate (GH₵/ft²)<input required type="number" min="0" step="0.01" value={newService[key]} onChange={e=>setNewService({...newService,[key]:e.target.value})}/></label>)}
       <label>Design minimum<input required type="number" min="100" step="0.01" value={newService.designMinimum} onChange={e=>setNewService({...newService,designMinimum:e.target.value})}/></label>
       <label>Rounding<select value={newService.roundingMode} onChange={e=>setNewService({...newService,roundingMode:e.target.value as PricingRule['roundingMode']})}><option value="nearest_cedi">Nearest cedi</option><option value="up_to_cedi">Always round up</option></select></label>
       <div className="form-wide"><RollEditor rows={newRolls} length={newRollLength} onRows={setNewRolls} onLength={setNewRollLength}/></div>
       <button className="button primary" disabled={serviceBusy||!rowsValid(newRolls)} type="submit">{serviceBusy?'Saving…':'Save service'}</button>
     </form>}
   </>;
-  const[form,setForm]=useState({employee:'',marketer:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi' as PricingRule['roundingMode'],rolls:[] as RollRow[],rollLength:'50',changeNote:''});
+  const[form,setForm]=useState({employee:'',marketer:'',affiliate:'',walkIn:'',online:'',designMinimum:'100.00',roundingMode:'nearest_cedi' as PricingRule['roundingMode'],rolls:[] as RollRow[],rollLength:'50',changeNote:''});
   const[test,setTest]=useState({width:'3',height:'3',unit:'ft',quantity:'1',priceBook:'online',needsDesign:false});
   const[result,setResult]=useState<PricingResult|null>(null);
   const[busy,setBusy]=useState<'save'|'test'|'publish'|'sizes'|''>('');
@@ -87,7 +88,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   useEffect(()=>{
     if(!selected)return;
     const source=selected.draft||selected;
-    setForm({employee:cedis(source.employeeRatePesewas),marketer:cedis(source.marketerRatePesewas),walkIn:cedis(source.walkInRatePesewas),online:cedis(source.onlineRatePesewas),designMinimum:cedis(source.designMinimumPesewas),roundingMode:source.roundingMode,rolls:toRows(source.rolls),rollLength:String(source.rollLengthMetres||50),changeNote:selected.draft?.changeNote||''});
+    setForm({employee:cedis(source.employeeRatePesewas),marketer:cedis(source.marketerRatePesewas),affiliate:cedis(source.affiliateRatePesewas),walkIn:cedis(source.walkInRatePesewas),online:cedis(source.onlineRatePesewas),designMinimum:cedis(source.designMinimumPesewas),roundingMode:source.roundingMode,rolls:toRows(source.rolls),rollLength:String(source.rollLengthMetres||50),changeNote:selected.draft?.changeNote||''});
     setResult(null);setError('');
   },[selected?.id,selected?.draft?.updatedAt]);
 
@@ -105,10 +106,10 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   if(!selected)return <div className="view-enter"><section className="surface"><div className="section-title"><div><h2>Print services</h2><p>No services yet</p></div>{newServiceToggle}</div>{newServiceForm}</section><section className="surface pricing-empty"><Calculator/><h2>No pricing rules</h2><p>Published service rates will appear here.</p></section></div>;
   const source=selected.draft||selected;
   const rollsOk=rowsValid(form.rolls)&&Number(form.rollLength)>=1;
-  const ratesDirty=pesewas(form.employee)!==source.employeeRatePesewas||pesewas(form.marketer)!==source.marketerRatePesewas||pesewas(form.walkIn)!==source.walkInRatePesewas||pesewas(form.online)!==source.onlineRatePesewas||pesewas(form.designMinimum)!==source.designMinimumPesewas||form.roundingMode!==source.roundingMode||!sameRolls(fromRows(form.rolls),source.rolls||[])||Number(form.rollLength)!==(source.rollLengthMetres||50);
+  const ratesDirty=pesewas(form.employee)!==source.employeeRatePesewas||pesewas(form.marketer)!==source.marketerRatePesewas||pesewas(form.affiliate)!==source.affiliateRatePesewas||pesewas(form.walkIn)!==source.walkInRatePesewas||pesewas(form.online)!==source.onlineRatePesewas||pesewas(form.designMinimum)!==source.designMinimumPesewas||form.roundingMode!==source.roundingMode||!sameRolls(fromRows(form.rolls),source.rolls||[])||Number(form.rollLength)!==(source.rollLengthMetres||50);
   dirtyRef.current=ratesDirty;
   const choose=(id:string)=>{if(id===selected.id)return;if(ratesDirty&&!window.confirm(`Your rate changes to ${selected.name} are not saved. Leave them?`))return;setSelectedId(id);};
-  const payload=()=>({employeeRatePesewas:pesewas(form.employee),marketerRatePesewas:pesewas(form.marketer),walkInRatePesewas:pesewas(form.walkIn),onlineRatePesewas:pesewas(form.online),designMinimumPesewas:pesewas(form.designMinimum),roundingMode:form.roundingMode,rolls:fromRows(form.rolls),rollLengthMetres:Number(form.rollLength),changeNote:form.changeNote});
+  const payload=()=>({employeeRatePesewas:pesewas(form.employee),marketerRatePesewas:pesewas(form.marketer),affiliateRatePesewas:pesewas(form.affiliate),walkInRatePesewas:pesewas(form.walkIn),onlineRatePesewas:pesewas(form.online),designMinimumPesewas:pesewas(form.designMinimum),roundingMode:form.roundingMode,rolls:fromRows(form.rolls),rollLengthMetres:Number(form.rollLength),changeNote:form.changeNote});
   async function save(){setBusy('save');setError('');try{await api.savePricingDraft(selected.id,payload());await onReload();notify('Pricing draft saved')}catch(e){setError(errorText(e))}finally{setBusy('')}}
   async function runTest(){setBusy('test');setError('');try{const draft=await api.savePricingDraft<PricingDraft>(selected.id,payload());await onReload();setResult(await api.testPricingDraft<PricingResult>(draft.id,{width:Number(test.width),height:Number(test.height),unit:test.unit,quantity:Number(test.quantity),priceBook:test.priceBook,needsDesign:test.needsDesign}))}catch(e){setError(errorText(e))}finally{setBusy('')}}
   const sizeRowsValid=sizes.rows.every(row=>row.label.trim()&&Number(row.width)>=0.1&&Number(row.height)>=0.1);
@@ -118,17 +119,17 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   async function publish(){if(!selected.draft)return;setBusy('publish');setError('');try{await api.publishPricingDraft(selected.draft.id);await onReload();notify('New pricing version published')}catch(e){setError(errorText(e))}finally{setBusy('')}}
 
   const shown=rules.filter(rule=>rule.name.toLowerCase().includes(query.toLowerCase()));
-  const bookLabel:Record<string,string>={online:'Online',walk_in:'Walk in',marketer:'Marketer',employee:'Employee'};
+  const bookLabel:Record<string,string>={online:'Online',walk_in:'Walk in',marketer:'Marketer',affiliate:'Affiliate',employee:'Employee'};
   return <div className="pricing view-enter">
     <div className="pricing-main">
       <div className="toolbar"><label className="search-box"><Calculator size={14}/><input placeholder="Search rates" value={query} onChange={e=>setQuery(e.target.value)}/></label>{newServiceToggle}</div>
       {newServiceForm}
-      <div className="grid-table rates-grid"><div className="grid-row grid-head"><span>Service</span><span className="num">Employee</span><span className="num">Marketer</span><span className="num">Walk in</span><span className="num">Online</span><span/></div>{shown.map(rule=><div key={rule.id} className={'grid-row clickable'+(selected.id===rule.id?' selected':'')} onClick={()=>choose(rule.id)}><div className="person"><strong>{rule.name}</strong>{rule.allowCustomSize===false&&<small>Set sizes only</small>}</div><span className="num rate">{cedis(rule.employeeRatePesewas)}</span><span className="num rate">{cedis(rule.marketerRatePesewas)}</span><span className="num rate">{cedis(rule.walkInRatePesewas)}</span><span className="num rate">{cedis(rule.onlineRatePesewas)}</span><span className={'status '+(rule.draft?'pending':rule.active?'active':'draft')}>{rule.draft?'Draft':rule.active?'Active':'Off'}</span></div>)}</div>
+      <div className="grid-table rates-grid"><div className="grid-row grid-head"><span>Service</span><span className="num">Employee</span><span className="num">Marketer</span><span className="num">Affiliate</span><span className="num">Walk in</span><span className="num">Online</span><span/></div>{shown.map(rule=><div key={rule.id} className={'grid-row clickable'+(selected.id===rule.id?' selected':'')} onClick={()=>choose(rule.id)}><div className="person"><strong>{rule.name}</strong>{rule.allowCustomSize===false&&<small>Set sizes only</small>}</div><span className="num rate">{cedis(rule.employeeRatePesewas)}</span><span className="num rate">{cedis(rule.marketerRatePesewas)}</span><span className="num rate">{cedis(rule.affiliateRatePesewas)}</span><span className="num rate">{cedis(rule.walkInRatePesewas)}</span><span className="num rate">{cedis(rule.onlineRatePesewas)}</span><span className={'status '+(rule.draft?'pending':rule.active?'active':'draft')}>{rule.draft?'Draft':rule.active?'Active':'Off'}</span></div>)}</div>
       <p className="muted rates-note">Rates are GH₵ per square foot.</p>
       <section className="rate-editor">
         <div className="rate-editor-head"><div><h3>{selected.name}</h3><span className="muted">Version {selected.version} · updated {when(selected.updatedAt)}{selected.draft?' · unpublished draft':''}</span></div><History/></div>
         {error&&<div className="alert" role="alert">{error}</div>}
-        <div className="pricing-rate-grid">{([['employee','Employee'],['marketer','Marketer'],['walkIn','Walk in'],['online','Online']] as const).map(([key,label])=><label key={key}>{label}<input type="number" min="0" step="0.01" value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}</div>
+        <div className="pricing-rate-grid">{([['employee','Employee'],['marketer','Marketer'],['affiliate','Affiliate'],['walkIn','Walk in'],['online','Online']] as const).map(([key,label])=><label key={key}>{label}<input type="number" min="0" step="0.01" value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}</div>
         <div className="pricing-policy"><label>Design minimum (GH₵)<input type="number" min="100" step="0.01" value={form.designMinimum} onChange={e=>setForm({...form,designMinimum:e.target.value})}/></label><label>Rounding<select value={form.roundingMode} onChange={e=>setForm({...form,roundingMode:e.target.value as PricingRule['roundingMode']})}><option value="nearest_cedi">Nearest cedi</option><option value="up_to_cedi">Always round up</option></select></label></div>
         <RollEditor rows={form.rolls} length={form.rollLength} onRows={rolls=>setForm({...form,rolls})} onLength={rollLength=>setForm({...form,rollLength})}/>
         <label className="pricing-note">Reason for change<textarea value={form.changeNote} maxLength={300} onChange={e=>setForm({...form,changeNote:e.target.value})} placeholder="Example: Approved November walk in rate update"/></label>
@@ -152,10 +153,11 @@ export default function PricingStudio({rules,onReload,notify}:Props){
           <div className="pricing-actions"><button type="button" className="button ghost" disabled={busy!==''||!sizesValid} onClick={saveSizes}><Ruler/>{busy==='sizes'?'Saving…':'Save sizes'}</button></div>
         </div>
       </section>
+      <FinishingStudio rules={rules.map(r=>({code:r.code,name:r.name}))} notify={notify}/>
     </div>
     <aside className="pricing-panel side-panel">
       <div className="panel-head"><span className="muted">Try it</span><strong>{selected.name}</strong></div>
-      <div className="try-fields"><label>Width<input type="number" min="0.1" value={test.width} onChange={e=>setTest({...test,width:e.target.value})}/></label><label>Height<input type="number" min="0.1" value={test.height} onChange={e=>setTest({...test,height:e.target.value})}/></label><label>Unit<select value={test.unit} onChange={e=>setTest({...test,unit:e.target.value})}><option value="ft">Feet</option><option value="in">Inches</option></select></label><label>Quantity<input type="number" min="1" step="1" value={test.quantity} onChange={e=>setTest({...test,quantity:e.target.value})}/></label><label>Price book<select value={test.priceBook} onChange={e=>setTest({...test,priceBook:e.target.value})}><option value="online">Online</option><option value="walk_in">Walk in</option><option value="marketer">Marketer</option><option value="employee">Employee</option></select></label><label className="sandbox-check"><input type="checkbox" checked={test.needsDesign} onChange={e=>setTest({...test,needsDesign:e.target.checked})}/>Needs design</label></div>
+      <div className="try-fields"><label>Width<input type="number" min="0.1" value={test.width} onChange={e=>setTest({...test,width:e.target.value})}/></label><label>Height<input type="number" min="0.1" value={test.height} onChange={e=>setTest({...test,height:e.target.value})}/></label><label>Unit<select value={test.unit} onChange={e=>setTest({...test,unit:e.target.value})}><option value="ft">Feet</option><option value="in">Inches</option></select></label><label>Quantity<input type="number" min="1" step="1" value={test.quantity} onChange={e=>setTest({...test,quantity:e.target.value})}/></label><label>Price book<select value={test.priceBook} onChange={e=>setTest({...test,priceBook:e.target.value})}><option value="online">Online</option><option value="walk_in">Walk in</option><option value="marketer">Marketer</option><option value="affiliate">Affiliate</option><option value="employee">Employee</option></select></label><label className="sandbox-check"><input type="checkbox" checked={test.needsDesign} onChange={e=>setTest({...test,needsDesign:e.target.checked})}/>Needs design</label></div>
       <button type="button" className="button primary" disabled={busy!==''||form.changeNote.trim().length<3} onClick={runTest}><FlaskConical/>{busy==='test'?'Calculating…':'Calculate'}</button>
       {form.changeNote.trim().length<3&&<p className="muted">Add a reason for change to test these rates.</p>}
       {result&&<div className="kvs" aria-live="polite"><div className="kv"><span>Rate applied</span><span>{bookLabel[test.priceBook]}, GH₵ {cedis(result.ratePesewasPerSqFt)} / sq ft</span></div>{result.rollWidthInches!=null&&<div className="kv"><span>Cut from</span><span>{result.rollFeet} ft roll, charged {result.billedWidthInches} × {result.billedHeightInches} in</span></div>}<div className="kv"><span>Area</span><span>{result.totalAreaSqFt} sq ft</span></div><div className="kv"><span>Base price</span><span>GH₵ {cedis(result.basePesewas)}</span></div><div className="try-total"><span>Total</span><strong>GH₵ {whole(result.totalPesewas)}</strong></div><span className="muted">{form.roundingMode==='up_to_cedi'?'Rounded up to the nearest cedi':'Rounded to the nearest cedi'} · {result.disposition.replaceAll('_',' ')}</span></div>}
