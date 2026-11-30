@@ -284,7 +284,7 @@ export default function Checkout() {
       }
 
       navigate(
-        `/confirmation?orderNumber=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(customerEmail.trim().toLowerCase())}&payment=${encodeURIComponent(data.payment?.reference || '')}`,
+        `/confirmation?orderNumber=${encodeURIComponent(orderNumber)}&email=${encodeURIComponent(customerEmail.trim().toLowerCase())}&payment=${encodeURIComponent(data.payment?.reference || '')}&receipt=${encodeURIComponent(data.receiptToken || '')}`,
       );
     } catch (err) {
       setSubmitError(

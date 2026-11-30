@@ -7,6 +7,7 @@ import { StatusPanel } from '../components/ProductGrid';
 import { useToast } from '../components/Toast';
 import { API_BASE } from '../lib/api';
 import { whatsappLink } from '../lib/format';
+import { Receipt, ReceiptData } from '../components/Receipt';
 import { useTitle } from '../lib/useTitle';
 import { site } from '../site';
 import '../styles/pages/confirmation.css';
@@ -18,6 +19,8 @@ export default function OrderConfirmation() {
   const orderNumber = params.get('orderNumber') || '';
   const email = params.get('email') || '';
   const paymentReference = params.get('payment') || params.get('reference') || '';
+  const receiptToken = params.get('receipt') || '';
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(paymentReference ? 'checking' : 'none');
   const { show } = useToast();
 
@@ -39,6 +42,21 @@ export default function OrderConfirmation() {
       cancelled = true;
     };
   }, [paymentReference]);
+
+  // The receipt follows the payment: an invoice until Paystack confirms it, a receipt after.
+  useEffect(() => {
+    if (!orderNumber || !receiptToken || paymentStatus === 'checking') return;
+    let cancelled = false;
+    fetch(`${API_BASE}/orders/${encodeURIComponent(orderNumber)}/receipt?t=${encodeURIComponent(receiptToken)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setReceipt(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [orderNumber, receiptToken, paymentStatus]);
 
   if (!orderNumber) {
     return (
@@ -68,7 +86,7 @@ export default function OrderConfirmation() {
   const trackHref = `/track-order?order=${encodeURIComponent(orderNumber)}${email ? `&email=${encodeURIComponent(email)}` : ''}`;
 
   const steps = [
-    { title: 'Receipt', text: `We email your receipt${email ? ` to ${email}` : ''}.` },
+    { title: 'Receipt', text: `We email your receipt${email ? ` to ${email}` : ''} once your payment is confirmed. You can also download it above.` },
     { title: 'Artwork check', text: 'We check your artwork and send a proof if something needs your approval.' },
     { title: 'Print and hand-over', text: 'We print, then message you when it is ready for pickup or on its way.' },
   ];
@@ -121,6 +139,15 @@ export default function OrderConfirmation() {
             <OrderProgress status={progressStatus} />
           </div>
         </section>
+
+        {receipt && (
+          <section aria-label="Your receipt">
+            <Receipt
+              data={receipt}
+              downloadUrl={`${API_BASE}/orders/${encodeURIComponent(orderNumber)}/receipt.pdf?t=${encodeURIComponent(receiptToken)}`}
+            />
+          </section>
+        )}
 
         <section className="cf-card" aria-labelledby="next-title">
           <h2 className="cf-title" id="next-title">
