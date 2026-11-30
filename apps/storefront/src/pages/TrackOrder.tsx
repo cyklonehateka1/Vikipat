@@ -12,7 +12,6 @@ import '../styles/pages/track.css';
 
 type OrderView = {
   orderNumber: string;
-  receiptToken?: string;
   customerName: string;
   status: string;
   paymentStatus: string;
@@ -289,16 +288,10 @@ export default function TrackOrder() {
             )}
 
             <div className="track-actions">
-              {order.receiptToken && (
-                <a
-                  className="btn btn-primary btn-lg btn-block"
-                  href={`${API_BASE}/orders/${encodeURIComponent(order.orderNumber)}/receipt.pdf?t=${encodeURIComponent(order.receiptToken)}`}
-                  download
-                >
-                  <Download aria-hidden="true" />
-                  {order.paymentStatus === 'paid' ? 'Download receipt' : 'Download invoice'}
-                </a>
-              )}
+              <a className="btn btn-primary btn-lg btn-block" href={`${API_BASE}/order-tracking/receipt.pdf`} download>
+                <Download aria-hidden="true" />
+                {order.paymentStatus === 'paid' ? 'Download receipt' : 'Download invoice'}
+              </a>
               <a
                 className="btn btn-secondary btn-lg btn-block"
                 href={whatsappLink(`Hello ${site.name}, I have a question about order ${order.orderNumber}.`)}

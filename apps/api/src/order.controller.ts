@@ -25,6 +25,8 @@ export class CustomerOrderController {
   @Post('order-tracking/request-otp') @Throttle({default:{limit:5,ttl:15*60000}}) requestOtp(@Body() dto:RequestTrackingOtpDto){return this.orders.requestOtp(dto.orderNumber,dto.email)}
   @Post('order-tracking/verify-otp') @Throttle({default:{limit:10,ttl:15*60000}}) async verifyOtp(@Body() dto:VerifyTrackingOtpDto,@Res({passthrough:true}) response:Response){const result=await this.orders.verifyOtp(dto.orderNumber,dto.email,dto.code);response.cookie('order_tracking',result.token,trackingCookie);return{order:result.order}}
   @Get('order-tracking/order') tracked(@Req() request:Request){return this.orders.tracked(request.cookies?.order_tracking)}
+  // A customer who has verified by email code downloads their receipt with that session, so no token is put in the address.
+  @Get('order-tracking/receipt.pdf') @Throttle({default:{limit:20,ttl:60000}}) async trackedReceiptPdf(@Req() request:Request,@Res() res:Response){const model=await this.receipts.modelById(await this.orders.trackedOrderId(request.cookies?.order_tracking));const pdf=await this.receipts.pdf(model);res.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${model.number}.pdf"`,'Cache-Control':'private, no-store'});res.send(pdf)}
   @Post('order-tracking/logout') logout(@Res({passthrough:true}) response:Response){response.clearCookie('order_tracking',{...trackingCookie,maxAge:0});return{success:true}}
 }
 

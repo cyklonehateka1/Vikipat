@@ -188,7 +188,10 @@ export class OrderService implements OnApplicationBootstrap {
     otp.attempts+=1; if(otp.codeHash!==this.hmac(`${order.id}:${code}`)){await this.otps.save(otp);throw new UnauthorizedException('Invalid or expired verification code')}
     otp.consumed=true;await this.otps.save(otp);const token=await this.jwt.signAsync({orderId:order.id,emailHash:this.hmac(order.customerEmail)},{audience:'vikipat-order-tracking',expiresIn:'20m'});return{token,order:await this.safeOrder(order)};
   }
-  async tracked(token:string|undefined){if(!token)throw new UnauthorizedException('Verification required');try{const p=await this.jwt.verifyAsync<{orderId:string,emailHash:string}>(token,{issuer:'vikipat-api',audience:'vikipat-order-tracking'});const order=await this.orders.findOneBy({id:p.orderId});if(!order||this.hmac(order.customerEmail)!==p.emailHash)throw new UnauthorizedException();return this.safeOrder(order)}catch{throw new UnauthorizedException('Tracking session expired')}}
+  private async trackedOrder(token:string|undefined){if(!token)throw new UnauthorizedException('Verification required');try{const p=await this.jwt.verifyAsync<{orderId:string,emailHash:string}>(token,{issuer:'vikipat-api',audience:'vikipat-order-tracking'});const order=await this.orders.findOneBy({id:p.orderId});if(!order||this.hmac(order.customerEmail)!==p.emailHash)throw new UnauthorizedException();return order}catch{throw new UnauthorizedException('Tracking session expired')}}
+  async tracked(token:string|undefined){return this.safeOrder(await this.trackedOrder(token))}
+  /** The order id for a verified tracking session, so its receipt can be served without a link token. */
+  async trackedOrderId(token:string|undefined){return (await this.trackedOrder(token)).id}
   async list(){return this.orders.find({order:{createdAt:'DESC'},take:250})}
   async listProductionJobs(actor:{role:string;departmentId:string|null;strict:boolean}){
     const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});
@@ -406,7 +409,7 @@ export class OrderService implements OnApplicationBootstrap {
     await this.notifications.deliverQueued(result.notificationIds);
     return {jobs:result.jobs,version:result.version};
   }
-  private async safeOrder(order:Order){const items=await this.items.findBy({orderId:order.id});const history=await this.history.find({where:{orderId:order.id,customerVisible:true},order:{createdAt:'ASC'}});return{orderNumber:order.orderNumber,receiptToken:receiptToken(order.id),customerName:order.customerName,status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,promisedDate:order.promisedDate,createdAt:order.createdAt,updatedAt:order.updatedAt,items:items.map(i=>({name:i.name,quantity:i.quantity,totalPesewas:i.totalPesewas,specification:JSON.parse(i.specification)})),timeline:history.map(h=>({status:PUBLIC_STATUS[h.status],note:h.note,createdAt:h.createdAt}))}}
+  private async safeOrder(order:Order){const items=await this.items.findBy({orderId:order.id});const history=await this.history.find({where:{orderId:order.id,customerVisible:true},order:{createdAt:'ASC'}});return{orderNumber:order.orderNumber,customerName:order.customerName,status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,promisedDate:order.promisedDate,createdAt:order.createdAt,updatedAt:order.updatedAt,items:items.map(i=>({name:i.name,quantity:i.quantity,totalPesewas:i.totalPesewas,specification:JSON.parse(i.specification)})),timeline:history.map(h=>({status:PUBLIC_STATUS[h.status],note:h.note,createdAt:h.createdAt}))}}
   private assertArtworkUrl(url:string){const origin=process.env.API_PUBLIC_URL||'http://localhost:3000';if(!url.startsWith(origin+'/uploads/'))throw new BadRequestException('Invalid artwork URL')}
   private hmac(value:string){return createHmac('sha256',process.env.TRACKING_OTP_SECRET||process.env.JWT_SECRET||'development-only').update(value).digest('hex')}
   /**
