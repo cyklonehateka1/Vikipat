@@ -295,3 +295,28 @@ export class SavePullUpPriceDto {
   @IsInt() @Min(100) @Max(100000000) pricePesewas!: number;
   @IsBoolean() active!: boolean;
 }
+
+const EXPENSE_CATEGORY_LIST = ['Electricity','Water','Rent','Internet & airtime','Repairs & maintenance','Transport & delivery','Fuel & generator','Equipment & tools','Packaging & supplies','Marketing & advertising','Licences, taxes & levies','Bank & mobile money charges','Cleaning & security','Meals & staff welfare','Other'];
+const EXPENSE_METHOD_LIST = ['cash','momo','bank_transfer','cheque','card'];
+export class CreateExpenseDto {
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) expenseDate!: string;
+  @IsIn(EXPENSE_CATEGORY_LIST) category!: string;
+  @IsOptional() @StripTags() @IsString() @Length(0,300) description?: string;
+  @IsInt() @Min(1) @Max(1000000000) amountPesewas!: number;
+  @IsOptional() @StripTags() @IsString() @Length(0,120) paidTo?: string;
+  @IsIn(EXPENSE_METHOD_LIST) method!: string;
+  @IsOptional() @StripTags() @IsString() @Length(0,120) reference?: string;
+  @IsOptional() @IsString() @Length(0,500) receiptUrl?: string;
+}
+export class UpdateExpenseDto {
+  @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) expenseDate?: string;
+  @IsOptional() @IsIn(EXPENSE_CATEGORY_LIST) category?: string;
+  @IsOptional() @StripTags() @IsString() @Length(0,300) description?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(1000000000) amountPesewas?: number;
+  @IsOptional() @StripTags() @IsString() @Length(0,120) paidTo?: string;
+  @IsOptional() @IsIn(EXPENSE_METHOD_LIST) method?: string;
+  @IsOptional() @StripTags() @IsString() @Length(0,120) reference?: string;
+  @IsOptional() @IsString() @Length(0,500) receiptUrl?: string;
+  @IsString() @Length(3,300) reason!: string;
+}
+export class VoidExpenseDto { @IsString() @Length(3,300) reason!: string; }

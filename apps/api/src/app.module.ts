@@ -41,6 +41,9 @@ import { MaterialService } from './material.service';
 import { OwnerDigestService } from './owner-digest.service';
 import { LowStockService } from './low-stock.service';
 import { FinishingService } from './finishing.service';
+import { ExpenseService } from './expense.service';
+import { ExpenseController } from './expense.controller';
+import { Expenses1720000030000 } from './migrations/1720000030000-Expenses';
 import { PullUpService } from './pullup.service';
 import { FinishingController } from './finishing.controller';
 import { FinishingAffiliatePullUp1720000029000 } from './migrations/1720000029000-FinishingAffiliatePullUp';
@@ -54,7 +57,7 @@ import { PaymentReconciliationService } from './payment-reconciliation.service';
 import { CustomerService } from './customer.service';
 import { MailService } from './mail.service';
 import { StorageService } from './storage.service';
-import { OrderRefund, BusinessPolicy, AttendanceRecord, AuditLog, Customer, Department, Employee, Estimate, MaterialConsumption, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, NotificationOutbox, Order, OrderItem, OrderStatusHistory, OrderTrackingOtp, PasswordResetToken, PaymentTransaction, PayrollRun, Payslip, PricingRuleDraft, Product, ProductionJob, ProductionJobActivity, QuoteRequest, ReleaseOverride, ServicePriceRule, ServicePriceRuleVersion, StockActivity, StoreSettings, SyncedCommand, User, FinishingOption, PullUpPrice, } from './entities';
+import { OrderRefund, BusinessPolicy, AttendanceRecord, AuditLog, Customer, Department, Employee, Estimate, MaterialConsumption, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, NotificationOutbox, Order, OrderItem, OrderStatusHistory, OrderTrackingOtp, PasswordResetToken, PaymentTransaction, PayrollRun, Payslip, PricingRuleDraft, Product, ProductionJob, ProductionJobActivity, QuoteRequest, ReleaseOverride, ServicePriceRule, ServicePriceRuleVersion, StockActivity, StoreSettings, SyncedCommand, User, FinishingOption, PullUpPrice, Expense, ExpenseRevision } from './entities';
 import { PricingAdminController } from './pricing-admin.controller';
 import { AnalyticsController, CustomerController, PeopleController } from './people.controller';
 import { PeopleService } from './people.service';
@@ -66,7 +69,7 @@ import { OperationsJobsSchema1720000002000 } from './migrations/1720000002000-Op
 import { ProductionJobActivitySchema1720000003000 } from './migrations/1720000003000-ProductionJobActivitySchema';
 import { AdminOnlyGuard, OperationsGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
-const entities = [FinishingOption, PullUpPrice, OrderRefund, BusinessPolicy,User, Product, StockActivity, StoreSettings, AuditLog, QuoteRequest, ServicePriceRule, ServicePriceRuleVersion, PricingRuleDraft, Estimate, Customer, Order, OrderItem, ProductionJob, ProductionJobActivity, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, NotificationOutbox, Employee, AttendanceRecord, PayrollRun, Payslip, PasswordResetToken, ReleaseOverride, MaterialItem, MaterialRoll, MaterialStockActivity, MaterialConsumption, MaterialPhysicalCount, Department, SyncedCommand];
+const entities = [Expense, ExpenseRevision, FinishingOption, PullUpPrice, OrderRefund, BusinessPolicy,User, Product, StockActivity, StoreSettings, AuditLog, QuoteRequest, ServicePriceRule, ServicePriceRuleVersion, PricingRuleDraft, Estimate, Customer, Order, OrderItem, ProductionJob, ProductionJobActivity, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, NotificationOutbox, Employee, AttendanceRecord, PayrollRun, Payslip, PasswordResetToken, ReleaseOverride, MaterialItem, MaterialRoll, MaterialStockActivity, MaterialConsumption, MaterialPhysicalCount, Department, SyncedCommand];
 const database = process.env.DATABASE_DRIVER === 'sqlite'
   ? {
       type: 'sqlite' as const,
@@ -84,7 +87,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
       ssl: process.env.POSTGRES_SSL === 'true' ? { rejectUnauthorized: true } : false,
       entities,
       synchronize: false,
-      migrations: [InitialPlatformSchema1720000000000, PaymentCheckoutSchema1720000001000, OperationsJobsSchema1720000002000, ProductionJobActivitySchema1720000003000, StaffAccessSchema1720000004000, UniqueProductionOrderItem1720000005000, MultiItemOrders1720000006000, OrderLookupIndices1720000007000, PricingRuleCopyFields1720000008000, CustomersPeopleAndRefunds1720000009000, CommerceIntegrity1720000010000, CustomerPhoneIdentity1720000011000, MaterialSizeLimits1720000012000, WholeCediAmounts1720000013000, ProductPriceDecimals1720000014000, ReleaseOverrides1720000015000, MaterialItems1720000016000, MaterialConsumption1720000017000, MaterialItemRoll1720000018000, TolerancePercent1720000019000, MaterialPhysicalCount1720000020000, OfflineSync1720000021000, CustomerLockedFields1720000022000, Departments1720000023000, StaffDepartments1720000024000, JobDepartmentsAndApproval1720000025000, MaterialRolls1720000026000, RollStock1720000027000, LowStockNotice1720000028000, FinishingAffiliatePullUp1720000029000],
+      migrations: [InitialPlatformSchema1720000000000, PaymentCheckoutSchema1720000001000, OperationsJobsSchema1720000002000, ProductionJobActivitySchema1720000003000, StaffAccessSchema1720000004000, UniqueProductionOrderItem1720000005000, MultiItemOrders1720000006000, OrderLookupIndices1720000007000, PricingRuleCopyFields1720000008000, CustomersPeopleAndRefunds1720000009000, CommerceIntegrity1720000010000, CustomerPhoneIdentity1720000011000, MaterialSizeLimits1720000012000, WholeCediAmounts1720000013000, ProductPriceDecimals1720000014000, ReleaseOverrides1720000015000, MaterialItems1720000016000, MaterialConsumption1720000017000, MaterialItemRoll1720000018000, TolerancePercent1720000019000, MaterialPhysicalCount1720000020000, OfflineSync1720000021000, CustomerLockedFields1720000022000, Departments1720000023000, StaffDepartments1720000024000, JobDepartmentsAndApproval1720000025000, MaterialRolls1720000026000, RollStock1720000027000, LowStockNotice1720000028000, FinishingAffiliatePullUp1720000029000, Expenses1720000030000],
       migrationsRun: true,
     };
 
@@ -100,7 +103,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [CommerceController,StaffController, FinanceVisibilityController, AuthController, AdminController, CatalogController, HealthController, QuoteController, CustomerOrderController, AdminOrderController, PricingAdminController, FinishingController, PaymentController, AdminPaymentController, PeopleController, AnalyticsController, CustomerController, MaterialController],
+  controllers: [CommerceController,StaffController, FinanceVisibilityController, AuthController, AdminController, CatalogController, HealthController, QuoteController, CustomerOrderController, AdminOrderController, PricingAdminController, FinishingController, ExpenseController, PaymentController, AdminPaymentController, PeopleController, AnalyticsController, CustomerController, MaterialController],
   providers: [CommerceService,
     StaffService,
     FinanceVisibilityService,
@@ -118,6 +121,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
     LowStockService,
     FinishingService,
     PullUpService,
+    ExpenseService,
     PeopleService,
     AnalyticsService,
     CustomerService,

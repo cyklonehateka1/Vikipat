@@ -549,3 +549,37 @@ export class PullUpPrice {
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
 }
+
+/** Money the business spent that is not stock: bills, repairs, transport and the like. */
+@Entity('expenses')
+export class Expense {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Index() @Column() expenseDate!: string; // YYYY-MM-DD
+  @Column() category!: string;
+  @Column({ default: '' }) description!: string;
+  @Column('integer') amountPesewas!: number;
+  @Column({ default: '' }) paidTo!: string;
+  @Column({ default: 'cash' }) method!: string;
+  @Column({ default: '' }) reference!: string;
+  @Column({ default: '' }) receiptUrl!: string;
+  @Column() recordedBy!: string;
+  @Column({ default: 'recorded' }) status!: 'recorded' | 'voided';
+  @Column({ default: '' }) voidReason!: string;
+  @Column({ default: '' }) voidedBy!: string;
+  @Column({ type: Date, nullable: true }) voidedAt!: Date | null;
+  @Column('integer', { default: 1 }) version!: number;
+  @CreateDateColumn() createdAt!: Date;
+  @UpdateDateColumn() updatedAt!: Date;
+}
+
+/** What an expense looked like before each edit, so no figure is ever overwritten. */
+@Entity('expense_revisions')
+export class ExpenseRevision {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Index() @Column() expenseId!: string;
+  @Column('integer') version!: number;
+  @Column({ type: 'text' }) snapshot!: string;
+  @Column() changedBy!: string;
+  @Column() reason!: string;
+  @CreateDateColumn() createdAt!: Date;
+}

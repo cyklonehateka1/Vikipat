@@ -1056,3 +1056,25 @@ label input,label select,label textarea{font-weight:400;color:var(--color-ink)}
 .pullup-add .button{align-self:end}
 .check-text{display:grid;gap:2px}
 .finishing-fields .check-label{align-items:flex-start}
+
+.expenses{display:grid;gap:14px}
+.expense-range{max-width:520px}
+.expense-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.expense-card{display:grid;gap:4px;padding:16px}
+.expense-card strong{font-size:24px;font-variant-numeric:tabular-nums}
+.expense-card small{color:var(--ink-3)}
+.expense-card.bad strong{color:#B42318}
+.expense-bars{display:grid;gap:6px;padding:16px;margin-top:12px}
+.expense-bars h3{margin:0 0 6px}
+.expense-bar{display:grid;grid-template-columns:200px 1fr auto;align-items:center;gap:12px;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;font:inherit}
+.expense-bar i{display:block;height:10px;border-radius:99px;background:#14703F;min-width:3px}
+.expense-bar.active span{font-weight:700}
+.expense-bar b{font-variant-numeric:tabular-nums;font-weight:600}
+.expenses-grid .grid-row{grid-template-columns:100px 1.1fr 2fr 1fr 1fr 120px;align-items:start}
+.expenses-grid small{display:block;color:var(--ink-3)}
+.expense-details small{margin-top:2px}
+.expenses-grid .voided{opacity:.55}
+.expenses-grid .voided .num,.expenses-grid .voided strong{text-decoration:line-through}
+.expense-revision{padding:10px 0;border-top:1px solid var(--line,#e5e2db)}
+.expense-revision p{margin:4px 0 0}
+@media(max-width:900px){.expense-bar{grid-template-columns:1fr auto}.expense-bar i{grid-column:1/-1;order:3}.expenses-grid .grid-row{grid-template-columns:1fr 1fr}}
