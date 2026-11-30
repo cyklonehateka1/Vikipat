@@ -5,6 +5,7 @@ import { AddProductionJobNoteDto, CreateGuestOrderDto, CreateOnlineOrderDto, Lar
 import { CommerceService, RecordRefundDto } from './commerce.service';
 import { MaterialService } from './material.service';
 import { OrderService } from './order.service';
+import { ReceiptService } from './receipt.service';
 import { AdminOnlyGuard, OperationsGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
 const trackingCookieSecure=process.env.COOKIE_SECURE==='true';
@@ -14,10 +15,13 @@ const staffSource=(source?:string)=>source==='salesperson'||source==='affiliate'
 
 @Controller()
 export class CustomerOrderController {
-  constructor(private orders:OrderService){}
+  constructor(private orders:OrderService,private receipts:ReceiptService){}
   @Get('services/large-format') services(){return this.orders.listRules()}
   @Post('estimates/large-format') @Throttle({default:{limit:30,ttl:60000}}) estimate(@Body() dto:LargeFormatEstimateDto){return this.orders.createPublicEstimate(dto)}
   @Post('orders') @Throttle({default:{limit:10,ttl:60000}}) create(@Body() dto:CreateOnlineOrderDto){return this.orders.createGuest(dto,'online')}
+  // The customer's receipt, opened with the signed link from their email or confirmation page.
+  @Get('orders/:orderNumber/receipt') @Throttle({default:{limit:30,ttl:60000}}) receipt(@Param('orderNumber') orderNumber:string,@Query('t') token?:string){return this.receipts.modelByLink(orderNumber,token)}
+  @Get('orders/:orderNumber/receipt.pdf') @Throttle({default:{limit:20,ttl:60000}}) async receiptPdf(@Param('orderNumber') orderNumber:string,@Query('t') token:string|undefined,@Res() res:Response){const model=await this.receipts.modelByLink(orderNumber,token);const pdf=await this.receipts.pdf(model);res.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${model.number}.pdf"`,'Cache-Control':'private, no-store'});res.send(pdf)}
   @Post('order-tracking/request-otp') @Throttle({default:{limit:5,ttl:15*60000}}) requestOtp(@Body() dto:RequestTrackingOtpDto){return this.orders.requestOtp(dto.orderNumber,dto.email)}
   @Post('order-tracking/verify-otp') @Throttle({default:{limit:10,ttl:15*60000}}) async verifyOtp(@Body() dto:VerifyTrackingOtpDto,@Res({passthrough:true}) response:Response){const result=await this.orders.verifyOtp(dto.orderNumber,dto.email,dto.code);response.cookie('order_tracking',result.token,trackingCookie);return{order:result.order}}
   @Get('order-tracking/order') tracked(@Req() request:Request){return this.orders.tracked(request.cookies?.order_tracking)}

@@ -1,6 +1,8 @@
 import { collectedFor, paymentState } from './finance';
 import { releaseProductionJobs } from './production-release';
-import { BadRequestException, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, Optional, UnauthorizedException } from '@nestjs/common';
+import { NotificationService } from './notification.service';
+import { receiptToken } from './receipt.token';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { DataSource, Repository } from 'typeorm';
@@ -29,6 +31,7 @@ export class PaymentService {
   constructor(
     @InjectRepository(PaymentTransaction) private readonly payments: Repository<PaymentTransaction>,
     private readonly dataSource: DataSource,
+    @Optional() private readonly notifications?: NotificationService,
   ) {}
 
   async initializePaystack(order: Order): Promise<PaymentInitResult | null> {
@@ -144,7 +147,8 @@ export class PaymentService {
   }
 
   private async markPaystackPaid(reference: string, data: any) {
-    return this.dataSource.transaction(async (manager) => {
+    const queued: string[] = [];
+    const result = await this.dataSource.transaction(async (manager) => {
       const paymentRepo = manager.getRepository(PaymentTransaction);
       const orderRepo = manager.getRepository(Order);
       const historyRepo = manager.getRepository(OrderStatusHistory);
@@ -181,13 +185,16 @@ export class PaymentService {
           customerVisible: true,
           note: 'Payment received. Your order status is shown in the tracking timeline.',
         }));
-        if(order.customerEmail)await outboxRepo.save(outboxRepo.create({
-          orderId: order.id,
-          channel: 'email',
-          recipient: order.customerEmail,
-          template: 'payment_received',
-          payload: JSON.stringify({ subject: `Vikipat order ${order.orderNumber}: payment received`, text: `Hello ${order.customerName}, payment has been received for order ${order.orderNumber}.` }),
-        }));
+        if(order.customerEmail){
+          const mail = await outboxRepo.save(outboxRepo.create({
+            orderId: order.id,
+            channel: 'email',
+            recipient: order.customerEmail,
+            template: 'payment_received',
+            payload: JSON.stringify({ receiptOrderId: order.id, subject: `Vikipat order ${order.orderNumber}: payment received`, text: `Hello ${order.customerName}, payment has been received for order ${order.orderNumber}.` }),
+          }));
+          queued.push(mail.id);
+        }
       }
       // Hold/cancelled/review orders retain their payment record without releasing work.
       if (!order.requiresReview && !['cancelled', 'completed', 'on_hold'].includes(order.status)) {
@@ -195,6 +202,9 @@ export class PaymentService {
       }
       return { received: true, paid: true, idempotent: alreadyPaid, orderNumber: order.orderNumber, reference };
     });
+    // The receipt goes out now rather than waiting for the retry sweep.
+    if (queued.length) void this.notifications?.deliverQueued(queued).catch(() => undefined);
+    return result;
   }
 
   private callbackUrl(order: Order, reference: string) {
@@ -212,6 +222,7 @@ export class PaymentService {
     url.searchParams.set('orderNumber', order.orderNumber);
     url.searchParams.set('email', order.customerEmail);
     url.searchParams.set('payment', reference);
+    url.searchParams.set('receipt', receiptToken(order.id));
     return url.toString();
   }
 }

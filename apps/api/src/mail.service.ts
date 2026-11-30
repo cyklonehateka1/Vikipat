@@ -8,6 +8,7 @@ export interface MailMessage {
   text: string;
   html?: string;
   replyTo?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 const BRAND = {
@@ -76,6 +77,7 @@ export class MailService {
         text: message.text,
         html: message.html || renderHtml(message.subject, message.text),
         ...(message.replyTo ? { reply_to: message.replyTo } : {}),
+        ...(message.attachments?.length ? { attachments: message.attachments.map((a) => ({ filename: a.filename, content: a.content.toString('base64') })) } : {}),
       }),
     });
 

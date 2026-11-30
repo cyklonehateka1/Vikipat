@@ -1,12 +1,13 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, NotFoundException, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, NotFoundException, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ArrayMaxSize, ArrayMinSize, IsBoolean, IsEmail, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { AuditLog, BusinessPolicy, NotificationOutbox, Order, OrderItem, OrderRefund, OrderStatusHistory, PaymentTransaction, ProductionJob, ProductionJobActivity, QuoteRequest } from './entities';
 import { lockedFindOne } from './db';
 import { balances, collectedFor, paymentState, ghs } from './finance';
 import { NotificationService } from './notification.service';
+import { ReceiptService } from './receipt.service';
 import { AdminOnlyGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
 export const DEFAULT_POLICIES = {
@@ -66,7 +67,8 @@ export class CommerceService {
   private when(value:string) {const date=new Date(value);if(!Number.isFinite(date.getTime())||date.getTime()>Date.now()+60000)throw new BadRequestException('Payment date must be valid and cannot be in the future');return date;}
   async payment(id:string,dto:RecordPaymentDto,actor:string) {
     const occurredAt=this.when(dto.occurredAt);
-    return this.db.transaction(async m=>{
+    const queued:string[]=[];
+    const recorded=await this.db.transaction(async m=>{
       const order=await lockedFindOne(m,Order,{id});if(!order)throw new NotFoundException('Order not found');
       const reference=`MANUAL-${dto.requestKey}`;
       const existing=await m.getRepository(PaymentTransaction).findOneBy({reference});
@@ -83,9 +85,12 @@ export class CommerceService {
       await m.getRepository(Order).save(order);
       await m.getRepository(AuditLog).save({actorEmail:actor,action:'payment_recorded',entity:'order',entityId:id,details:JSON.stringify(dto)});
       await m.getRepository(OrderStatusHistory).save({orderId:id,status:order.status,actor,customerVisible:true,note:`Payment of ${ghs(dto.amountPesewas)} received via ${dto.method}.`});
-      if(order.customerEmail)await m.getRepository(NotificationOutbox).save({orderId:id,channel:'email',recipient:order.customerEmail,template:'payment_received',payload:JSON.stringify({subject:`Receipt · ${order.orderNumber}`,text:`Hello ${order.customerName},\n\nWe received ${ghs(dto.amountPesewas)} by ${dto.method}. Reference: ${dto.externalReference}.\nBalance: ${ghs((order.totalPesewas-collected-dto.amountPesewas))}.`})});
+      if(order.customerEmail){const mail=await m.getRepository(NotificationOutbox).save({orderId:id,channel:'email',recipient:order.customerEmail,template:'payment_received',payload:JSON.stringify({receiptOrderId:id,subject:`Receipt · ${order.orderNumber}`,text:`Hello ${order.customerName},\n\nWe received ${ghs(dto.amountPesewas)} by ${dto.method}. Reference: ${dto.externalReference}.\nBalance: ${ghs((order.totalPesewas-collected-dto.amountPesewas))}.`})});queued.push(mail.id)}
       return payment;
     });
+    // The receipt goes out now rather than waiting for the retry sweep.
+    if(queued.length)void this.notifications.deliverQueued(queued).catch(()=>undefined);
+    return recorded;
   }
   async refund(id:string,dto:RecordRefundDto,actor:string) {
     if(!dto.confirmedExternalPayment)throw new BadRequestException('Confirm that the money was refunded outside the app');
@@ -147,6 +152,18 @@ export class CommerceService {
       return order;
     });
   }
+  /** Sends the customer their receipt (or invoice) again, with the PDF attached. */
+  async emailReceipt(id:string,actor:string) {
+    const order=await this.db.getRepository(Order).findOneBy({id});if(!order)throw new NotFoundException('Order not found');
+    if(!order.customerEmail)throw new BadRequestException('This customer has no email address on the order');
+    const outbox=this.db.getRepository(NotificationOutbox);
+    const row=await outbox.save(outbox.create({orderId:id,channel:'email',recipient:order.customerEmail,template:'receipt_resent',payload:JSON.stringify({receiptOrderId:id,subject:`Receipt ${order.orderNumber}`,text:''})}));
+    await this.notifications.deliverQueued([row.id]);
+    const sent=await outbox.findOneBy({id:row.id});
+    await this.db.getRepository(AuditLog).save({actorEmail:actor,action:'receipt_emailed',entity:'order',entityId:id,details:JSON.stringify({to:order.customerEmail,status:sent?.status})});
+    if(sent?.status!=='sent')throw new BadRequestException(`The email was not sent: ${sent?.lastError||'try again shortly'}`);
+    return {sent:true,to:order.customerEmail};
+  }
   async emailQuote(id:string,dto:EmailDto,actor:string) {
     const q=await this.db.getRepository(QuoteRequest).findOneBy({id});if(!q?.email)throw new BadRequestException('This quote has no email address');
     const record=await this.db.transaction(async m=>{const row=await m.getRepository(NotificationOutbox).save({orderId:'',channel:'email',recipient:q.email,template:'quote_reply',payload:JSON.stringify(dto)});q.status='Quoted';await m.getRepository(QuoteRequest).save(q);await m.getRepository(AuditLog).save({actorEmail:actor,action:'quote_email_queued',entity:'quote',entityId:id,details:JSON.stringify({notificationId:row.id})});return row;});
@@ -156,12 +173,15 @@ export class CommerceService {
 @Controller('admin/commerce')
 @UseGuards(AuthGuard,PasswordChangedGuard,CsrfGuard)
 export class CommerceController {
-  constructor(private commerce:CommerceService,private notifications:NotificationService){}
+  constructor(private commerce:CommerceService,private notifications:NotificationService,private receipts:ReceiptService){}
   // Read-only: the order detail screen always fetches this for its refund-policy
   // blurb, so any orders.manage holder needs it too, not just admin.
   @Get('policies') policies(@Req() r:Request){if(r.user!.role!=='admin'&&!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.policies();}
   @Patch('policies') @UseGuards(AdminOnlyGuard) save(@Body() dto:PolicyDto,@Req() r:Request){return this.commerce.savePolicies(dto,r.user!.email);}
   @Get('orders/:id') detail(@Param('id') id:string,@Req() r:Request){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.detail(id);}
+  @Get('orders/:id/receipt') async receipt(@Param('id') id:string,@Req() r:Request){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.receipts.modelById(id)}
+  @Get('orders/:id/receipt.pdf') async receiptPdf(@Param('id') id:string,@Req() r:Request,@Res() res:Response){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');const model=await this.receipts.modelById(id);const pdf=await this.receipts.pdf(model);res.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${model.number}.pdf"`,'Cache-Control':'private, no-store'});res.send(pdf)}
+  @Post('orders/:id/receipt/email') async emailReceipt(@Param('id') id:string,@Req() r:Request){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.emailReceipt(id,r.user!.email)}
   @Post('orders/:id/payments') payment(@Param('id') id:string,@Body() dto:RecordPaymentDto,@Req() r:Request){if(!r.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');return this.commerce.payment(id,dto,r.user!.email);}
   @Post('orders/:id/refunds') @UseGuards(AdminOnlyGuard) refund(@Param('id') id:string,@Body() dto:RecordRefundDto,@Req() r:Request){return this.commerce.refund(id,dto,r.user!.email);}
   // Setting an order's price is a financial decision, same tier as recording

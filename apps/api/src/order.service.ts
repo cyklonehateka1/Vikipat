@@ -17,6 +17,7 @@ import { canActOnJob, hasPermission, priceBookForSource, type OrderSource, type 
 import { calculateLargeFormat } from '@vikipat/pricing-engine';
 import { matchesFixedSize, parseFixedSizes } from './material-sizes';
 import { dateOnly } from './finance';
+import { receiptToken } from './receipt.token';
 import { FinishingService } from './finishing.service';
 import { PullUpService } from './pullup.service';
 
@@ -160,7 +161,7 @@ export class OrderService implements OnApplicationBootstrap {
     await this.notifications.queueEmail(order,'order_created',receipt);
     await this.notifications.queueWhatsApp(order,'order_created',receipt);
     await this.notifications.queueSms(order,'order_created',receipt);
-    return{id:order.id,orderNumber:order.orderNumber,status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,requiresReview:order.requiresReview,payment:payment?{provider:'paystack',reference:payment.reference,authorizationUrl:payment.authorizationUrl,accessCode:payment.accessCode,providerConfigured:payment.providerConfigured}:null};
+    return{id:order.id,orderNumber:order.orderNumber,receiptToken:receiptToken(order.id),status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,requiresReview:order.requiresReview,payment:payment?{provider:'paystack',reference:payment.reference,authorizationUrl:payment.authorizationUrl,accessCode:payment.accessCode,providerConfigured:payment.providerConfigured}:null};
   }
   async requestOtp(orderNumber:string,email:string){
     const normalized=email.trim().toLowerCase(); const order=await this.orders.findOneBy({orderNumber,customerEmail:normalized});

@@ -43,6 +43,7 @@ import { LowStockService } from './low-stock.service';
 import { FinishingService } from './finishing.service';
 import { ExpenseService } from './expense.service';
 import { SmsService } from './sms.service';
+import { ReceiptService } from './receipt.service';
 import { SmsSetting1720000031000 } from './migrations/1720000031000-SmsSetting';
 import { UuidDefaults1720000032000 } from './migrations/1720000032000-UuidDefaults';
 import { ExpenseController } from './expense.controller';
@@ -126,6 +127,7 @@ const database = process.env.DATABASE_DRIVER === 'sqlite'
     PullUpService,
     ExpenseService,
     SmsService,
+    ReceiptService,
     PeopleService,
     AnalyticsService,
     CustomerService,

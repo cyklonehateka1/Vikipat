@@ -4,11 +4,12 @@ import { Repository } from 'typeorm';
 import { NotificationOutbox, Order, StoreSettings } from './entities';
 import { MailService } from './mail.service';
 import { SmsService } from './sms.service';
+import { ReceiptService } from './receipt.service';
 
 @Injectable()
 export class NotificationService {
   private readonly logger=new Logger(NotificationService.name);
-  constructor(@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,@InjectRepository(StoreSettings) private settings:Repository<StoreSettings>,private mail:MailService,private sms:SmsService){}
+  constructor(@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,@InjectRepository(StoreSettings) private settings:Repository<StoreSettings>,private mail:MailService,private sms:SmsService,private receipts:ReceiptService){}
 
   async queueEmail(order:Order,template:string,payload:Record<string,unknown>){
     if(!order.customerEmail)return;
@@ -54,7 +55,12 @@ export class NotificationService {
     await this.outbox.save(record);
   }
   private async sendEmail(record:NotificationOutbox){
-    const payload=JSON.parse(record.payload) as {subject?:string;text?:string};
+    const payload=JSON.parse(record.payload) as {subject?:string;text?:string;receiptOrderId?:string};
+    if(payload.receiptOrderId){
+      const receipt=await this.receipts.emailFor(payload.receiptOrderId);
+      await this.mail.send({to:record.recipient,subject:receipt.subject,text:receipt.text,html:receipt.html,attachments:receipt.attachments,idempotencyKey:record.id});
+      return;
+    }
     await this.mail.send({to:record.recipient,subject:payload.subject||'Your Vikipat order',text:payload.text||'',idempotencyKey:record.id});
   }
   private async sendSms(record:NotificationOutbox){
