@@ -92,3 +92,9 @@ test('a pull-up size that has no price is refused', async () => {
   const { service } = fixture();
   await assert.rejects(service.createGuest(order([{ type: 'pullup', pullupMaterial: 'pvc', pullupLevel: 'machine_only', pullupSizeCm: 80, quantity: 1 }]), 'walk_in'), /not priced yet/);
 });
+
+test('the staff estimate prices an affiliate order at the affiliate rate', async () => {
+  const { service } = fixture();
+  const quote = await service.estimateStaff(order([banner()], { source: 'affiliate' }));
+  assert.equal(quote.totalPesewas, 4200);
+});

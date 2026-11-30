@@ -81,7 +81,7 @@ export class OrderService implements OnApplicationBootstrap {
     return {...quote,estimateId:record.publicId,expiresAt};
   }
   async estimateStaff(dto:CreateGuestOrderDto){
-    const priceBook=priceBookForSource(dto.source==='salesperson'?'salesperson':'walk_in');
+    const priceBook=priceBookForSource(dto.source==='salesperson'||dto.source==='affiliate'?dto.source:'walk_in');
     const lines=[];let requiresReview=false;
     for(const line of dto.items){
       if(line.type==='large_format'){const quote=await this.estimate({...line,serviceCode:line.serviceCode!,width:line.width!,height:line.height!,unit:line.unit!},{priceBook,allowConfirmedDesignFee:true});lines.push({name:quote.name,totalPesewas:quote.totalPesewas});requiresReview ||= quote.requiresReview;}
@@ -198,7 +198,7 @@ export class OrderService implements OnApplicationBootstrap {
   async listProductionIntake(){
     const orders=await this.orders.createQueryBuilder('order')
       .where("order.status NOT IN (:...statuses)",{statuses:['completed','cancelled']})
-      .andWhere("(order.paymentStatus = :paid OR order.source IN (:...sources))",{paid:'paid',sources:['walk_in','salesperson']})
+      .andWhere("(order.paymentStatus = :paid OR order.source IN (:...sources))",{paid:'paid',sources:['walk_in','salesperson','affiliate']})
       .andWhere('NOT EXISTS (SELECT 1 FROM production_jobs job WHERE job."orderId" = CAST(order.id AS text))')
       .orderBy('order.createdAt','DESC').take(250).getMany();
     return orders.map(({id,orderNumber,customerName,source,paymentStatus,status,totalPesewas,version})=>({id,orderNumber,customerName,source,paymentStatus,status,totalPesewas,version}));

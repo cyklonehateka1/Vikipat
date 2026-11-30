@@ -10,6 +10,8 @@ import { AdminOnlyGuard, OperationsGuard, AuthGuard, CsrfGuard, PasswordChangedG
 const trackingCookieSecure=process.env.COOKIE_SECURE==='true';
 const trackingCookie={httpOnly:true,sameSite:(trackingCookieSecure?'none':'strict') as 'none'|'strict',secure:trackingCookieSecure,maxAge:20*60*1000,path:'/api/order-tracking'};
 
+const staffSource=(source?:string)=>source==='salesperson'||source==='affiliate'?source:'walk_in';
+
 @Controller()
 export class CustomerOrderController {
   constructor(private orders:OrderService){}
@@ -30,7 +32,7 @@ export class AdminOrderController {
   @Get('production/intake') intake(@Req() request:Request){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');return this.orders.listProductionIntake()}
   @Get('production/jobs') jobs(@Req() request:Request){return this.orders.listProductionJobs(request.user!)}
   @Post('estimate') estimate(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.estimateStaff(dto)}
-  @Post() create(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.createGuest(dto,dto.source==='salesperson'?'salesperson':'walk_in')}
+  @Post() create(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.createGuest(dto,staffSource(dto.source))}
   @Post(':id/release') release(@Req() request:Request,@Param('id') id:string,@Body() dto:ReleaseOrderDto){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');if(dto.overrideReason&&!request.user!.permissions.includes('jobs.release_unpaid'))throw new ForbiddenException('Permission to release an unpaid order is required');return this.orders.releaseOrderToProduction(id,request.user!.email,dto.overrideReason?{reason:dto.overrideReason}:undefined,{commandId:dto.commandId,deviceId:dto.deviceId,expectedVersion:dto.expectedVersion})}
   @Post(':id/refund') @UseGuards(AdminOnlyGuard) refund(@Req() request:Request,@Param('id') id:string,@Body() dto:RecordRefundDto){return this.commerce.refund(id,dto,request.user!.email)}
   @Patch(':id/status') @UseGuards(AdminOnlyGuard) update(@Req() request:Request,@Param('id') id:string,@Body() dto:UpdateOrderStatusDto){return this.orders.updateStatus(id,dto.status,dto.note||'',dto.customerVisible!==false,request.user!.email)}
