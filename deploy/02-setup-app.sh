@@ -88,6 +88,12 @@ PAYSTACK_SECRET_KEY=
 WHATSAPP_API_URL=
 WHATSAPP_ACCESS_TOKEN=
 
+# Text messages (Arkesel by default). Sender ID is up to 11 characters and
+# must be registered with the provider. Leave the key blank to turn SMS off.
+SMS_API_KEY=
+SMS_API_URL=
+SMS_SENDER_ID=Vikipat
+
 # No public storefront yet — placeholder so the API doesn't crash building
 # its Paystack callback link. Point this at the real storefront when it exists.
 STOREFRONT_URL=https://${ADMIN_DOMAIN}
