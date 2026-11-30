@@ -5,7 +5,7 @@ import type { DimensionUnit, EstimateDisposition, PriceBookCode } from '@vikipat
 export type RoundingMode = 'nearest_cedi' | 'up_to_cedi';
 export type RoundingStage = 'line';
 
-/** A roll sold as `feet` wide that actually measures `inches`; the job is charged at the measured width. */
+/** A roll sold as `feet` wide that actually measures `inches`; stock is drawn from the roll the job fits. */
 export interface RollWidth {
   feet: number;
   inches: number;
@@ -178,7 +178,8 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
   const rolls = rule.rolls ?? [];
   const roll = rolls.length ? pickRoll(rolls, enteredWidthInches / INCHES_PER_FOOT) : null;
   if (rolls.length && !roll) throw new RangeError(`Width is more than the widest roll (${Math.max(...rolls.map((r) => r.feet))} ft)`);
-  const billedWidthInches = roll?.inches ?? enteredWidthInches;
+  // Charged on the size entered; the roll only decides what the job is cut from.
+  const billedWidthInches = enteredWidthInches;
   const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;

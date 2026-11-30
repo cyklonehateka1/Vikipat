@@ -1200,3 +1200,16 @@ body:has(.print-flow) {
     padding: 12px 14px;
   }
 }
+
+.print-flow .finishing-list {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.print-flow .finishing-list .print-preset {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}

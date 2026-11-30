@@ -17,10 +17,3 @@ export function widestFeet(material: PrintMaterial | undefined) {
 export function isTooWide(material: PrintMaterial | undefined, width: number | null, unit: DimensionUnit) {
   return width !== null && Boolean(material?.rolls?.length) && rollFor(material, width, unit) === null;
 }
-
-/** Width the job is charged at, in the entered unit. */
-export function chargedWidth(material: PrintMaterial | undefined, width: number, unit: DimensionUnit) {
-  const roll = rollFor(material, width, unit);
-  if (!roll) return width;
-  return unit === 'in' ? roll.inches : roll.inches / 12;
-}

@@ -20,31 +20,32 @@ export function FinishingGroup({
 }) {
   const rules = material?.finishing;
   if (!rules || !(rules.lamination || rules.cutting || rules.eyelets)) return null;
-  const free = rules.eyelets && areaPerPiece !== null ? freeEyelets(rules, areaPerPiece) : 0;
+  const minFree = rules.eyelets ? Math.min(...rules.eyelets.freeBands.map((band) => band.free)) : 0;
+  const free = rules.eyelets && areaPerPiece !== null ? freeEyelets(rules, areaPerPiece) : minFree;
 
   return (
     <fieldset className="print-fieldset print-group">
       <legend className="print-group-title">Finishing</legend>
-      <div className="print-presets">
+      <div className="print-presets finishing-list">
         {rules.lamination && (
           <label className="print-preset">
             <input type="checkbox" checked={pick.lamination} onChange={(e) => setPick({ ...pick, lamination: e.target.checked })} />
             <span className="print-preset-name">Lamination</span>
-            <span className="print-preset-dims">A protective film over the print</span>
+            <span className="print-preset-dims">{cedisFromPesewas(rules.lamination.ratePesewasPerSqFt)} per sq ft</span>
           </label>
         )}
         {rules.cutting && (
           <label className="print-preset">
             <input type="checkbox" checked={pick.cutting} onChange={(e) => setPick({ ...pick, cutting: e.target.checked })} />
             <span className="print-preset-name">Cutting</span>
-            <span className="print-preset-dims">We cut it to shape for you</span>
+            <span className="print-preset-dims">{cedisFromPesewas(rules.cutting.ratePesewasPerSqFt)} per sq ft</span>
           </label>
         )}
         {rules.eyelets && (
           <label className="print-preset">
             <input type="checkbox" checked={pick.eyelets > 0} onChange={(e) => setPick({ ...pick, eyelets: e.target.checked ? Math.max(free, 1) : 0 })} />
             <span className="print-preset-name">Eyelets</span>
-            <span className="print-preset-dims">Metal rings for hanging</span>
+            <span className="print-preset-dims">{minFree} free, then {cedisFromPesewas(rules.eyelets.extraPesewasEach)} each</span>
           </label>
         )}
       </div>
@@ -53,7 +54,7 @@ export function FinishingGroup({
           <span className="print-qty-label">
             Eyelets on each piece
             <span className="print-qty-note">
-              {free} free at this size, then {cedisFromPesewas(rules.eyelets.extraPesewasEach)} each
+              {free} free{areaPerPiece === null ? ' (more on bigger sizes)' : ' at this size'}, then {cedisFromPesewas(rules.eyelets.extraPesewasEach)} each
             </span>
           </span>
           <Stepper

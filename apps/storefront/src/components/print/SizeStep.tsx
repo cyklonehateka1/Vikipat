@@ -78,6 +78,8 @@ export function SizeStep({
         </section>
       )}
 
+      <FinishingGroup material={material} pick={finishing} setPick={setFinishing} areaPerPiece={areaPerPiece} />
+
       <fieldset className="print-fieldset print-group">
         <legend className="print-group-title">Size</legend>
         <div className="print-presets">
@@ -200,7 +202,6 @@ export function SizeStep({
           onSet={(value) => setQty(Math.min(10000, value))}
         />
       </div>
-      <FinishingGroup material={material} pick={finishing} setPick={setFinishing} areaPerPiece={areaPerPiece} />
       {tooWide && (
         <p className="field-hint print-too-small" role="status">
           The widest we print {material?.name ?? 'this material'} is {widestFeet(material)} ft. For anything wider, please contact us.

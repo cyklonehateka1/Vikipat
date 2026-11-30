@@ -23,7 +23,7 @@ function RollEditor({rows,length,onRows,onLength}:{rows:RollRow[];length:string;
   const update=(index:number,patch:Partial<RollRow>)=>onRows(rows.map((row,i)=>i===index?{...row,...patch}:row));
   return <div className="pricing-rolls">
     <h4>Roll widths</h4>
-    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width and is charged at that roll's real width, so a 3 ft roll that measures 42 in is charged as 42 in.</p>
+    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. The price is always worked out from the size entered, never from the roll.</p>
     {rows.map((row,index)=><div className="pricing-roll-row" key={index}>
       <label>Sold as (ft)<input type="number" min="0.5" step="0.5" value={row.feet} onChange={e=>update(index,{feet:e.target.value})}/></label>
       <label>Real width (in)<input type="number" min="1" step="0.5" value={row.inches} onChange={e=>update(index,{inches:e.target.value})}/></label>
@@ -31,8 +31,8 @@ function RollEditor({rows,length,onRows,onLength}:{rows:RollRow[];length:string;
     </div>)}
     {rows.length<20&&<button type="button" className="button ghost" onClick={()=>onRows([...rows,{feet:'',inches:''}])}><Plus/>Add a roll width</button>}
     {!valid&&<p className="pricing-hint">Each roll needs a width and a size, and no size can be listed twice.</p>}
-    {valid&&sorted.length>0&&<ul className="pricing-roll-example">{sorted.map((r,i)=><li key={i}><span>{i===0?`Up to ${r.feet} ft wide`:`Over ${sorted[i-1].feet} ft, up to ${r.feet} ft`}</span><strong>charged as {r.inches} in</strong></li>)}<li><span>Over {sorted[sorted.length-1].feet} ft</span><strong>not accepted</strong></li></ul>}
-    {valid&&!sorted.length&&<p className="muted">No rolls listed, so jobs are charged at the width entered.</p>}
+    {valid&&sorted.length>0&&<ul className="pricing-roll-example">{sorted.map((r,i)=><li key={i}><span>{i===0?`Up to ${r.feet} ft wide`:`Over ${sorted[i-1].feet} ft, up to ${r.feet} ft`}</span><strong>cut from the {r.inches} in roll</strong></li>)}<li><span>Over {sorted[sorted.length-1].feet} ft</span><strong>not accepted</strong></li></ul>}
+    {valid&&!sorted.length&&<p className="muted">No rolls listed, so any width is accepted.</p>}
     <label className="pricing-roll-length">Standard roll length (m)<input type="number" min="1" step="1" value={length} onChange={e=>onLength(e.target.value)}/></label>
   </div>;
 }
@@ -160,7 +160,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
       <div className="try-fields"><label>Width<input type="number" min="0.1" value={test.width} onChange={e=>setTest({...test,width:e.target.value})}/></label><label>Height<input type="number" min="0.1" value={test.height} onChange={e=>setTest({...test,height:e.target.value})}/></label><label>Unit<select value={test.unit} onChange={e=>setTest({...test,unit:e.target.value})}><option value="ft">Feet</option><option value="in">Inches</option></select></label><label>Quantity<input type="number" min="1" step="1" value={test.quantity} onChange={e=>setTest({...test,quantity:e.target.value})}/></label><label>Price book<select value={test.priceBook} onChange={e=>setTest({...test,priceBook:e.target.value})}><option value="online">Online</option><option value="walk_in">Walk in</option><option value="marketer">Marketer</option><option value="affiliate">Affiliate</option><option value="employee">Employee</option></select></label><label className="sandbox-check"><input type="checkbox" checked={test.needsDesign} onChange={e=>setTest({...test,needsDesign:e.target.checked})}/>Needs design</label></div>
       <button type="button" className="button primary" disabled={busy!==''||form.changeNote.trim().length<3} onClick={runTest}><FlaskConical/>{busy==='test'?'Calculating…':'Calculate'}</button>
       {form.changeNote.trim().length<3&&<p className="muted">Add a reason for change to test these rates.</p>}
-      {result&&<div className="kvs" aria-live="polite"><div className="kv"><span>Rate applied</span><span>{bookLabel[test.priceBook]}, GH₵ {cedis(result.ratePesewasPerSqFt)} / sq ft</span></div>{result.rollWidthInches!=null&&<div className="kv"><span>Cut from</span><span>{result.rollFeet} ft roll, charged {result.billedWidthInches} × {result.billedHeightInches} in</span></div>}<div className="kv"><span>Area</span><span>{result.totalAreaSqFt} sq ft</span></div><div className="kv"><span>Base price</span><span>GH₵ {cedis(result.basePesewas)}</span></div><div className="try-total"><span>Total</span><strong>GH₵ {whole(result.totalPesewas)}</strong></div><span className="muted">{form.roundingMode==='up_to_cedi'?'Rounded up to the nearest cedi':'Rounded to the nearest cedi'} · {result.disposition.replaceAll('_',' ')}</span></div>}
+      {result&&<div className="kvs" aria-live="polite"><div className="kv"><span>Rate applied</span><span>{bookLabel[test.priceBook]}, GH₵ {cedis(result.ratePesewasPerSqFt)} / sq ft</span></div>{result.rollWidthInches!=null&&<div className="kv"><span>Cut from</span><span>{result.rollFeet} ft roll, priced on {result.billedWidthInches} × {result.billedHeightInches} in</span></div>}<div className="kv"><span>Area</span><span>{result.totalAreaSqFt} sq ft</span></div><div className="kv"><span>Base price</span><span>GH₵ {cedis(result.basePesewas)}</span></div><div className="try-total"><span>Total</span><strong>GH₵ {whole(result.totalPesewas)}</strong></div><span className="muted">{form.roundingMode==='up_to_cedi'?'Rounded up to the nearest cedi':'Rounded to the nearest cedi'} · {result.disposition.replaceAll('_',' ')}</span></div>}
     </aside>
   </div>;
 }

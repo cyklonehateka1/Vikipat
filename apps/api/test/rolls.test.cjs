@@ -13,14 +13,15 @@ const rule = (overrides = {}) => ({
 const quote = (current, width = 3, height = 3, unit = 'ft') => new OrderService({ findOneBy: async () => current })
   .estimate({ serviceCode: 'sav-sticker', quantity: 1, width, height, unit });
 
-test('a 3 ft job on sticker stock is charged the 42 in roll', async () => {
+test('a 3 ft job on sticker stock is cut from the 42 in roll but charged as entered', async () => {
   const q = await quote(rule());
   assert.equal(q.rollWidthInches, 42);
+  assert.equal(q.billedWidthInches, 36);
   assert.equal(q.billedHeightInches, 36);
-  assert.equal(q.basePesewas, 2700);
+  assert.equal(q.basePesewas, 2300);
 });
 
-test('a 3.01 ft job moves up to the 4 ft roll and is charged 50 in', async () => {
+test('a 3.01 ft job moves up to the 4 ft roll', async () => {
   const q = await quote(rule(), 3.01);
   assert.equal(q.rollWidthInches, 50);
 });

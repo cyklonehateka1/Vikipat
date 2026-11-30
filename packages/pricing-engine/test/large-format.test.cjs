@@ -98,14 +98,20 @@ const flexy = [[3, 39], [4, 51], [5, 63], [6, 73], [7, 90], [8, 102], [10, 126]]
 const sticker = [[3, 42], [4, 50], [5, 60]].map(([feet, inches]) => ({ feet, inches }));
 const calc = (r, width, unit = 'ft', height = 3) => calculateLargeFormat(r, { width, height, unit, quantity: 1, priceBook: 'walk_in', needsDesign: false });
 
-test('charges the roll width, not the entered width, when the material has rolls', () => {
+test('charges the entered size, not the roll width, when the material has rolls', () => {
   const result = calc(rule({ rolls: sticker }), 3);
   assert.equal(result.rollFeet, 3);
   assert.equal(result.rollWidthInches, 42);
-  assert.equal(result.billedWidthInches, 42);
+  assert.equal(result.billedWidthInches, 36);
   assert.equal(result.billedHeightInches, 36);
-  assert.equal(result.totalAreaSqFt, Number(((42 * 36) / 144).toFixed(6)));
-  assert.equal(result.basePesewas, 2700);
+  assert.equal(result.totalAreaSqFt, 9);
+  assert.equal(result.basePesewas, 2300);
+});
+
+test('a 36 x 48 in sticker is 12 sq ft at 2.40, rounded to 29', () => {
+  const result = calculateLargeFormat(rule({ rolls: sticker, ratesPesewasPerSqFt: { online: 240, walk_in: 240, marketer: 220, affiliate: 220, employee: 210 } }), { width: 36, height: 48, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(result.totalAreaSqFt, 12);
+  assert.equal(result.basePesewas, 2900);
 });
 
 test('a width just over a nominal roll moves up to the next roll', () => {

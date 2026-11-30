@@ -13,7 +13,7 @@ import { cedisFromPesewas, greetingLink } from '../../lib/format';
 import { describeFinishing } from '../../lib/finishing';
 import { parseDimension, PrintStep, resolveStep } from '../../lib/printSteps';
 import { isListedSize, lockedSizes } from '../../lib/materialSizes';
-import { chargedWidth, isTooWide } from '../../lib/rolls';
+import { isTooWide } from '../../lib/rolls';
 import { useMaterials } from '../../lib/useMaterials';
 import { useTitle } from '../../lib/useTitle';
 import { site } from '../../site';
@@ -156,9 +156,8 @@ export function PrintFlow() {
   const width = parseDimension(size.widthText);
   const height = parseDimension(size.heightText);
   const validSize = width !== null && height !== null;
-  const billedWidth = validSize ? chargedWidth(material, width, size.unit) : 0;
   const areaPerPiece = validSize
-    ? Math.round((size.unit === 'in' ? (billedWidth * height) / 144 : billedWidth * height) * 100) / 100
+    ? Math.round((size.unit === 'in' ? (width * height) / 144 : width * height) * 100) / 100
     : null;
   const tooWide = isTooWide(material, width, size.unit);
   const needsDesign = artwork.option === 'design_service';

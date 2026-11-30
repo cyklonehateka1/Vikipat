@@ -172,3 +172,9 @@ test('the stage workflow cannot skip past convert — every non-cancel path to p
   assert.ok(!allowedProductionStages('large_format', 'design').includes('convert'));
   assert.ok(!allowedProductionStages('large_format', 'internal_review').includes('convert'));
 });
+
+test('a job priced on its entered width still draws height x pieces from the roll', async () => {
+  const { manager } = fixture({ lines: [line('l1', 42, 62)], rolls: [roll('r1', 'l1', 42, 50)] });
+  const { consumption } = await computeRollConsumption(manager, job({ specification: spec({ billing: 'entered', totalAreaSqFt: 30 }) }), 'operator@vikipat.com');
+  assert.equal(consumption.quantity, 3.05);
+});
