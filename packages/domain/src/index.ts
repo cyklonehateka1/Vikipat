@@ -1,5 +1,5 @@
-export type OrderSource = 'online' | 'walk_in' | 'salesperson';
-export type PriceBookCode = 'online' | 'walk_in' | 'marketer' | 'employee';
+export type OrderSource = 'online' | 'walk_in' | 'salesperson' | 'affiliate';
+export type PriceBookCode = 'online' | 'walk_in' | 'marketer' | 'affiliate' | 'employee';
 export type EstimateDisposition = 'final' | 'provisional' | 'manual_review' | 'invalid';
 export type DimensionUnit = 'ft' | 'in';
 
@@ -11,6 +11,7 @@ export type Money = Readonly<{
 export const priceBookForSource = (source: OrderSource): PriceBookCode => {
   if (source === 'walk_in') return 'walk_in';
   if (source === 'salesperson') return 'marketer';
+  if (source === 'affiliate') return 'affiliate';
   return 'online';
 };
 

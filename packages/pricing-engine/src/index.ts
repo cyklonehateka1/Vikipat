@@ -15,7 +15,34 @@ export interface AreaRateBook {
   online: number;
   walk_in: number;
   marketer: number;
+  affiliate: number;
   employee: number;
+}
+
+/** Free eyelets by banner size: the first band whose area is not exceeded, else the last band. */
+export interface EyeletRule {
+  extraPesewasEach: number;
+  freeBands: { upToSqFt: number; free: number }[];
+}
+
+/** The finishing a material offers. An option that is missing is not offered for it. */
+export interface FinishingRules {
+  lamination?: { ratePesewasPerSqFt: number };
+  cutting?: { ratePesewasPerSqFt: number };
+  eyelets?: EyeletRule;
+}
+
+/** What the customer or staff ticked. `eyelets` is the number wanted on each piece. */
+export interface FinishingSelection {
+  lamination?: boolean;
+  cutting?: boolean;
+  eyelets?: number;
+}
+
+export interface FinishingBreakdown {
+  lamination?: { pesewas: number };
+  cutting?: { pesewas: number };
+  eyelets?: { requested: number; free: number; extra: number; pesewas: number };
 }
 
 export interface LargeFormatRule {
@@ -28,6 +55,7 @@ export interface LargeFormatRule {
   roundingStage: RoundingStage;
   /** Rolls the material comes in. A job is cut from the narrowest roll whose nominal width fits it. */
   rolls?: RollWidth[];
+  finishing?: FinishingRules;
 }
 
 export interface LargeFormatInput {
@@ -38,6 +66,7 @@ export interface LargeFormatInput {
   priceBook: PriceBookCode;
   needsDesign: boolean;
   confirmedDesignFeePesewas?: number;
+  finishing?: FinishingSelection;
 }
 
 export interface LargeFormatEstimate {
@@ -61,6 +90,8 @@ export interface LargeFormatEstimate {
   ratePesewasPerSqFt: number;
   basePesewas: number;
   designFeePesewas: number;
+  finishingPesewas: number;
+  finishing: FinishingBreakdown;
   totalPesewas: number;
   requiresReview: boolean;
   reviewReasons: string[];
@@ -101,6 +132,45 @@ const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
   }
 };
 
+const freeEyelets = (rule: EyeletRule, areaSqFt: number): number => {
+  const bands = [...rule.freeBands].sort((a, b) => a.upToSqFt - b.upToSqFt);
+  return (bands.find((band) => areaSqFt <= band.upToSqFt) ?? bands[bands.length - 1])?.free ?? 0;
+};
+
+const priceFinishing = (
+  rule: LargeFormatRule,
+  selection: FinishingSelection | undefined,
+  areaPerPieceSqFt: number,
+  totalAreaSqFt: number,
+  quantity: number,
+): { breakdown: FinishingBreakdown; pesewas: number } => {
+  const breakdown: FinishingBreakdown = {};
+  const offered = rule.finishing ?? {};
+  let pesewas = 0;
+  if (selection?.lamination) {
+    if (!offered.lamination) throw new RangeError('Lamination is not available for this material');
+    const price = roundMoney(totalAreaSqFt * offered.lamination.ratePesewasPerSqFt, rule.roundingMode);
+    breakdown.lamination = { pesewas: price };
+    pesewas += price;
+  }
+  if (selection?.cutting) {
+    if (!offered.cutting) throw new RangeError('Cutting is not available for this material');
+    const price = roundMoney(totalAreaSqFt * offered.cutting.ratePesewasPerSqFt, rule.roundingMode);
+    breakdown.cutting = { pesewas: price };
+    pesewas += price;
+  }
+  if (selection?.eyelets) {
+    if (!offered.eyelets) throw new RangeError('Eyelets are not available for this material');
+    if (!Number.isSafeInteger(selection.eyelets) || selection.eyelets < 1 || selection.eyelets > 500) throw new RangeError('Eyelets must be a whole number from 1 to 500');
+    const free = freeEyelets(offered.eyelets, areaPerPieceSqFt);
+    const extra = Math.max(0, selection.eyelets - free);
+    const price = roundMoney(extra * quantity * offered.eyelets.extraPesewasEach, rule.roundingMode);
+    breakdown.eyelets = { requested: selection.eyelets, free, extra, pesewas: price };
+    pesewas += price;
+  }
+  return { breakdown, pesewas };
+};
+
 export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput): LargeFormatEstimate => {
   validate(rule, input);
   const toInches = input.unit === 'in' ? 1 : INCHES_PER_FOOT;
@@ -114,6 +184,7 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;
   const ratePesewasPerSqFt = rule.ratesPesewasPerSqFt[input.priceBook];
   const basePesewas = roundMoney(totalAreaSqFt * ratePesewasPerSqFt, rule.roundingMode);
+  const { breakdown: finishing, pesewas: finishingPesewas } = priceFinishing(rule, input.finishing, normalizeNumber(areaPerPieceSqFt), totalAreaSqFt, input.quantity);
   const requiresDesignReview = input.needsDesign && input.confirmedDesignFeePesewas === undefined;
   // A fee staff confirm is used as entered (pesewas, so 2 decimal places).
   // The starting fee a customer sees is rounded to whole cedis like the print.
@@ -135,6 +206,7 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
     confirmedDesignFeePesewas: input.confirmedDesignFeePesewas ?? null,
     roundingMode: rule.roundingMode,
     roundingStage: rule.roundingStage,
+    ...(Object.keys(finishing).length ? { finishing } : {}),
     ...(roll ? { rollFeet: roll.feet, rollWidthInches: roll.inches } : {}),
   };
 
@@ -158,7 +230,9 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
     ratePesewasPerSqFt,
     basePesewas,
     designFeePesewas,
-    totalPesewas: basePesewas + designFeePesewas,
+    finishingPesewas,
+    finishing,
+    totalPesewas: basePesewas + designFeePesewas + finishingPesewas,
     requiresReview: requiresDesignReview,
     reviewReasons,
     roundingMode: rule.roundingMode,
