@@ -87,10 +87,10 @@ test('says so when no roll of the width is in stock and no wider roll has enough
 });
 
 test('a job priced before roll widths existed works out its roll from the material', async () => {
-  const { manager, state } = fixture({ lines: [line('l3', 42, 50)], rolls: [roll('r3', 'l3', 42, 50)] });
+  const { manager, state } = fixture({ lines: [line('l3', 40, 50)], rolls: [roll('r3', 'l3', 40, 50)] });
   const { consumption } = await computeRollConsumption(manager, job({ specification: JSON.stringify({ width: 3, height: 10, unit: 'ft', totalAreaSqFt: 35 }) }), 'operator@vikipat.com');
   assert.equal(consumption.rollId, 'r3');
-  assert.equal(state.rolls[0].remainingMetres, 46.95);
+  assert.equal(state.rolls[0].remainingMetres, 46.8);
 });
 
 test('no stock line for the service means nothing to draw and no note', async () => {

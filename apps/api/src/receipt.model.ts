@@ -55,6 +55,8 @@ export function lineDetails(item: OrderItem): string[] {
     const finishing = finishingWords(spec.finishing);
     if (finishing) details.push(`Finishing: ${finishing}`);
     if (spec.needsDesign) details.push('Design service included');
+  } else if (item.kind === 'dtf') {
+    details.push(`Size ${spec.dtfSize}`);
   } else if (item.kind === 'pullup') {
     const p = spec.pullup ?? {};
     details.push(`${p.sizeCm} cm wide · ${(PULLUP_MATERIALS as Record<string, string>)[p.material] ?? p.material}`);
@@ -115,7 +117,7 @@ export function buildReceiptModel(input: {
     },
     payments: paidPayments.map((p) => ({
       date: new Date(p.paidAt ?? p.createdAt).toISOString(),
-      method: methodLabel(p.provider),
+      method: methodLabel(p.provider) + (p.feePesewas ? ` (plus ${(p.feePesewas / 100).toFixed(2)} charge)` : ''),
       reference: p.externalReference || (p.reference.startsWith('MANUAL-') ? '' : p.reference),
       amountPesewas: p.amountPesewas,
     })),

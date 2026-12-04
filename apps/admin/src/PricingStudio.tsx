@@ -4,16 +4,16 @@ import { Calculator, Check, FlaskConical, History, Plus, Ruler, Save, Trash2 } f
 import { api } from './api';
 
 export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;changeNote:string;updatedAt:string};
-export type RollWidth={feet:number;inches:number};
+export type RollWidth={feet:number;inches:number;billAtRoll?:boolean};
 export type MaterialSize={label:string;width:number;height:number;unit:'ft'|'in'};
 export type PricingRule={id:string;code:string;name:string;material:string;version:number;allowCustomSize:boolean;fixedSizes:MaterialSize[];employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;active:boolean;updatedAt:string;draft:PricingDraft|null};
 type PricingResult={rollFeet:number|null;rollWidthInches:number|null;billedWidthInches:number;billedHeightInches:number;disposition:string;totalAreaSqFt:number;basePesewas:number;totalPesewas:number;ratePesewasPerSqFt:number};
 type Props={rules:PricingRule[];onReload:()=>Promise<void>;notify:(text:string)=>void};
 
 const errorText=(error:unknown)=>error instanceof Error?error.message:'Something went wrong. Please try again.';
-type RollRow={feet:string;inches:string};
-const toRows=(rolls:RollWidth[]):RollRow[]=>(rolls||[]).map(r=>({feet:String(r.feet),inches:String(r.inches)}));
-const fromRows=(rows:RollRow[]):RollWidth[]=>rows.map(r=>({feet:Number(r.feet),inches:Number(r.inches)}));
+type RollRow={feet:string;inches:string;bill?:boolean};
+const toRows=(rolls:RollWidth[]):RollRow[]=>(rolls||[]).map(r=>({feet:String(r.feet),inches:String(r.inches),bill:Boolean(r.billAtRoll)}));
+const fromRows=(rows:RollRow[]):RollWidth[]=>rows.map(r=>({feet:Number(r.feet),inches:Number(r.inches),...(r.bill?{billAtRoll:true}:{})}));
 const rowsValid=(rows:RollRow[])=>rows.every(r=>Number(r.feet)>0&&Number(r.inches)>0)&&new Set(rows.map(r=>Number(r.feet))).size===rows.length;
 const sameRolls=(a:RollWidth[],b:RollWidth[])=>JSON.stringify([...a].sort((x,y)=>x.feet-y.feet))===JSON.stringify([...b].sort((x,y)=>x.feet-y.feet));
 
@@ -23,10 +23,11 @@ function RollEditor({rows,length,onRows,onLength}:{rows:RollRow[];length:string;
   const update=(index:number,patch:Partial<RollRow>)=>onRows(rows.map((row,i)=>i===index?{...row,...patch}:row));
   return <div className="pricing-rolls">
     <h4>Roll widths</h4>
-    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. The price is always worked out from the size entered, never from the roll.</p>
+    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. The price is worked out from the size entered, unless a roll is ticked Charge at this width: then a job cut from it is charged at least that width (3 ft = 40 in).</p>
     {rows.map((row,index)=><div className="pricing-roll-row" key={index}>
       <label>Sold as (ft)<input type="number" min="0.5" step="0.5" value={row.feet} onChange={e=>update(index,{feet:e.target.value})}/></label>
       <label>Real width (in)<input type="number" min="1" step="0.5" value={row.inches} onChange={e=>update(index,{inches:e.target.value})}/></label>
+      <label className="check-label"><input type="checkbox" checked={Boolean(row.bill)} onChange={e=>update(index,{bill:e.target.checked})}/>Charge at this width</label>
       <button type="button" className="button ghost" aria-label={`Remove the ${row.feet||''} ft roll`} onClick={()=>onRows(rows.filter((_,i)=>i!==index))}><Trash2/></button>
     </div>)}
     {rows.length<20&&<button type="button" className="button ghost" onClick={()=>onRows([...rows,{feet:'',inches:''}])}><Plus/>Add a roll width</button>}

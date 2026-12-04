@@ -144,6 +144,8 @@ export class Order {
   @Column({ unique: true }) orderNumber!: string;
   @Column({type: 'varchar', nullable: true, unique: true}) requestKey!: string | null;
   @Column({default: ''}) salesperson!: string;
+  /** The staff member who took the order; empty for online orders. */
+  @Column({default: ''}) takenBy!: string;
   @Column('integer', {default: 0}) deliveryFeePesewas!: number;
   @Column({ default: 'online' }) source!: OrderSource;
   @Index() @Column({ default: '' }) customerId!: string;
@@ -169,6 +171,19 @@ export class Order {
   @UpdateDateColumn() updatedAt!: Date;
 }
 
+/** One row per edit of an order: what changed, who changed it, when and from where. */
+@Entity('order_revisions')
+export class OrderRevision {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Index() @Column() orderId!: string;
+  @Column('integer') version!: number;
+  @Column({ type: 'text' }) changes!: string; // JSON { field: { from, to } }
+  @Column({ type: 'text' }) reason!: string;
+  @Column() changedBy!: string;
+  @Column({ default: '' }) place!: string;
+  @CreateDateColumn() createdAt!: Date;
+}
+
 @Entity('payment_transactions')
 export class PaymentTransaction {
   @PrimaryGeneratedColumn('uuid') id!: string;
@@ -180,6 +195,9 @@ export class PaymentTransaction {
   @Column({type: Date, nullable: true}) paidAt!: Date | null;
   @Column({default: ''}) recordedBy!: string;
   @Column({default: ''}) externalReference!: string;
+  /** Extra charged on top of the amount when the customer pays by mobile money (1%). */
+  @Column('integer',{default:0}) feePesewas!: number;
+  @Column({default: ''}) proofUrl!: string;
   @Column() currency!: 'GHS';
   @Column({ default: 'initialized' }) status!: 'initialized'|'pending'|'paid'|'failed'|'abandoned'|'refunded';
   @Column({ default: '' }) authorizationUrl!: string;
@@ -193,7 +211,7 @@ export class PaymentTransaction {
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Index() @Column() orderId!: string;
-  @Column({ default: 'large_format' }) kind!: 'large_format' | 'product' | 'custom' | 'customization' | 'secretarial' | 'pullup';
+  @Column({ default: 'large_format' }) kind!: 'large_format' | 'product' | 'custom' | 'customization' | 'secretarial' | 'pullup' | 'dtf';
   @Column({ default: '' }) productId!: string;
   @Column() serviceCode!: string;
   @Column() name!: string;
@@ -464,6 +482,21 @@ export class MaterialRoll {
   @Column('integer',{default:1}) version!: number;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
+}
+
+/** What was paid for a purchase of material, and when it was bought. */
+@Entity('material_purchases')
+export class MaterialPurchase {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Index() @Column() materialItemId!: string;
+  @Column() materialName!: string;
+  @Column('decimal',{precision:12,scale:2,transformer:numeric}) quantity!: number;
+  @Column() unit!: string;
+  @Column('integer') costPesewas!: number;
+  @Index() @Column() purchasedOn!: string;
+  @Column({default:''}) supplier!: string;
+  @Column() recordedBy!: string;
+  @CreateDateColumn() createdAt!: Date;
 }
 
 /** Mirrors StockActivity for material_items instead of products. */

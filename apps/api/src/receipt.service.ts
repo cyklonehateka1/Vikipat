@@ -35,10 +35,9 @@ export class ReceiptService {
     };
   }
 
+  // The full refund policy is long; the receipt carries a short note.
   private async terms(): Promise<string> {
-    const row = await this.policies.findOneBy({ id: 'operations' });
-    const stored = row ? (JSON.parse(row.value) as { refundPolicy?: string }) : {};
-    return stored.refundPolicy || DEFAULT_POLICIES.refundPolicy;
+    return 'Refunds are reviewed by the administrator. If something is wrong with your order, contact us with your order number.';
   }
 
   async modelForOrder(order: Order): Promise<ReceiptModel> {

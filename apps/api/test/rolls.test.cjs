@@ -13,12 +13,12 @@ const rule = (overrides = {}) => ({
 const quote = (current, width = 3, height = 3, unit = 'ft') => new OrderService({ findOneBy: async () => current })
   .estimate({ serviceCode: 'sav-sticker', quantity: 1, width, height, unit });
 
-test('a 3 ft job on sticker stock is cut from the 42 in roll but charged as entered', async () => {
+test('a 3 ft job on sticker stock is cut from the 40 in roll and charged as 40 in wide', async () => {
   const q = await quote(rule());
-  assert.equal(q.rollWidthInches, 42);
-  assert.equal(q.billedWidthInches, 36);
+  assert.equal(q.rollWidthInches, 40);
+  assert.equal(q.billedWidthInches, 40);
   assert.equal(q.billedHeightInches, 36);
-  assert.equal(q.basePesewas, 2300);
+  assert.equal(q.basePesewas, 2600);
 });
 
 test('a 3.01 ft job moves up to the 4 ft roll', async () => {
@@ -44,7 +44,8 @@ test('roll widths are listed narrowest first and cannot repeat', () => {
 
 test('the standard roll lists match the shop sizes', () => {
   assert.deepEqual(DEFAULT_ROLLS['flexy-banner'].rolls.map((r) => r.inches), [39, 51, 63, 73, 90, 102, 126]);
-  assert.deepEqual(DEFAULT_ROLLS['sav-sticker'].rolls.map((r) => r.inches), [42, 50, 60]);
+  assert.deepEqual(DEFAULT_ROLLS['sav-sticker'].rolls.map((r) => r.inches), [40, 50, 60]);
+  assert.deepEqual(DEFAULT_ROLLS['ash-back-pvc'].rolls.map((r) => r.inches), [42, 50, 60]);
   assert.equal(DEFAULT_ROLLS['photopaper'].lengthMetres, 30);
 });
 
@@ -56,7 +57,7 @@ test('seeding standard rolls also fills an open draft so publishing it cannot wi
   const service = new PricingAdminService(rules, drafts, null, null);
   await service.seedDefaultRolls();
   const draft = saved.find(([kind]) => kind === 'draft')[1];
-  assert.deepEqual(JSON.parse(draft.rolls).map((r) => r.inches), [42, 50, 60]);
+  assert.deepEqual(JSON.parse(draft.rolls).map((r) => r.inches), [40, 50, 60]);
   assert.equal(JSON.parse(saved.find(([kind]) => kind === 'rule')[1].rolls).length, 3);
 });
 

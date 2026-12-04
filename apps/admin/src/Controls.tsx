@@ -183,6 +183,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   const [rules, setRules] = useState<PricingRule[]>([]);
   const [filter, setFilter] = useState<'all' | 'low' | 'roll' | 'count'>('all');
   const [selectedId, setSelectedId] = useState('');
+  const [purchaseTick, setPurchaseTick] = useState(0);
 
   async function load() {
     setLoading(true);
@@ -227,8 +228,8 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
     finally { setBusy(false); }
   }
 
-  async function receiveRolls(material: MaterialItem, count: number, lengthMetres: number) {
-    try { await api.receiveMaterialRolls(material.id, { count, lengthMetres }); await load(); }
+  async function receiveRolls(material: MaterialItem, count: number, lengthMetres: number, paid?: { costPesewas: number; purchasedOn: string; supplier: string }) {
+    try { await api.receiveMaterialRolls(material.id, { count, lengthMetres, ...(paid || {}) }); await load(); setPurchaseTick((n) => n + 1); }
     catch (e) { setError(errText(e)); }
   }
 
@@ -341,23 +342,72 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
       ) : (
         <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to track stock against production jobs." />
       )}
+      {<PurchaseLog materials={materials} tick={purchaseTick} />}
     </div>
   );
 }
 
-function RollShelf({ material, onReceive, onCount, rule }: { material: MaterialItem; onReceive: (m: MaterialItem, count: number, lengthMetres: number) => Promise<void>; onCount: (r: RollRecord) => void; rule?: PricingRule }) {
+type PurchaseRow = { id: string; materialName: string; quantity: number; unit: string; costPesewas: number; purchasedOn: string; supplier: string; recordedBy: string };
+
+function PurchaseLog({ materials, tick }: { materials: MaterialItem[]; tick: number }) {
+  const [data, setData] = useState<{ totalPesewas: number; byMonth: Record<string, number>; purchases: PurchaseRow[] } | null>(null);
+  const [form, setForm] = useState({ materialId: '', quantity: '', paid: '', date: new Date().toISOString().slice(0, 10), supplier: '' });
+  const [error, setError] = useState('');
+  const load = () => api.materialPurchases<NonNullable<typeof data>>().then(setData).catch((e) => setError(e instanceof Error ? e.message : 'Could not load purchases'));
+  useEffect(() => { load(); }, [tick]);
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setError('');
+    try {
+      await api.recordMaterialPurchase(form.materialId, { quantity: Number(form.quantity), costPesewas: Math.round(Number(form.paid) * 100), purchasedOn: form.date, supplier: form.supplier });
+      setForm({ ...form, quantity: '', paid: '', supplier: '' }); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save'); }
+  }
+  if (error && !data) return null;
+  const months = Object.entries(data?.byMonth || {}).sort((a, b) => b[0].localeCompare(a[0]));
+  const picked = materials.find((m) => m.id === form.materialId);
+  return (
+    <section className="surface purchase-log" style={{ border: '1px solid var(--line, #E1E4EA)', borderRadius: 12, padding: 16, marginTop: 16 }}>
+      <div className="section-title"><div><h2>Material purchases</h2><p>What each purchase cost and when it was bought.</p></div></div>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <form className="staff-add-grid" onSubmit={save}>
+        <label>Material<select required value={form.materialId} onChange={(e) => setForm({ ...form, materialId: e.target.value })}><option value="">Choose</option>{materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+        <label>Quantity bought{picked ? ` (${picked.unit})` : ''}<input required type="number" min="0.01" step="0.01" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
+        <label>Total paid (GH₵)<input required type="number" min="0.01" step="0.01" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} /></label>
+        <label>Bought on<input required type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+        <label>Supplier<input value={form.supplier} maxLength={120} onChange={(e) => setForm({ ...form, supplier: e.target.value })} /></label>
+        <button className="button primary" type="submit"><Plus />Record purchase</button>
+      </form>
+      <p className="muted">Recording a purchase only logs the cost. To add stock, receive rolls or adjust stock. Receiving rolls with "Total paid" filled in logs the purchase for you.</p>
+      {months.length > 0 && <div className="kvs">{months.map(([month, total]) => <div className="kv" key={month}><span>{month}</span><span>{money(total)}</span></div>)}</div>}
+      {data?.purchases.length ? (
+        <div className="grid-table">
+          <div className="grid-row grid-head"><span>Bought</span><span>Material</span><span>Quantity</span><span>Paid</span><span>Supplier</span></div>
+          {data.purchases.slice(0, 50).map((p) => <div className="grid-row" key={p.id}><span>{p.purchasedOn}</span><span>{p.materialName}</span><span>{p.quantity} {p.unit}</span><span>{money(p.costPesewas)}</span><span className="muted">{p.supplier || '-'}</span></div>)}
+        </div>
+      ) : <p className="muted">No purchases recorded yet.</p>}
+    </section>
+  );
+}
+
+function RollShelf({ material, onReceive, onCount, rule }: { material: MaterialItem; onReceive: (m: MaterialItem, count: number, lengthMetres: number, paid?: { costPesewas: number; purchasedOn: string; supplier: string }) => Promise<void>; onCount: (r: RollRecord) => void; rule?: PricingRule }) {
   const defaultLength = rule?.rollLengthMetres || 50;
   const [count, setCount] = useState('1');
   const [length, setLength] = useState(String(defaultLength));
   useEffect(() => { setLength(String(defaultLength)); }, [material.id, defaultLength]);
+  const [paid, setPaid] = useState('');
+  const [boughtOn, setBoughtOn] = useState(new Date().toISOString().slice(0, 10));
+  const [supplier, setSupplier] = useState('');
   const valid = Number(count) >= 1 && Number(length) >= 1;
   return (
     <section className="roll-shelf surface">
       <div className="section-title">
         <div><h2>Rolls of {material.name}</h2><p>{material.rolls.length ? `${material.rolls.length} in use · ${material.stockQuantity} m in total` : 'No rolls in stock'}{material.usedUpRolls ? ` · ${material.usedUpRolls} used up` : ''}</p></div>
-        <form className="roll-receive" onSubmit={(e) => { e.preventDefault(); if (valid) onReceive(material, Number(count), Number(length)); }}>
+        <form className="roll-receive" onSubmit={(e) => { e.preventDefault(); if (valid) onReceive(material, Number(count), Number(length), Number(paid) > 0 ? { costPesewas: Math.round(Number(paid) * 100), purchasedOn: boughtOn, supplier } : undefined); }}>
           <label>Rolls<input type="number" min="1" max="200" step="1" value={count} onChange={(e) => setCount(e.target.value)} /></label>
           <label>Metres each<input type="number" min="1" max="1000" step="0.5" value={length} onChange={(e) => setLength(e.target.value)} /></label>
+          <label>Total paid (GH₵)<input type="number" min="0" step="0.01" placeholder="optional" value={paid} onChange={(e) => setPaid(e.target.value)} /></label>
+          <label>Bought on<input type="date" value={boughtOn} onChange={(e) => setBoughtOn(e.target.value)} /></label>
+          <label>Supplier<input value={supplier} maxLength={120} onChange={(e) => setSupplier(e.target.value)} /></label>
           <button className="button primary" type="submit" disabled={!valid}><Plus />Receive rolls</button>
         </form>
       </div>

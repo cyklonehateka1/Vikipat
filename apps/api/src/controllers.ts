@@ -9,13 +9,14 @@ import { MaterialService } from './material.service';
 import { PricingAdminService } from './pricing-admin.service';
 import { PullUpService } from './pullup.service';
 import { StorageService } from './storage.service';
-import { AddMaterialRollsDto,AdjustMaterialStockDto,CountRollDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
+import { RecordMaterialPurchaseDto,AddMaterialRollsDto,AdjustMaterialStockDto,CountRollDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
 import { AdminOnlyGuard, AuthGuard, CsrfGuard, OperationsGuard, PasswordChangedGuard } from './security';
 const cookieSecure=process.env.COOKIE_SECURE==='true';
 const cookieOptions={httpOnly:true,sameSite:(cookieSecure?'none':'strict') as 'none'|'strict',secure:cookieSecure,maxAge:8*60*60*1000,path:'/'};
 // Files are held in memory only long enough to forward them to R2; nothing
 // is written to the container's disk, which does not survive a redeploy.
 const imageUpload={storage:memoryStorage(),limits:{fileSize:5*1024*1024,files:1}};
+const staffUpload={storage:memoryStorage(),limits:{fileSize:50*1024*1024,files:1}};
 const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files:1}};
 
 @Controller('auth') export class AuthController {
@@ -46,6 +47,7 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Patch('settings') @UseGuards(AdminOnlyGuard) async updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return {...await this.admin.updateSettings(dto,req.user!.email),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
   @Get('quotes') @UseGuards(AdminOnlyGuard) quotes(){return this.admin.listQuotes()}
   @Patch('quotes/:id/status') @UseGuards(AdminOnlyGuard) updateQuote(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateQuoteStatusDto){return this.admin.updateQuoteStatus(id,dto.status,req.user!.email)}
+  @Post('media/artwork') @UseInterceptors(FileInterceptor('file',staffUpload)) uploadArtwork(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('Choose a file to upload');return this.storage.upload(file,{prefix:'artwork',kind:'staff'})}
   @Post('media') @UseGuards(AdminOnlyGuard) @UseInterceptors(FileInterceptor('file',imageUpload)) upload(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('A valid JPG, PNG or WebP image is required');return this.storage.upload(file,{prefix:'catalogue',kind:'image'})}
 }
 
@@ -56,6 +58,8 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Get() list(){return this.materials.list()}
   @Get('reconciliation') @UseGuards(AdminOnlyGuard) reconciliation(@Query('from') from:string,@Query('to') to:string){return this.materials.reconciliation(from,to)}
   @Get('flags/shortfalls') @UseGuards(AdminOnlyGuard) shortfalls(@Query('from') from:string,@Query('to') to:string){return this.materials.flagShortfalls(from,to)}
+  @Get('purchases') @UseGuards(AdminOnlyGuard) purchases(@Query('from') from:string,@Query('to') to:string){return this.materials.purchaseReport(from,to)}
+  @Post(':id/purchases') @UseGuards(AdminOnlyGuard) recordPurchase(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordMaterialPurchaseDto){return this.materials.recordPurchase(id,dto,req.user!.email)}
   @Get(':id') one(@Param('id') id:string){return this.materials.one(id)}
   @Post() @UseGuards(AdminOnlyGuard) create(@Req() req:Request,@Body() dto:CreateMaterialItemDto){return this.materials.create(dto,req.user!.email)}
   @Patch(':id') @UseGuards(AdminOnlyGuard) update(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateMaterialItemDto){return this.materials.update(id,dto,req.user!.email)}

@@ -14,12 +14,13 @@ import { NotificationService } from './notification.service';
 import { PaymentService } from './payment.service';
 import { CustomerService } from './customer.service';
 import { canActOnJob, hasPermission, priceBookForSource, type OrderSource, type PriceBookCode } from '@vikipat/domain';
-import { calculateLargeFormat } from '@vikipat/pricing-engine';
+import { calculateLargeFormat, normalizeSize } from '@vikipat/pricing-engine';
 import { matchesFixedSize, parseFixedSizes } from './material-sizes';
 import { dateOnly } from './finance';
 import { receiptToken } from './receipt.token';
 import { FinishingService } from './finishing.service';
 import { PullUpService } from './pullup.service';
+import { DtfService } from './dtf.service';
 
 const RATE_SEED=[
   ['sav-sticker','SAV / Sticker',210,220,240],['flexy-banner','Flexy / Banner',230,240,260],['oneway-vision','Oneway Vision',590,605,630],
@@ -32,14 +33,15 @@ const PUBLIC_STATUS:Record<OrderStatus,string>={pending_review:'Under review',aw
 
 @Injectable()
 export class OrderService implements OnApplicationBootstrap {
-  constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>,@InjectRepository(Department) private departments:Repository<Department>,private finishing:FinishingService,private pullups:PullUpService){}
+  constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>,@InjectRepository(Department) private departments:Repository<Department>,private finishing:FinishingService,private pullups:PullUpService,private dtf:DtfService){}
   onApplicationBootstrap(){return this.seed()}
   async seed(){
     for(const [code,name,employee,marketer,walkIn] of RATE_SEED){if(!await this.rules.findOneBy({code}))await this.rules.save(this.rules.create({code,name,material:name,employeeRatePesewas:employee,marketerRatePesewas:marketer,affiliateRatePesewas:Math.round((employee+marketer)/2),walkInRatePesewas:walkIn,onlineRatePesewas:walkIn}))}
     for(const [code,name] of DEPARTMENT_SEED){if(!await this.departments.findOneBy({code}))await this.departments.save(this.departments.create({code,name}))}
   }
   listRules(){return this.rules.find({where:{active:true},order:{name:'ASC'}})}
-  async estimate(dto:LargeFormatEstimateDto,context:{priceBook:PriceBookCode;allowConfirmedDesignFee:boolean}={priceBook:'online',allowConfirmedDesignFee:false}){
+  async estimate(input:LargeFormatEstimateDto,context:{priceBook:PriceBookCode;allowConfirmedDesignFee:boolean}={priceBook:'online',allowConfirmedDesignFee:false}){
+    const dto={...input,...normalizeSize(input.width,input.height,input.unit)};
     const rule=await this.rules.findOneBy({code:dto.serviceCode,active:true}); if(!rule)throw new NotFoundException('Service is unavailable');
     // Materials sold in set sizes only accept one of their listed sizes.
     if(rule.allowCustomSize===false){const sizes=parseFixedSizes(rule.fixedSizes);if(!matchesFixedSize(sizes,dto.width,dto.height,dto.unit))throw new BadRequestException(`${rule.name} only comes in these sizes: ${sizes.map(s=>`${s.label} (${s.width} × ${s.height} ${s.unit})`).join(', ')}.`);}
@@ -87,17 +89,18 @@ export class OrderService implements OnApplicationBootstrap {
     for(const line of dto.items){
       if(line.type==='large_format'){const quote=await this.estimate({...line,serviceCode:line.serviceCode!,width:line.width!,height:line.height!,unit:line.unit!},{priceBook,allowConfirmedDesignFee:true});lines.push({name:quote.name,totalPesewas:quote.totalPesewas});requiresReview ||= quote.requiresReview;}
       else if(line.type==='pullup'){const pullup=await this.pullups.quote(line.pullupMaterial!,line.pullupLevel!,line.pullupSizeCm!);lines.push({name:pullup.name,totalPesewas:pullup.unitPricePesewas*line.quantity});}
+      else if(line.type==='dtf'){const d=await this.dtf.quote(line.dtfSize!);lines.push({name:d.name,totalPesewas:d.unitPricePesewas*line.quantity});}
       else if(line.type==='product'){const product=await this.products.findOneBy({id:line.productId!,status:'Active'});if(!product)throw new BadRequestException('Product is unavailable');if(product.stock<line.quantity)throw new BadRequestException(`Only ${product.stock} of ${product.name} in stock`);lines.push({name:product.name,totalPesewas:Math.round(product.price*100)*line.quantity});}
       else {requiresReview ||= !line.unitPricePesewas;lines.push({name:line.name,totalPesewas:(line.unitPricePesewas||0)*line.quantity});}
     }
     return {lines,requiresReview,totalPesewas:lines.reduce((sum,l)=>sum+l.totalPesewas,0)+(dto.deliveryFeePesewas||0)};
   }
-  async createGuest(dto:CreateGuestOrderDto,source:OrderSource='online'){
+  async createGuest(dto:CreateGuestOrderDto,source:OrderSource='online',takenBy=''){
     if(source==='online'&&(dto as Partial<CreateOnlineOrderDto>).paymentMethod!=='mobile_money')throw new BadRequestException('Select Mobile Money: paymentMethod must be exactly mobile_money');
     dto.customerEmail=(dto.customerEmail||'').trim().toLowerCase();
     if(source==='online'&&!dto.customerEmail)throw new BadRequestException('Email is required for online orders');
     if(!dto.customerEmail&&!dto.customerPhone)throw new BadRequestException('Provide a customer email or phone number');
-    if(source==='online'&&(dto.items.some(l=>['custom','customization','secretarial'].includes(l.type))||dto.deliveryFeePesewas||dto.salesperson))throw new BadRequestException('Staff-only order fields are not accepted online');
+    if(source==='online'&&(dto.items.some(l=>['custom','customization','secretarial','dtf'].includes(l.type))||dto.deliveryFeePesewas||dto.salesperson))throw new BadRequestException('Staff-only order fields are not accepted online');
     if(source==='online'&&dto.items.some(l=>l.finishing?.cuttingMethod))throw new BadRequestException('Staff-only order fields are not accepted online');
     if(dto.items.some(l=>l.finishing?.cuttingMethod&&!l.finishing.cutting))throw new BadRequestException('Choose cutting before picking a cutting method');
     if(source==='salesperson'&&!dto.salesperson?.trim())throw new BadRequestException('Enter the salesperson responsible for this order');
@@ -128,6 +131,9 @@ export class OrderService implements OnApplicationBootstrap {
           await stocks.save(stocks.create({productId:product.id,productName:product.name,previousStock,newStock:product.stock,reason:'Order placed',actorEmail:`order:${source}`}));
           subtotalPesewas+=totalPesewas;
           lines.push({kind:'product',productId:product.id,serviceCode:'',name:product.name,quantity:line.quantity,unitPricePesewas,totalPesewas,specification:JSON.stringify({unit:product.unit})});
+        }else if(line.type==='dtf'){
+          const d=await this.dtf.quote(line.dtfSize!);const total=d.unitPricePesewas*line.quantity;subtotalPesewas+=total;
+          lines.push({kind:'dtf',productId:'',serviceCode:'dtf',name:d.name,quantity:line.quantity,unitPricePesewas:d.unitPricePesewas,totalPesewas:total,specification:JSON.stringify({dtfSize:line.dtfSize,needsDesign:false,artworkUrl:line.artworkUrl||'',artworkName:line.artworkName||''})});
         }else if(line.type==='pullup'){
           const pullup=await this.pullups.quote(line.pullupMaterial!,line.pullupLevel!,line.pullupSizeCm!);
           const total=pullup.unitPricePesewas*line.quantity;subtotalPesewas+=total;
@@ -141,7 +147,7 @@ export class OrderService implements OnApplicationBootstrap {
           await this.assertEstimateMatches(line,quote);
           if(quote.requiresReview)requiresReview=true;
           subtotalPesewas+=quote.basePesewas+quote.finishingPesewas; designFeePesewas+=quote.designFeePesewas;
-          lines.push({kind:'large_format',productId:'',serviceCode:quote.serviceCode,name:quote.name,quantity:quote.quantity,unitPricePesewas:Math.round(quote.basePesewas/quote.quantity),totalPesewas:quote.totalPesewas,specification:JSON.stringify({estimateId:line.estimateId||'',width:quote.width,height:quote.height,unit:quote.unit,areaSqFt:quote.areaSqFt,totalAreaSqFt:quote.totalAreaSqFt,rollFeet:quote.rollFeet,rollWidthInches:quote.rollWidthInches,billing:'entered',ratePesewas:quote.ratePesewas,priceBook:quote.priceBook,ruleVersion:quote.ruleVersion,fingerprint:quote.fingerprint,needsDesign:Boolean(line.needsDesign),finishing:Object.keys(quote.finishing).length?{...quote.finishing,cuttingMethod:line.finishing?.cuttingMethod||''}:undefined,roundingPolicy:quote.roundingPolicy,artworkOption:dto.artworkOption||'',artworkUrl:line.artworkUrl||dto.artworkUrl||'',artworkName:line.artworkName||dto.artworkName||'',artworkLink:dto.artworkLink||'',fulfilmentMethod:dto.fulfilmentMethod||'',deliveryAddress:dto.deliveryAddress||'',deliveryLandmark:dto.deliveryLandmark||''})});
+          lines.push({kind:'large_format',productId:'',serviceCode:quote.serviceCode,name:quote.name,quantity:quote.quantity,unitPricePesewas:Math.round(quote.basePesewas/quote.quantity),totalPesewas:quote.totalPesewas,specification:JSON.stringify({estimateId:line.estimateId||'',width:quote.width,height:quote.height,unit:quote.unit,areaSqFt:quote.areaSqFt,totalAreaSqFt:quote.totalAreaSqFt,rollFeet:quote.rollFeet,rollWidthInches:quote.rollWidthInches,billing:'entered',billedWidthInches:quote.billedWidthInches,ratePesewas:quote.ratePesewas,priceBook:quote.priceBook,ruleVersion:quote.ruleVersion,fingerprint:quote.fingerprint,needsDesign:Boolean(line.needsDesign),finishing:Object.keys(quote.finishing).length?{...quote.finishing,cuttingMethod:line.finishing?.cuttingMethod||''}:undefined,roundingPolicy:quote.roundingPolicy,artworkOption:dto.artworkOption||'',artworkUrl:line.artworkUrl||dto.artworkUrl||'',artworkName:line.artworkName||dto.artworkName||'',artworkLink:dto.artworkLink||'',fulfilmentMethod:dto.fulfilmentMethod||'',deliveryAddress:dto.deliveryAddress||'',deliveryLandmark:dto.deliveryLandmark||''})});
         }
       }
       const totalPesewas=subtotalPesewas+designFeePesewas+(dto.deliveryFeePesewas||0);
@@ -150,7 +156,7 @@ export class OrderService implements OnApplicationBootstrap {
       // one profile for reporting, whether they came through the storefront
       // or the counter. Inside the transaction: no orphan profiles.
       const customerId=await this.customers.linkOrder(manager,{email:dto.customerEmail,name:dto.customerName,phone:dto.customerPhone,totalPesewas:subtotalPesewas+designFeePesewas});
-      const savedOrder=await orders.save(orders.create({orderNumber,source,customerId,requestKey:dto.requestKey||null,salesperson:dto.salesperson||'',deliveryFeePesewas:dto.deliveryFeePesewas||0,customerName:dto.customerName.trim(),customerEmail:dto.customerEmail.trim().toLowerCase(),customerPhone:dto.customerPhone||'',status:requiresReview?'pending_review':'awaiting_payment',paymentStatus:requiresReview?'unpaid':'pending',subtotalPesewas,designFeePesewas,totalPesewas,requiresReview,promisedDate:dto.requestedDate||'',customerNote:this.checkoutNote(dto)}));
+      const savedOrder=await orders.save(orders.create({orderNumber,source,customerId,requestKey:dto.requestKey||null,salesperson:dto.salesperson||'',takenBy,deliveryFeePesewas:dto.deliveryFeePesewas||0,customerName:dto.customerName.trim(),customerEmail:dto.customerEmail.trim().toLowerCase(),customerPhone:dto.customerPhone||'',status:requiresReview?'pending_review':'awaiting_payment',paymentStatus:requiresReview?'unpaid':'pending',subtotalPesewas,designFeePesewas,totalPesewas,requiresReview,promisedDate:dto.requestedDate||'',customerNote:this.checkoutNote(dto)}));
       await items.save(lines.map(line=>items.create({...line,orderId:savedOrder.id})));
       await history.save(history.create({orderId:savedOrder.id,status:savedOrder.status,actor:source,customerVisible:true,note:(requiresReview?'We are reviewing the design requirement and final price.':'Your order is ready for payment.')+(source==='online'?' Customer selected Mobile Money.':'')}));
       return savedOrder;
@@ -192,7 +198,7 @@ export class OrderService implements OnApplicationBootstrap {
   async tracked(token:string|undefined){return this.safeOrder(await this.trackedOrder(token))}
   /** The order id for a verified tracking session, so its receipt can be served without a link token. */
   async trackedOrderId(token:string|undefined){return (await this.trackedOrder(token)).id}
-  async list(){return this.orders.find({order:{createdAt:'DESC'},take:250})}
+  async list(isAdmin=true){const rows=await this.orders.find({order:{createdAt:'DESC'},take:250});return isAdmin?rows:rows.map(o=>({...o,refundedPesewas:0,refundReason:'',refundedAt:null,refundedBy:''}))}
   async listProductionJobs(actor:{role:string;departmentId:string|null;strict:boolean}){
     const jobs=await this.jobs.find({order:{createdAt:'DESC'},take:500});
     const departments=new Map((await this.departments.find()).map(d=>[d.id,{code:d.code as DepartmentCode,name:d.name}]));

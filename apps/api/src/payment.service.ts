@@ -105,6 +105,8 @@ export class PaymentService {
       totalPesewas: total,
       paidCount: paid.length,
       paidPesewas: paid.reduce((sum, payment) => sum + payment.amountPesewas, 0),
+      momoFeePesewas: paid.reduce((sum, payment) => sum + (payment.feePesewas || 0), 0),
+      byProvider: ['cash', 'momo', 'bank_transfer', 'cheque', 'paystack'].map((provider) => { const rows = paid.filter((payment) => payment.provider === provider); return { provider, count: rows.length, amountPesewas: rows.reduce((sum, payment) => sum + payment.amountPesewas, 0), feePesewas: rows.reduce((sum, payment) => sum + (payment.feePesewas || 0), 0) }; }).filter((row) => row.count),
       pendingCount: pending.length,
       pendingPesewas: pending.reduce((sum, payment) => sum + payment.amountPesewas, 0),
       failedCount: failed.length,

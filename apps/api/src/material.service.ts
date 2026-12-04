@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Between, EntityManager, Repository } from 'typeorm';
 import { assertVersion, dedupeCommand, lockedFindOne } from './db';
 import { dateOnly } from './finance';
-import { AddMaterialRollsDto, AdjustMaterialStockDto, CountRollDto, CreateMaterialItemDto, LogMaterialConsumptionDto, UpdateMaterialItemDto } from './dto';
-import { MaterialConsumption, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
+import { AddMaterialRollsDto, RecordMaterialPurchaseDto, AdjustMaterialStockDto, CountRollDto, CreateMaterialItemDto, LogMaterialConsumptionDto, UpdateMaterialItemDto } from './dto';
+import { MaterialConsumption, MaterialPurchase, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
 import { AuthService } from './auth.service';
 import { canActOnJob } from '@vikipat/domain';
 
@@ -24,6 +24,7 @@ export class MaterialService {
     @InjectRepository(Product) private products: Repository<Product>,
     @InjectRepository(MaterialPhysicalCount) private counts: Repository<MaterialPhysicalCount>,
     @InjectRepository(MaterialRoll) private rolls: Repository<MaterialRoll>,
+    @InjectRepository(MaterialPurchase) private purchases: Repository<MaterialPurchase>,
   ) {}
 
   async list() {
@@ -74,10 +75,30 @@ export class MaterialService {
       const found = await lockedFindOne(manager, MaterialItem, { id });
       if (!found) throw new NotFoundException('Material item not found');
       await this.receiveRolls(manager, found, dto.count, dto.lengthMetres, email);
+      if (dto.costPesewas) {
+        await manager.getRepository(MaterialPurchase).save(this.purchases.create({ materialItemId: found.id, materialName: found.name, quantity: dto.count * dto.lengthMetres, unit: 'm', costPesewas: dto.costPesewas, purchasedOn: dto.purchasedOn || new Date().toISOString().slice(0, 10), supplier: dto.supplier || '', recordedBy: email }));
+      }
       return found;
     });
     await this.auth.audit(email, 'add_rolls', 'material_item', id, dto);
     return this.view(item, await this.rolls.find({ where: { materialItemId: id }, order: { createdAt: 'ASC' } }));
+  }
+
+  /** Logs what was paid for stock bought; stock itself is changed by receiving rolls or adjusting. */
+  async recordPurchase(id: string, dto: RecordMaterialPurchaseDto, email: string) {
+    const item = await this.materials.findOneBy({ id });
+    if (!item) throw new NotFoundException('Material item not found');
+    const saved = await this.purchases.save(this.purchases.create({ materialItemId: id, materialName: item.name, quantity: dto.quantity, unit: item.unit, costPesewas: dto.costPesewas, purchasedOn: dto.purchasedOn, supplier: dto.supplier || '', recordedBy: email }));
+    await this.auth.audit(email, 'record_purchase', 'material_item', id, dto);
+    return saved;
+  }
+
+  /** Purchases in a date range with the total spent, and the total per month. */
+  async purchaseReport(from?: string, to?: string) {
+    const rows = (await this.purchases.find({ order: { purchasedOn: 'DESC', createdAt: 'DESC' } })).filter((p) => (!from || p.purchasedOn >= from) && (!to || p.purchasedOn <= to));
+    const byMonth: Record<string, number> = {};
+    for (const row of rows) byMonth[row.purchasedOn.slice(0, 7)] = (byMonth[row.purchasedOn.slice(0, 7)] || 0) + row.costPesewas;
+    return { totalPesewas: rows.reduce((sum, row) => sum + row.costPesewas, 0), byMonth, purchases: rows };
   }
 
   /** Sets what is physically left on one roll and records the difference as a count. */

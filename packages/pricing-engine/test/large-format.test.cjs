@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { calculateLargeFormat } = require('../dist');
+const { calculateLargeFormat, normalizeSize } = require('../dist');
 
 const rule = (overrides = {}) => ({
   serviceCode: 'flexy-banner',
@@ -143,4 +143,21 @@ test('a material without rolls is charged as entered and keeps its fingerprint',
 
 test('rejects roll widths that are not positive numbers', () => {
   assert.throws(() => calc(rule({ rolls: [{ feet: 3, inches: 0 }] }), 3), RangeError);
+});
+
+test('a roll set to charge at its width bills a 3 ft job as 40 in wide', () => {
+  const rolls = [{ feet: 3, inches: 40, billAtRoll: true }, { feet: 4, inches: 50 }];
+  const r = rule({ rolls, ratesPesewasPerSqFt: { online: 240, walk_in: 240, marketer: 220, affiliate: 220, employee: 210 } });
+  const three = calculateLargeFormat(r, { width: 36, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(three.billedWidthInches, 40);
+  assert.equal(three.basePesewas, 2400);
+  const wider = calculateLargeFormat(r, { width: 42, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(wider.billedWidthInches, 42);
+});
+
+test('metric sizes convert to inches for small jobs and feet for large ones', () => {
+  assert.deepEqual(normalizeSize(254, 127, 'mm'), { width: 10, height: 5, unit: 'in' });
+  assert.deepEqual(normalizeSize(91.44, 152.4, 'cm'), { width: 3, height: 5, unit: 'ft' });
+  assert.deepEqual(normalizeSize(2, 1, 'm'), { width: 6.5617, height: 3.2808, unit: 'ft' });
+  assert.deepEqual(normalizeSize(3, 4, 'ft'), { width: 3, height: 4, unit: 'ft' });
 });

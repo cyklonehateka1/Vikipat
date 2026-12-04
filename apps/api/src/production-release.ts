@@ -6,7 +6,7 @@ import type { DepartmentCode } from './production-workflow';
 
 const DEPARTMENT_FOR_KIND: Record<string, DepartmentCode> = {
   large_format: 'large_format', customization: 'customization_branding', secretarial: 'secretarial',
-  product: 'large_format', custom: 'large_format', pullup: 'large_format',
+  product: 'large_format', custom: 'large_format', pullup: 'large_format', dtf: 'customization_branding',
 };
 
 // The caller must own a transaction. All release entry points take this order lock.

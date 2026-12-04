@@ -34,13 +34,6 @@ export function FinishingGroup({
             <span className="print-preset-dims">{cedisFromPesewas(rules.lamination.ratePesewasPerSqFt)} per sq ft</span>
           </label>
         )}
-        {rules.cutting && (
-          <label className="print-preset">
-            <input type="checkbox" checked={pick.cutting} onChange={(e) => setPick({ ...pick, cutting: e.target.checked })} />
-            <span className="print-preset-name">Cutting</span>
-            <span className="print-preset-dims">{cedisFromPesewas(rules.cutting.ratePesewasPerSqFt)} per sq ft</span>
-          </label>
-        )}
         {rules.eyelets && (
           <label className="print-preset">
             <input type="checkbox" checked={pick.eyelets > 0} onChange={(e) => setPick({ ...pick, eyelets: e.target.checked ? Math.max(free, 1) : 0 })} />
@@ -48,24 +41,31 @@ export function FinishingGroup({
             <span className="print-preset-dims">{minFree} free, then {cedisFromPesewas(rules.eyelets.extraPesewasEach)} each</span>
           </label>
         )}
-      </div>
-      {rules.eyelets && pick.eyelets > 0 && (
-        <div className="print-qty">
-          <span className="print-qty-label">
-            Eyelets on each piece
-            <span className="print-qty-note">
-              {free} free{areaPerPiece === null ? ' (more on bigger sizes)' : ' at this size'}, then {cedisFromPesewas(rules.eyelets.extraPesewasEach)} each
+        {rules.eyelets && pick.eyelets > 0 && (
+          <div className="print-qty">
+            <span className="print-qty-label">
+              Eyelets on each piece
+              <span className="print-qty-note">
+                {free} free{areaPerPiece === null ? ' (more on bigger sizes)' : ' at this size'}, then {cedisFromPesewas(rules.eyelets.extraPesewasEach)} each
+              </span>
             </span>
-          </span>
-          <Stepper
-            value={pick.eyelets}
-            max={500}
-            label="eyelets"
-            onStep={(delta) => setPick({ ...pick, eyelets: Math.min(500, Math.max(1, pick.eyelets + delta)) })}
-            onSet={(value) => setPick({ ...pick, eyelets: Math.min(500, Math.max(1, value)) })}
-          />
-        </div>
-      )}
+            <Stepper
+              value={pick.eyelets}
+              max={500}
+              label="eyelets"
+              onStep={(delta) => setPick({ ...pick, eyelets: Math.min(500, Math.max(1, pick.eyelets + delta)) })}
+              onSet={(value) => setPick({ ...pick, eyelets: Math.min(500, Math.max(1, value)) })}
+            />
+          </div>
+        )}
+        {rules.cutting && (
+          <label className="print-preset">
+            <input type="checkbox" checked={pick.cutting} onChange={(e) => setPick({ ...pick, cutting: e.target.checked })} />
+            <span className="print-preset-name">Cutting</span>
+            <span className="print-preset-dims">{cedisFromPesewas(rules.cutting.ratePesewasPerSqFt)} per sq ft</span>
+          </label>
+        )}
+      </div>
     </fieldset>
   );
 }

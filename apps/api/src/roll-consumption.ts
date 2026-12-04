@@ -30,7 +30,7 @@ export interface RollConsumptionResult {
  * suggests another roll. The caller must own a transaction.
  */
 export async function computeRollConsumption(manager: EntityManager, job: ProductionJob, actor: string): Promise<RollConsumptionResult> {
-  let spec: { width?: number; unit?: 'ft' | 'in'; totalAreaSqFt?: number; billing?: string; rollFeet?: number; rollWidthInches?: number };
+  let spec: { width?: number; unit?: 'ft' | 'in'; totalAreaSqFt?: number; billing?: string; billedWidthInches?: number; rollFeet?: number; rollWidthInches?: number };
   try { spec = JSON.parse(job.specification || '{}'); } catch { spec = {}; }
   const { width, unit, totalAreaSqFt } = spec;
   if (!width || !totalAreaSqFt || width <= 0 || totalAreaSqFt <= 0) return { consumption: null, note: '' };
@@ -48,7 +48,7 @@ export async function computeRollConsumption(manager: EntityManager, job: Produc
   if (!roll) return { consumption: null, note: 'No roll width is set for this material, so log material use manually.' };
 
   // Length along the roll is height x pieces. Newer jobs are priced on the entered width, older ones on the roll's.
-  const widthFeet = unit === 'in' ? width / 12 : width;
+  const widthFeet = spec.billedWidthInches ? spec.billedWidthInches / 12 : unit === 'in' ? width / 12 : width;
   const lengthMetres = spec.billing === 'entered'
     ? round2((totalAreaSqFt / widthFeet) * 0.3048)
     : round2(((totalAreaSqFt * 144) / roll.inches) * 0.0254);

@@ -5,6 +5,9 @@ import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ARTWORK_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
 
+// Print files staff receive often arrive with a generic or odd type, so they are checked by extension.
+const STAFF_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.gif', '.tif', '.tiff', '.svg', '.ai', '.eps', '.psd', '.cdr', '.indd', '.zip']);
+
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -57,10 +60,12 @@ export class StorageService {
 
   async upload(
     file: { buffer: Buffer; mimetype: string; originalname: string; size: number },
-    options: { prefix: string; kind: 'image' | 'artwork' },
+    options: { prefix: string; kind: 'image' | 'artwork' | 'staff' },
   ): Promise<{ url: string; key: string; name: string }> {
+    const ext = (file.originalname.match(/\.[A-Za-z0-9]+$/)?.[0] || '').toLowerCase();
     const allowed = options.kind === 'image' ? IMAGE_TYPES : ARTWORK_TYPES;
-    if (!allowed.has(file.mimetype)) {
+    if (options.kind === 'staff' ? !STAFF_EXTENSIONS.has(ext) : !allowed.has(file.mimetype)) {
+      if (options.kind === 'staff') throw new BadRequestException('Upload a PDF, image, AI, EPS, PSD, CDR or ZIP file');
       throw new BadRequestException(
         options.kind === 'image'
           ? 'Image must be JPG, PNG or WebP'
@@ -70,7 +75,7 @@ export class StorageService {
 
     // A random key, not the customer's filename: predictable keys would let
     // anyone who works out the pattern fetch other customers' artwork.
-    const extension = EXTENSIONS[file.mimetype] || '';
+    const extension = options.kind === 'staff' ? ext : EXTENSIONS[file.mimetype] || '';
     const key = `${options.prefix}/${randomUUID()}${extension}`;
 
     await this.s3().send(
@@ -78,7 +83,7 @@ export class StorageService {
         Bucket: this.bucket,
         Key: key,
         Body: file.buffer,
-        ContentType: file.mimetype,
+        ContentType: options.kind === 'staff' && !EXTENSIONS[file.mimetype] ? 'application/octet-stream' : file.mimetype,
         ContentLength: file.size,
         // The original name travels as metadata so production staff can still
         // see what the customer called the file.

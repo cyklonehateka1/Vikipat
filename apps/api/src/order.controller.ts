@@ -2,7 +2,7 @@ import { ForbiddenException, Body, Controller, Get, Param, Patch, Post, Query, R
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AddProductionJobNoteDto, CreateGuestOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, LogMaterialConsumptionDto, ReleaseOrderDto, RequestTrackingOtpDto, UpdateOrderStatusDto, UpdateProductionJobDto, VerifyTrackingOtpDto } from './dto';
-import { CommerceService, RecordRefundDto } from './commerce.service';
+import { CommerceService, EditOrderDto, RecordRefundDto } from './commerce.service';
 import { MaterialService } from './material.service';
 import { OrderService } from './order.service';
 import { ReceiptService } from './receipt.service';
@@ -34,12 +34,13 @@ export class CustomerOrderController {
 @UseGuards(AuthGuard,PasswordChangedGuard,CsrfGuard,OperationsGuard)
 export class AdminOrderController {
   constructor(private orders:OrderService,private commerce:CommerceService,private materials:MaterialService){}
-  @Get() list(@Req() request:Request){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.list()}
+  @Get() list(@Req() request:Request){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.list(request.user!.role==='admin')}
   @Get('production/intake') intake(@Req() request:Request){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');return this.orders.listProductionIntake()}
   @Get('production/jobs') jobs(@Req() request:Request){return this.orders.listProductionJobs(request.user!)}
   @Post('estimate') estimate(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.estimateStaff(dto)}
-  @Post() create(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.createGuest(dto,staffSource(dto.source))}
+  @Post() create(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.createGuest(dto,staffSource(dto.source),request.user!.email)}
   @Post(':id/release') release(@Req() request:Request,@Param('id') id:string,@Body() dto:ReleaseOrderDto){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');if(dto.overrideReason&&!request.user!.permissions.includes('jobs.release_unpaid'))throw new ForbiddenException('Permission to release an unpaid order is required');return this.orders.releaseOrderToProduction(id,request.user!.email,dto.overrideReason?{reason:dto.overrideReason}:undefined,{commandId:dto.commandId,deviceId:dto.deviceId,expectedVersion:dto.expectedVersion})}
+  @Patch(':id/edit') edit(@Req() request:Request,@Param('id') id:string,@Body() dto:EditOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.editOrder(id,dto,request.user!.email,`${request.ip||''} · ${String(request.headers['user-agent']||'').slice(0,120)}`)}
   @Post(':id/refund') @UseGuards(AdminOnlyGuard) refund(@Req() request:Request,@Param('id') id:string,@Body() dto:RecordRefundDto){return this.commerce.refund(id,dto,request.user!.email)}
   @Patch(':id/status') @UseGuards(AdminOnlyGuard) update(@Req() request:Request,@Param('id') id:string,@Body() dto:UpdateOrderStatusDto){return this.orders.updateStatus(id,dto.status,dto.note||'',dto.customerVisible!==false,request.user!.email)}
   @Get('production/jobs/:id/activity') jobActivity(@Req() request:Request,@Param('id') id:string){return this.orders.listProductionJobActivity(id,request.user!)}

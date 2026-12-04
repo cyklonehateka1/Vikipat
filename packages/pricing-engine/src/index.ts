@@ -9,6 +9,8 @@ export type RoundingStage = 'line';
 export interface RollWidth {
   feet: number;
   inches: number;
+  /** When set, a job cut from this roll is charged at the roll's measured width. */
+  billAtRoll?: boolean;
 }
 
 export interface AreaRateBook {
@@ -27,8 +29,8 @@ export interface EyeletRule {
 
 /** The finishing a material offers. An option that is missing is not offered for it. */
 export interface FinishingRules {
-  lamination?: { ratePesewasPerSqFt: number };
-  cutting?: { ratePesewasPerSqFt: number };
+  lamination?: { ratePesewasPerSqFt: number; ratesPesewasPerSqFt?: AreaRateBook };
+  cutting?: { ratePesewasPerSqFt: number; ratesPesewasPerSqFt?: AreaRateBook };
   eyelets?: EyeletRule;
 }
 
@@ -101,6 +103,21 @@ export interface LargeFormatEstimate {
 }
 
 const INCHES_PER_FOOT = 12;
+
+export type EntryUnit = DimensionUnit | 'mm' | 'cm' | 'm';
+const INCHES_PER_UNIT: Record<EntryUnit, number> = { in: 1, ft: 12, mm: 1 / 25.4, cm: 1 / 2.54, m: 100 / 2.54 };
+
+/**
+ * Metric sizes are converted to inches, or to feet when both sides are a foot or more,
+ * so the rest of pricing only ever sees feet or inches.
+ */
+export const normalizeSize = (width: number, height: number, unit: EntryUnit): { width: number; height: number; unit: DimensionUnit } => {
+  if (unit === 'ft' || unit === 'in') return { width, height, unit };
+  const w = width * INCHES_PER_UNIT[unit];
+  const h = height * INCHES_PER_UNIT[unit];
+  const round = (v: number) => Number(v.toFixed(4));
+  return w >= 12 && h >= 12 ? { width: round(w / 12), height: round(h / 12), unit: 'ft' } : { width: round(w), height: round(h), unit: 'in' };
+};
 // Float noise from feet-to-inches conversion must not push a 3 ft job off a 3 ft roll.
 const WIDTH_EPSILON = 1e-6;
 
@@ -139,6 +156,7 @@ const freeEyelets = (rule: EyeletRule, areaSqFt: number): number => {
 
 const priceFinishing = (
   rule: LargeFormatRule,
+  priceBook: PriceBookCode,
   selection: FinishingSelection | undefined,
   areaPerPieceSqFt: number,
   totalAreaSqFt: number,
@@ -149,13 +167,13 @@ const priceFinishing = (
   let pesewas = 0;
   if (selection?.lamination) {
     if (!offered.lamination) throw new RangeError('Lamination is not available for this material');
-    const price = roundMoney(totalAreaSqFt * offered.lamination.ratePesewasPerSqFt, rule.roundingMode);
+    const price = roundMoney(totalAreaSqFt * (offered.lamination.ratesPesewasPerSqFt?.[priceBook] ?? offered.lamination.ratePesewasPerSqFt), rule.roundingMode);
     breakdown.lamination = { pesewas: price };
     pesewas += price;
   }
   if (selection?.cutting) {
     if (!offered.cutting) throw new RangeError('Cutting is not available for this material');
-    const price = roundMoney(totalAreaSqFt * offered.cutting.ratePesewasPerSqFt, rule.roundingMode);
+    const price = roundMoney(totalAreaSqFt * (offered.cutting.ratesPesewasPerSqFt?.[priceBook] ?? offered.cutting.ratePesewasPerSqFt), rule.roundingMode);
     breakdown.cutting = { pesewas: price };
     pesewas += price;
   }
@@ -178,14 +196,14 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
   const rolls = rule.rolls ?? [];
   const roll = rolls.length ? pickRoll(rolls, enteredWidthInches / INCHES_PER_FOOT) : null;
   if (rolls.length && !roll) throw new RangeError(`Width is more than the widest roll (${Math.max(...rolls.map((r) => r.feet))} ft)`);
-  // Charged on the size entered; the roll only decides what the job is cut from.
-  const billedWidthInches = enteredWidthInches;
+  // Charged on the size entered, except on a roll marked to bill at its measured width (3 ft = 40 in).
+  const billedWidthInches = roll?.billAtRoll ? Math.max(enteredWidthInches, roll.inches) : enteredWidthInches;
   const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;
   const ratePesewasPerSqFt = rule.ratesPesewasPerSqFt[input.priceBook];
   const basePesewas = roundMoney(totalAreaSqFt * ratePesewasPerSqFt, rule.roundingMode);
-  const { breakdown: finishing, pesewas: finishingPesewas } = priceFinishing(rule, input.finishing, normalizeNumber(areaPerPieceSqFt), totalAreaSqFt, input.quantity);
+  const { breakdown: finishing, pesewas: finishingPesewas } = priceFinishing(rule, input.priceBook, input.finishing, normalizeNumber(areaPerPieceSqFt), totalAreaSqFt, input.quantity);
   const requiresDesignReview = input.needsDesign && input.confirmedDesignFeePesewas === undefined;
   // A fee staff confirm is used as entered (pesewas, so 2 decimal places).
   // The starting fee a customer sees is rounded to whole cedis like the print.

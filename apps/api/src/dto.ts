@@ -43,7 +43,7 @@ export class LargeFormatEstimateDto {
   @IsOptional() @IsString() @Length(20,200) fingerprint?: string;
   @IsNumber() @Min(0.1) @Max(10000) width!: number;
   @IsNumber() @Min(0.1) @Max(10000) height!: number;
-  @IsIn(['ft','in']) unit!: 'ft'|'in';
+  @IsIn(['ft','in','mm','cm','m']) unit!: 'ft'|'in'|'mm'|'cm'|'m';
   @IsInt() @Min(1) @Max(100000) quantity!: number;
   @IsOptional() @IsIn(['online','walk_in','marketer','affiliate','employee']) priceBook?: 'online'|'walk_in'|'marketer'|'affiliate'|'employee';
   @IsOptional() @IsBoolean() needsDesign?: boolean;
@@ -52,7 +52,8 @@ export class LargeFormatEstimateDto {
 }
 
 export class OrderLineItemDto {
-  @IsIn(['large_format','product','custom','customization','secretarial','pullup']) type!: 'large_format'|'product'|'custom'|'customization'|'secretarial'|'pullup';
+  @IsIn(['large_format','product','custom','customization','secretarial','pullup','dtf']) type!: 'large_format'|'product'|'custom'|'customization'|'secretarial'|'pullup'|'dtf';
+  @ValidateIf(o=>o.type==='dtf') @IsIn(['A1','A2','A3','A4']) dtfSize?:string;
   @ValidateIf(o=>['custom','customization','secretarial'].includes(o.type)) @IsString() @Length(2,160) name?:string;
   @IsOptional() @IsInt() @Min(1) @Max(100000000) unitPricePesewas?:number;
   @IsOptional() @StripTags() @IsString() @Length(0,2000) description?:string;
@@ -70,7 +71,7 @@ export class OrderLineItemDto {
   @IsOptional() @IsString() @Length(20,200) fingerprint?: string;
   @ValidateIf(o => o.type === 'large_format') @IsNumber() @Min(0.1) @Max(10000) width?: number;
   @ValidateIf(o => o.type === 'large_format') @IsNumber() @Min(0.1) @Max(10000) height?: number;
-  @ValidateIf(o => o.type === 'large_format') @IsIn(['ft','in']) unit?: 'ft'|'in';
+  @ValidateIf(o => o.type === 'large_format') @IsIn(['ft','in','mm','cm','m']) unit?: 'ft'|'in'|'mm'|'cm'|'m';
   @IsOptional() @IsBoolean() needsDesign?: boolean;
   @IsOptional() @IsInt() @Min(10000) @Max(100000000) designFeePesewas?: number;
   @IsOptional() @ValidateNested() @Type(() => FinishingSelectionDto) finishing?: FinishingSelectionDto;
@@ -200,6 +201,15 @@ export class AdjustMaterialStockDto {
 export class AddMaterialRollsDto {
   @IsInt() @Min(1) @Max(200) count!:number;
   @IsNumber({maxDecimalPlaces:2}) @Min(1) @Max(1000) lengthMetres!:number;
+  @IsOptional() @IsInt() @Min(1) @Max(1000000000) costPesewas?:number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) purchasedOn?:string;
+  @IsOptional() @IsString() @Length(0,120) supplier?:string;
+}
+export class RecordMaterialPurchaseDto {
+  @IsNumber({maxDecimalPlaces:2}) @Min(0.01) @Max(1000000) quantity!:number;
+  @IsInt() @Min(1) @Max(1000000000) costPesewas!:number;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) purchasedOn!:string;
+  @IsOptional() @IsString() @Length(0,120) supplier?:string;
 }
 export class CountRollDto {
   @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000) remainingMetres!:number;
@@ -215,6 +225,7 @@ export class LogMaterialConsumptionDto {
 export class RollWidthDto {
   @IsNumber() @Min(0.5) @Max(50) feet!: number;
   @IsNumber() @Min(1) @Max(1000) inches!: number;
+  @IsOptional() @IsBoolean() billAtRoll?: boolean;
 }
 
 export class SavePricingDraftDto {
@@ -248,7 +259,7 @@ export class MaterialSizeDto {
   @IsString() @Length(1,40) label!: string;
   @IsNumber() @Min(0.1) @Max(10000) width!: number;
   @IsNumber() @Min(0.1) @Max(10000) height!: number;
-  @IsIn(['ft','in']) unit!: 'ft'|'in';
+  @IsIn(['ft','in','mm','cm','m']) unit!: 'ft'|'in'|'mm'|'cm'|'m';
 }
 
 export class UpdatePricingCopyDto {
@@ -287,6 +298,14 @@ export class UpdateFinishingDto {
   @IsOptional() @IsInt() @Min(0) @Max(100000000) ratePesewasPerSqFt?: number;
   @IsOptional() @IsInt() @Min(0) @Max(100000000) extraPesewasEach?: number;
   @IsOptional() @ValidateNested({ each: true }) @Type(() => EyeletBandDto) @ArrayMinSize(1) @ArrayMaxSize(12) freeBands?: EyeletBandDto[];
+}
+export class DtfPriceDto {
+  @IsIn(['A1','A2','A3','A4']) size!: string;
+  @IsInt() @Min(1) @Max(100000000) pricePesewas!: number;
+  @IsBoolean() active!: boolean;
+}
+export class SaveDtfPricesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @ValidateNested({ each: true }) @Type(() => DtfPriceDto) prices!: DtfPriceDto[];
 }
 export class SavePullUpPriceDto {
   @IsIn(['flexy','pvc']) material!: 'flexy'|'pvc';

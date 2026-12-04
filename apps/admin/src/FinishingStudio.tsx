@@ -51,7 +51,7 @@ function FinishingRow({ row, rules, onSaved, notify }: { row: FinishingOptionRow
           </div>
         </>
       ) : (
-        <label>Price per square foot (GH₵)<input type="number" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} /></label>
+        <p className="muted">Priced per square foot for each customer type under {row.code === 'lamination' ? '"Lamination only"' : '"Plotter Cutting Only"'} in the material list above.</p>
       )}
       <div className="finishing-materials">
         <span className="muted">Offered on (none ticked means every material)</span>
@@ -103,6 +103,38 @@ function PullUpTable({ notify }: { notify: (text: string) => void }) {
   );
 }
 
+type DtfRow = { size: string; label: string; pricePesewas: number; active: boolean };
+
+function DtfTable({ notify }: { notify: (text: string) => void }) {
+  const [rows, setRows] = useState<DtfRow[]>([]);
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const load = () => api.dtfPrices<DtfRow[]>().then(setRows).catch((e) => setError(errorText(e)));
+  useEffect(() => { load(); }, []);
+  async function save(next: DtfRow[]) {
+    setError('');
+    try { await api.saveDtfPrices({ prices: next.map(({ size, pricePesewas, active }) => ({ size, pricePesewas, active })) }); notify('DTF prices saved'); setEdits({}); await load(); } catch (e) { setError(errorText(e)); }
+  }
+  const merged = rows.map((r) => ({ ...r, pricePesewas: edits[r.size] !== undefined ? pesewas(edits[r.size]) : r.pricePesewas }));
+  return (
+    <section className="rate-editor finishing-studio">
+      <div className="rate-editor-head"><div><h3>DTF printing</h3><span className="muted">Price per printed piece. Rolls are 30 cm (A3) or 60 cm (A2) wide, 100 m long.</span></div></div>
+      {error && <div className="alert" role="alert">{error}</div>}
+      <div className="grid-table pullup-grid">
+        <div className="grid-row grid-head"><span>Size</span><span className="num">Price (GH₵)</span><span>Offered</span></div>
+        {merged.map((row) => (
+          <div className="grid-row" key={row.size}>
+            <span>{row.label}</span>
+            <span className="num"><input type="number" min="1" step="0.01" value={edits[row.size] ?? cedis(row.pricePesewas)} onChange={(e) => setEdits({ ...edits, [row.size]: e.target.value })} /></span>
+            <label className="sandbox-check"><input type="checkbox" checked={row.active} onChange={(e) => save(merged.map((r) => (r.size === row.size ? { ...r, active: e.target.checked } : r)))} /></label>
+          </div>
+        ))}
+      </div>
+      <div className="pricing-actions"><button type="button" className="button primary" disabled={!Object.keys(edits).length || merged.some((r) => !(r.pricePesewas >= 1))} onClick={() => save(merged)}><Save />Save prices</button></div>
+    </section>
+  );
+}
+
 export default function FinishingStudio({ rules, notify }: { rules: Rule[]; notify: (text: string) => void }) {
   const [rows, setRows] = useState<FinishingOptionRow[]>([]);
   const [error, setError] = useState('');
@@ -116,6 +148,7 @@ export default function FinishingStudio({ rules, notify }: { rules: Rule[]; noti
         <div className="finishing-cards">{rows.map((row) => <FinishingRow key={`${row.code}-${row.version}`} row={row} rules={rules} onSaved={load} notify={notify} />)}</div>
       </section>
       <PullUpTable notify={notify} />
+      <DtfTable notify={notify} />
     </>
   );
 }

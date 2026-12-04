@@ -5,7 +5,7 @@ import { api } from './api';
 type Insight = { id: string; severity: 'critical' | 'warning' | 'opportunity' | 'good'; title: string; detail: string; action: string; view?: string; metric?: string };
 type Report = {
   windowDays: number;
-  revenue: { netPesewas: number; priorNetPesewas: number; changePercent: number; refundedPesewas: number; averageOrderPesewas: number };
+  revenue: { netPesewas: number; priorNetPesewas: number; changePercent: number; refundedPesewas: number; averageOrderPesewas: number; momoFeePesewas?: number; byMethod?: { method: string; count: number; amountPesewas: number; feePesewas: number }[] };
   orders: { total: number; priorTotal: number; changePercent: number; paid: number; awaitingPayment: number; conversionPercent: number };
   customers: { total: number; repeat: number; repeatRatePercent: number; newInWindow: number; averageLifetimePesewas: number };
   production: { openJobs: number; blocked: number; overdue: number; unassigned: number };
@@ -132,6 +132,14 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
         <div><span>Average order</span><strong>{money(report.revenue.averageOrderPesewas)}<small>{report.revenue.refundedPesewas ? `${money(report.revenue.refundedPesewas)} refunded` : 'no refunds'}</small></strong></div>
         <div><span>Repeat customers</span><strong>{report.customers.repeatRatePercent}%<small>{report.customers.repeat} of {report.customers.total} · {report.customers.newInWindow} new</small></strong></div>
       </div>
+
+      {Boolean(report.revenue.byMethod?.length) && <section className="surface">
+        <div className="section-title"><div><h2>How customers paid</h2><p>Mobile money carries a 1% charge on top of the order amount. It is shown separately and is not part of revenue.</p></div></div>
+        <div className="grid-table" style={{ padding: '0 20px 16px' }}>
+          <div className="grid-row grid-head"><span>Method</span><span className="num">Payments</span><span className="num">Order amount</span><span className="num">Mobile money charge</span><span className="num">Cash received</span></div>
+          {report.revenue.byMethod!.map((m) => <div className="grid-row" key={m.method}><span>{({ cash: 'Cash', momo: 'Mobile money', bank_transfer: 'Bank transfer', cheque: 'Cheque', paystack: 'Card / online' } as Record<string, string>)[m.method] || m.method}</span><span className="num">{m.count}</span><span className="num">{money(m.amountPesewas)}</span><span className="num">{m.feePesewas ? money(m.feePesewas) : '-'}</span><span className="num">{money(m.amountPesewas + m.feePesewas)}</span></div>)}
+        </div>
+      </section>}
 
       <section className="surface">
         <div className="section-title"><div><h2>Revenue by day</h2><p>Paid orders less refunds, over the last {report.windowDays} days</p></div></div>
