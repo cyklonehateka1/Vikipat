@@ -29,3 +29,21 @@ test('secretary and office_assistant can release orders to production, but only 
   assert.equal(hasPermission('secretary', 'jobs.release_unpaid'), false);
   assert.equal(hasPermission('admin', 'jobs.release_unpaid'), true);
 });
+
+test('secretary runs the desk: customers, quotes, expenses, pricing view, assigning', () => {
+  for (const permission of ['customers.read', 'customers.create', 'customers.edit', 'pricing.read', 'quotes.read', 'quotes.manage', 'expenses.record', 'jobs.assign', 'overview.today']) {
+    assert.equal(hasPermission('secretary', permission), true, permission);
+  }
+});
+
+test('other staff get only the extra access meant for their role', () => {
+  const extras = {
+    designer: ['pricing.read', 'materials.read', 'jobs.block'],
+    office_assistant: ['customers.read', 'customers.create', 'pricing.read', 'quotes.read'],
+    production_operator: ['jobs.block'],
+  };
+  const all = ['customers.read', 'customers.create', 'customers.edit', 'pricing.read', 'quotes.read', 'quotes.manage', 'expenses.record', 'materials.read', 'jobs.block', 'jobs.assign', 'overview.today'];
+  for (const [role, allowed] of Object.entries(extras)) {
+    for (const permission of all) assert.equal(hasPermission(role, permission), allowed.includes(permission), role + ' ' + permission);
+  }
+});

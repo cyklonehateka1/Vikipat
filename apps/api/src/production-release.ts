@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { EntityManager } from 'typeorm';
 import { lockedFindOne } from './db';
 import { Department, NotificationOutbox, Order, OrderItem, OrderStatusHistory, ProductionJob, ProductionJobActivity, ReleaseOverride, StoreSettings } from './entities';
-import type { DepartmentCode } from './production-workflow';
+import { buildStagePlan, type DepartmentCode } from './production-workflow';
 
 const DEPARTMENT_FOR_KIND: Record<string, DepartmentCode> = {
   large_format: 'large_format', customization: 'customization_branding', secretarial: 'secretarial',
@@ -36,7 +36,7 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
 
   // Validate all specifications before starting writes; never silently price/release corrupt work.
   const drafts = items.map((item, index) => {
-    let spec: {needsDesign?: boolean};
+    let spec: {needsDesign?: boolean; finishing?: Record<string, unknown>};
     try {
       spec = JSON.parse(item.specification || '{}');
       if (!spec || typeof spec !== 'object' || Array.isArray(spec) || (spec.needsDesign !== undefined && typeof spec.needsDesign !== 'boolean')) throw new Error('Invalid specification');
@@ -47,10 +47,11 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
     const department = departments.find(d => d.code === departmentCode);
     if (!department) throw new BadRequestException(`The ${departmentCode} department has not been set up yet`);
     const departmentId = department.id;
+    const plan = buildStagePlan(departmentCode, spec);
     return jobs.create({orderId, orderItemId: item.id, orderNumber: order.orderNumber,
       jobNumber: `${order.orderNumber}-J${String(index + 1).padStart(2, '0')}`,
       customerName: order.customerName, serviceCode: item.serviceCode, title: item.name,
-      quantity: item.quantity, stage: spec.needsDesign ? 'design' : 'intake', departmentId,
+      quantity: item.quantity, stage: plan[0], stagePlan: JSON.stringify(plan), departmentId,
       dueDate: order.promisedDate || '', specification: item.specification});
   });
   const created = await jobs.save(drafts);

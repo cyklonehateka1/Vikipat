@@ -33,9 +33,21 @@ export class RecordPaymentDto {
   @IsOptional() @IsUrl({require_protocol:true}) proofUrl?: string;
   @IsISO8601({strict:true}) occurredAt!: string;
 }
-/** Mobile money carries a 1% charge on top of the amount paid. */
+/** Paying by mobile money adds 1% to the order itself. It is spread over the order's lines, so it reads as part of the price. */
 export const MOMO_FEE_RATE = 0.01;
 export const momoFee = (amountPesewas: number) => Math.round(amountPesewas * MOMO_FEE_RATE);
+
+/** The new line totals once `uplift` has been spread in proportion to each line, the last line taking any rounding. */
+export function spreadUplift(lines: { totalPesewas: number; quantity: number }[], uplift: number) {
+  const base = lines.reduce((sum, line) => sum + line.totalPesewas, 0);
+  let given = 0;
+  return lines.map((line, index) => {
+    const share = index === lines.length - 1 ? uplift - given : Math.round((uplift * line.totalPesewas) / base);
+    given += share;
+    const totalPesewas = line.totalPesewas + share;
+    return { totalPesewas, unitPricePesewas: Math.round(totalPesewas / line.quantity) };
+  });
+}
 export class RecordRefundDto extends RecordPaymentDto {
   @IsString() @Length(1,150) declare externalReference: string;
   @IsIn(['cash','momo','bank_transfer','cheque','paystack']) declare method: any;
@@ -93,20 +105,31 @@ export class CommerceService {
       const proof=(dto.externalReference||'').trim();
       if(dto.method!=='cash'&&!proof&&!dto.proofUrl)throw new BadRequestException('Enter the transaction ID or upload a screenshot of the payment');
       const existing=await m.getRepository(PaymentTransaction).findOneBy({reference});
-      if(existing){if(existing.orderId!==id||existing.amountPesewas!==dto.amountPesewas||existing.provider!==dto.method||existing.externalReference!==proof)throw new BadRequestException('This request key was used for a different payment');return existing;}
+      if(existing){if(existing.orderId!==id||Math.abs(existing.amountPesewas-dto.amountPesewas)>(dto.method==='momo'?momoFee(dto.amountPesewas)+1:0)||existing.provider!==dto.method||existing.externalReference!==proof)throw new BadRequestException('This request key was used for a different payment');return existing;}
       if(order.requiresReview||order.status==='cancelled')throw new BadRequestException('Confirm pricing and an active order before recording payment');
       const payments=await m.getRepository(PaymentTransaction).findBy({orderId:id});
       const collected=collectedFor(order,payments);
-      if(dto.amountPesewas>order.totalPesewas-collected)throw new BadRequestException('Payment exceeds the outstanding balance');
-      const after=collected+dto.amountPesewas;
+      let amount=dto.amountPesewas;
+      if(dto.method==='momo'&&collected===0&&!order.momoUpliftPesewas&&amount===order.totalPesewas){
+        const uplift=momoFee(order.totalPesewas);
+        const itemRepo=m.getRepository(OrderItem);
+        const items=await itemRepo.find({where:{orderId:id},order:{id:'ASC'}});
+        const next=spreadUplift(items,uplift);
+        items.forEach((item,i)=>{item.totalPesewas=next[i].totalPesewas;item.unitPricePesewas=next[i].unitPricePesewas});
+        await itemRepo.save(items);
+        order.totalPesewas+=uplift;order.momoUpliftPesewas=uplift;
+        amount=order.totalPesewas;
+      }
+      if(amount>order.totalPesewas-collected)throw new BadRequestException('Payment exceeds the outstanding balance');
+      const after=collected+amount;
       if(after<order.totalPesewas&&after<order.totalPesewas*0.7)throw new BadRequestException('Partial payments must bring the order to at least 70% paid');
-      const payment=await m.getRepository(PaymentTransaction).save({orderId:id,orderNumber:order.orderNumber,reference,amountPesewas:dto.amountPesewas,provider:dto.method,currency:'GHS',status:'paid',paidAt:occurredAt,recordedBy:actor,externalReference:proof,proofUrl:dto.proofUrl||'',feePesewas:dto.method==='momo'?momoFee(dto.amountPesewas):0});
-      order.paymentStatus=paymentState(order.totalPesewas,collected+dto.amountPesewas,order.refundedPesewas);
+      const payment=await m.getRepository(PaymentTransaction).save({orderId:id,orderNumber:order.orderNumber,reference,amountPesewas:amount,provider:dto.method,currency:'GHS',status:'paid',paidAt:occurredAt,recordedBy:actor,externalReference:proof,proofUrl:dto.proofUrl||'',feePesewas:0});
+      order.paymentStatus=paymentState(order.totalPesewas,collected+amount,order.refundedPesewas);
       if(order.paymentStatus==='paid'&&order.status==='awaiting_payment')order.status='paid';
       await m.getRepository(Order).save(order);
       await m.getRepository(AuditLog).save({actorEmail:actor,action:'payment_recorded',entity:'order',entityId:id,details:JSON.stringify(dto)});
-      await m.getRepository(OrderStatusHistory).save({orderId:id,status:order.status,actor,customerVisible:true,note:`Payment of ${ghs(dto.amountPesewas)} received via ${dto.method}${dto.method==='momo'?` (plus ${ghs(momoFee(dto.amountPesewas))} mobile money charge)`:''}.`});
-      if(order.customerEmail){const mail=await m.getRepository(NotificationOutbox).save({orderId:id,channel:'email',recipient:order.customerEmail,template:'payment_received',payload:JSON.stringify({receiptOrderId:id,subject:`Receipt · ${order.orderNumber}`,text:`Hello ${order.customerName},\n\nWe received ${ghs(dto.amountPesewas)} by ${dto.method}. Reference: ${dto.externalReference}.\nBalance: ${ghs((order.totalPesewas-collected-dto.amountPesewas))}.`})});queued.push(mail.id)}
+      await m.getRepository(OrderStatusHistory).save({orderId:id,status:order.status,actor,customerVisible:true,note:`Payment of ${ghs(amount)} received via ${dto.method}.`});
+      if(order.customerEmail){const mail=await m.getRepository(NotificationOutbox).save({orderId:id,channel:'email',recipient:order.customerEmail,template:'payment_received',payload:JSON.stringify({receiptOrderId:id,subject:`Receipt · ${order.orderNumber}`,text:`Hello ${order.customerName},\n\nWe received ${ghs(amount)} by ${dto.method}. Reference: ${dto.externalReference}.\nBalance: ${ghs((order.totalPesewas-collected-amount))}.`})});queued.push(mail.id)}
       return payment;
     });
     // The receipt goes out now rather than waiting for the retry sweep.

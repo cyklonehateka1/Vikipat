@@ -30,9 +30,9 @@ export function ToastHost() {
     return () => { listeners.delete(listener); };
   }, []);
   return (
-    <div className="toast-host" aria-live="assertive">
+    <div className="app-toast-host" aria-live="assertive">
       {items.map((item) => (
-        <div key={item.id} className={`toast toast-${item.tone}`} role={item.tone === 'error' ? 'alert' : 'status'}>
+        <div key={item.id} className={`app-toast app-toast-${item.tone}`} role={item.tone === 'error' ? 'alert' : 'status'}>
           <span>{item.text}</span>
           <button type="button" aria-label="Dismiss" onClick={() => setItems((current) => current.filter((x) => x.id !== item.id))}><X size={14} /></button>
         </div>

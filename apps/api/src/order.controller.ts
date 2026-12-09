@@ -1,7 +1,7 @@
 import { ForbiddenException, Body, Controller, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
-import { AddProductionJobNoteDto, CreateGuestOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, LogMaterialConsumptionDto, ReleaseOrderDto, RequestTrackingOtpDto, UpdateOrderStatusDto, UpdateProductionJobDto, VerifyTrackingOtpDto } from './dto';
+import { AddProductionJobNoteDto, CreateGuestOrderDto, StaffOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, LogMaterialConsumptionDto, ReleaseOrderDto, RequestTrackingOtpDto, UpdateOrderStatusDto, UpdateProductionJobDto, VerifyTrackingOtpDto } from './dto';
 import { CommerceService, EditOrderDto, RecordRefundDto } from './commerce.service';
 import { MaterialService } from './material.service';
 import { OrderService } from './order.service';
@@ -36,9 +36,18 @@ export class AdminOrderController {
   constructor(private orders:OrderService,private commerce:CommerceService,private materials:MaterialService){}
   @Get() list(@Req() request:Request){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.list(request.user!.role==='admin')}
   @Get('production/intake') intake(@Req() request:Request){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');return this.orders.listProductionIntake()}
+  @Get('production/assignees') assignees(){return this.orders.assignableStaff()}
   @Get('production/jobs') jobs(@Req() request:Request){return this.orders.listProductionJobs(request.user!)}
   @Post('estimate') estimate(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.estimateStaff(dto)}
-  @Post() create(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.createGuest(dto,staffSource(dto.source),request.user!.email)}
+  @Post() async create(@Req() request:Request,@Body() dto:StaffOrderDto){
+    if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');
+    const {payment,...order}=dto;
+    if(payment&&!request.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');
+    const created=await this.orders.createGuest(order,staffSource(dto.source),request.user!.email);
+    if(!payment)return created;
+    try{await this.commerce.payment(String(created.id),{...payment,amountPesewas:created.totalPesewas as number},request.user!.email);return created}
+    catch(e){return {...created,paymentError:e instanceof Error?e.message:'The payment was not recorded'}}
+  }
   @Post(':id/release') release(@Req() request:Request,@Param('id') id:string,@Body() dto:ReleaseOrderDto){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');if(dto.overrideReason&&!request.user!.permissions.includes('jobs.release_unpaid'))throw new ForbiddenException('Permission to release an unpaid order is required');return this.orders.releaseOrderToProduction(id,request.user!.email,dto.overrideReason?{reason:dto.overrideReason}:undefined,{commandId:dto.commandId,deviceId:dto.deviceId,expectedVersion:dto.expectedVersion})}
   @Patch(':id/edit') edit(@Req() request:Request,@Param('id') id:string,@Body() dto:EditOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.editOrder(id,dto,request.user!.email,`${request.ip||''} · ${String(request.headers['user-agent']||'').slice(0,120)}`)}
   @Post(':id/refund') @UseGuards(AdminOnlyGuard) refund(@Req() request:Request,@Param('id') id:string,@Body() dto:RecordRefundDto){return this.commerce.refund(id,dto,request.user!.email)}
@@ -46,6 +55,7 @@ export class AdminOrderController {
   @Get('production/jobs/:id/activity') jobActivity(@Req() request:Request,@Param('id') id:string){return this.orders.listProductionJobActivity(id,request.user!)}
   @Post('production/jobs/:id/activity') addJobNote(@Req() request:Request,@Param('id') id:string,@Body() dto:AddProductionJobNoteDto){if(!request.user!.permissions.includes('jobs.note'))throw new ForbiddenException('Job note permission required');return this.orders.addProductionJobNote(id,dto.note,request.user!)}
   @Patch('production/jobs/:id') updateJob(@Req() request:Request,@Param('id') id:string,@Body() dto:UpdateProductionJobDto){return this.orders.updateProductionJob(id,dto,request.user!)}
+  @Get('production/jobs/:id/consumption') jobConsumption(@Req() request:Request,@Param('id') id:string){if(!request.user!.permissions.includes('operations.read'))throw new ForbiddenException('Operations access required');return this.materials.forJob(id,request.user!)}
   @Post('production/jobs/:id/consumption') logConsumption(@Req() request:Request,@Param('id') id:string,@Body() dto:LogMaterialConsumptionDto){if(!request.user!.permissions.includes('jobs.note'))throw new ForbiddenException('Job note permission required');return this.materials.logConsumption(id,dto,request.user!)}
   @Get('flags/custom-priced') @UseGuards(AdminOnlyGuard) customPriced(@Query('from') from?:string,@Query('to') to?:string){return this.orders.flagCustomPricedItems(from,to)}
   @Get('flags/late-cancellations') @UseGuards(AdminOnlyGuard) lateCancellations(@Query('from') from?:string,@Query('to') to?:string){return this.orders.flagLateCancellations(from,to)}

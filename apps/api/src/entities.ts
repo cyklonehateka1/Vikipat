@@ -147,6 +147,8 @@ export class Order {
   /** The staff member who took the order; empty for online orders. */
   @Column({default: ''}) takenBy!: string;
   @Column('integer', {default: 0}) deliveryFeePesewas!: number;
+  /** Internal marker that the order total already includes the mobile money 1%, so it is never added twice. */
+  @Column('integer', {default: 0}) momoUpliftPesewas!: number;
   @Column({ default: 'online' }) source!: OrderSource;
   @Index() @Column({ default: '' }) customerId!: string;
   @Column() customerName!: string;
@@ -243,6 +245,7 @@ export class ProductionJob {
   @Column({ default: 'pending' }) internalApprovalStatus!: 'pending' | 'approved' | 'rejected';
   @Column({ default: 'pending' }) clientApprovalStatus!: 'pending' | 'approved' | 'rejected';
   @Column({ default: '' }) technique!: string;
+  @Column({ type: 'text', default: '' }) stagePlan!: string;
   @Column('integer', { default: 1 }) version!: number;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
@@ -479,6 +482,7 @@ export class MaterialRoll {
   @Column('decimal',{precision:12,scale:2,transformer:numeric}) initialMetres!: number;
   @Column('decimal',{precision:12,scale:2,transformer:numeric}) remainingMetres!: number;
   @Column({default:'system'}) receivedBy!: string;
+  @Column('decimal',{precision:14,scale:4,default:0,transformer:numeric}) unitCostPesewas!: number;
   @Column('integer',{default:1}) version!: number;
   @CreateDateColumn() createdAt!: Date;
   @UpdateDateColumn() updatedAt!: Date;
@@ -512,6 +516,8 @@ export class MaterialStockActivity {
   @CreateDateColumn() createdAt!: Date;
 }
 
+export const WASTE_REASONS = ['misprint', 'cutting_error', 'machine_fault', 'damaged_roll', 'other'] as const;
+
 /** One row per (job, material) consumption event, logged by staff working the job. */
 @Entity('material_consumption')
 export class MaterialConsumption {
@@ -522,6 +528,13 @@ export class MaterialConsumption {
   @Column({type:'varchar',nullable:true}) rollId!: string | null;
   @Column('decimal',{precision:12,scale:2,transformer:{to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) quantity!: number;
   @Column() unit!: string;
+  @Column('decimal',{precision:12,scale:2,default:0,transformer:numeric}) wastedQuantity!: number;
+  @Column({default:''}) wasteReason!: string;
+  @Column({default:''}) wasteNote!: string;
+  @Column('decimal',{precision:14,scale:4,default:0,transformer:numeric}) unitCostPesewas!: number;
+  @Column('integer',{default:0}) costPesewas!: number;
+  @Column({default:''}) fitWarning!: string;
+  @Column({default:false}) fitBypassed!: boolean;
   @Column() recordedBy!: string;
   @CreateDateColumn() createdAt!: Date;
 }
@@ -595,6 +608,7 @@ export class Expense {
   @Column({ default: 'cash' }) method!: string;
   @Column({ default: '' }) reference!: string;
   @Column({ default: '' }) receiptUrl!: string;
+  @Column({ default: '' }) materialPurchaseId!: string;
   @Column() recordedBy!: string;
   @Column({ default: 'recorded' }) status!: 'recorded' | 'voided';
   @Column({ default: '' }) voidReason!: string;

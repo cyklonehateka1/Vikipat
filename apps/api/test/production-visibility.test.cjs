@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 const { OrderService } = require('../dist/order.service');
-const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, MaterialConsumption } = require('../dist/entities');
+const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, MaterialConsumption, User } = require('../dist/entities');
 
 const admin = { email: 'staff', role: 'admin', departmentId: null, strict: true };
 
@@ -19,6 +19,7 @@ function fixture({ failAudit = false, departmentCode = 'large_format' } = {}) {
       [OrderStatusHistory, { save: async history => draft.history.push(history) }],
       [Department, { findOne: async () => ({ id: draft.job.departmentId, code: departmentCode }) }],
       [MaterialConsumption, { existsBy: async () => true }],
+      [User, { existsBy: async () => true }],
     ]);
     const result = await fn({ connection: { options: { type: 'sqlite' } }, getRepository: entity => repositories.get(entity) });
     Object.assign(state, draft);

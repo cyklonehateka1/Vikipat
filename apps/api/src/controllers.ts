@@ -42,11 +42,11 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Get('stock-activity') @UseGuards(AdminOnlyGuard) stock(){return this.admin.stockActivity()}
   @Get('dashboard') @UseGuards(AdminOnlyGuard) dashboard(){return this.admin.summary()}
   @Get('insights') @UseGuards(AdminOnlyGuard) insights(){return this.admin.insights()}
-  @Get('activity') @UseGuards(AdminOnlyGuard) activity(@Query('entity') entity?:string,@Query('entityId') entityId?:string){return this.admin.activity({entity,entityId})}
+  @Get('activity') activity(@Req() req:Request,@Query('entity') entity?:string,@Query('entityId') entityId?:string){const user=req.user!;if(user.role!=='admin'&&!(entity==='customer'&&entityId&&user.permissions.includes('customers.read')))throw new ForbiddenException('Administrator access required');return this.admin.activity({entity,entityId})}
   @Get('settings') @UseGuards(AdminOnlyGuard) async settings(){return {...await this.admin.getSettings(),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
   @Patch('settings') @UseGuards(AdminOnlyGuard) async updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return {...await this.admin.updateSettings(dto,req.user!.email),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
-  @Get('quotes') @UseGuards(AdminOnlyGuard) quotes(){return this.admin.listQuotes()}
-  @Patch('quotes/:id/status') @UseGuards(AdminOnlyGuard) updateQuote(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateQuoteStatusDto){return this.admin.updateQuoteStatus(id,dto.status,req.user!.email)}
+  @Get('quotes') quotes(@Req() req:Request){if(!req.user!.permissions.includes('quotes.read'))throw new ForbiddenException('Quote access required');return this.admin.listQuotes()}
+  @Patch('quotes/:id/status') updateQuote(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateQuoteStatusDto){const p=req.user!.permissions;if(!p.includes('quotes.manage')&&!(p.includes('quotes.read')&&dto.status==='Contacted'))throw new ForbiddenException('Your role cannot set this quote status');return this.admin.updateQuoteStatus(id,dto.status,req.user!.email)}
   @Post('media/artwork') @UseInterceptors(FileInterceptor('file',staffUpload)) uploadArtwork(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('Choose a file to upload');return this.storage.upload(file,{prefix:'artwork',kind:'staff'})}
   @Post('media') @UseGuards(AdminOnlyGuard) @UseInterceptors(FileInterceptor('file',imageUpload)) upload(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('A valid JPG, PNG or WebP image is required');return this.storage.upload(file,{prefix:'catalogue',kind:'image'})}
 }
@@ -58,6 +58,7 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Get() list(){return this.materials.list()}
   @Get('reconciliation') @UseGuards(AdminOnlyGuard) reconciliation(@Query('from') from:string,@Query('to') to:string){return this.materials.reconciliation(from,to)}
   @Get('flags/shortfalls') @UseGuards(AdminOnlyGuard) shortfalls(@Query('from') from:string,@Query('to') to:string){return this.materials.flagShortfalls(from,to)}
+  @Get('usage-report') @UseGuards(AdminOnlyGuard) usageReport(@Query('from') from:string,@Query('to') to:string){return this.materials.usageReport(from,to)}
   @Get('purchases') @UseGuards(AdminOnlyGuard) purchases(@Query('from') from:string,@Query('to') to:string){return this.materials.purchaseReport(from,to)}
   @Post(':id/purchases') @UseGuards(AdminOnlyGuard) recordPurchase(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordMaterialPurchaseDto){return this.materials.recordPurchase(id,dto,req.user!.email)}
   @Get(':id') one(@Param('id') id:string){return this.materials.one(id)}

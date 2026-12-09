@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { AnalyticsService } from './analytics.service';
 import { CustomerService } from './customer.service';
@@ -91,20 +91,28 @@ export class AnalyticsController {
 }
 
 @Controller('admin/customers')
-@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AdminOnlyGuard)
+@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard)
 export class CustomerController {
   constructor(private readonly customers: CustomerService) {}
 
-  @Get() list(@Query('q') q?: string) {
+  private allow(req: Request, permission: string) {
+    if (!req.user!.permissions.includes(permission)) throw new ForbiddenException('You do not have permission for this customer action');
+  }
+
+  @Get() list(@Req() req: Request, @Query('q') q?: string) {
+    this.allow(req, 'customers.read');
     return this.customers.list(q || '');
   }
-  @Get(':id') one(@Param('id', ParseUUIDPipe) id: string) {
+  @Get(':id') one(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    this.allow(req, 'customers.read');
     return this.customers.one(id);
   }
   @Post() create(@Body() dto: CreateCustomerDto, @Req() req: Request) {
+    this.allow(req, 'customers.create');
     return this.customers.createCustomer(dto, req.user!.email);
   }
   @Patch(':id') update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomerDto, @Req() req: Request) {
+    this.allow(req, 'customers.edit');
     return this.customers.updateCustomer(id, dto, req.user!.email);
   }
 }

@@ -7,7 +7,7 @@ import { AuditLog, Expense, ExpenseRevision, OrderRefund, PaymentTransaction } f
 export const EXPENSE_CATEGORIES = [
   'Electricity', 'Water', 'Rent', 'Internet & airtime', 'Repairs & maintenance', 'Transport & delivery', 'Fuel & generator',
   'Equipment & tools', 'Packaging & supplies', 'Marketing & advertising', 'Licences, taxes & levies', 'Bank & mobile money charges',
-  'Cleaning & security', 'Meals & staff welfare', 'Other',
+  'Cleaning & security', 'Meals & staff welfare', 'Material stock', 'Other',
 ] as const;
 export const EXPENSE_METHODS = ['cash', 'momo', 'bank_transfer', 'cheque', 'card'] as const;
 
@@ -43,8 +43,8 @@ export class ExpenseService {
     return this.auditLog.save(this.auditLog.create({ actorEmail: actor, action, entity: 'expense', entityId: id, details: JSON.stringify(details) }));
   }
 
-  list(from: string, to: string, category?: string) {
-    return this.expenses.find({ where: { expenseDate: Between(from, to), ...(category ? { category } : {}) }, order: { expenseDate: 'DESC', createdAt: 'DESC' }, take: 1000 });
+  list(from: string, to: string, category?: string, recordedBy?: string) {
+    return this.expenses.find({ where: { expenseDate: Between(from, to), ...(category ? { category } : {}), ...(recordedBy ? { recordedBy } : {}) }, order: { expenseDate: 'DESC', createdAt: 'DESC' }, take: 1000 });
   }
 
   async create(dto: CreateExpenseDto, actor: string) {

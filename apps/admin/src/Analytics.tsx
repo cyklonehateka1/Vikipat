@@ -134,10 +134,10 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
       </div>
 
       {Boolean(report.revenue.byMethod?.length) && <section className="surface">
-        <div className="section-title"><div><h2>How customers paid</h2><p>Mobile money carries a 1% charge on top of the order amount. It is shown separately and is not part of revenue.</p></div></div>
+        <div className="section-title"><div><h2>How customers paid</h2><p>Payments received by each method.</p></div></div>
         <div className="grid-table" style={{ padding: '0 20px 16px' }}>
-          <div className="grid-row grid-head"><span>Method</span><span className="num">Payments</span><span className="num">Order amount</span><span className="num">Mobile money charge</span><span className="num">Cash received</span></div>
-          {report.revenue.byMethod!.map((m) => <div className="grid-row" key={m.method}><span>{({ cash: 'Cash', momo: 'Mobile money', bank_transfer: 'Bank transfer', cheque: 'Cheque', paystack: 'Card / online' } as Record<string, string>)[m.method] || m.method}</span><span className="num">{m.count}</span><span className="num">{money(m.amountPesewas)}</span><span className="num">{m.feePesewas ? money(m.feePesewas) : '-'}</span><span className="num">{money(m.amountPesewas + m.feePesewas)}</span></div>)}
+          <div className="grid-row grid-head"><span>Method</span><span className="num">Payments</span><span className="num">Amount</span></div>
+          {report.revenue.byMethod!.map((m) => <div className="grid-row" key={m.method}><span>{({ cash: 'Cash', momo: 'Mobile money', bank_transfer: 'Bank transfer', cheque: 'Cheque', paystack: 'Card / online' } as Record<string, string>)[m.method] || m.method}</span><span className="num">{m.count}</span><span className="num">{money(m.amountPesewas)}</span></div>)}
         </div>
       </section>}
 

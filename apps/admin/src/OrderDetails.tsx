@@ -8,6 +8,7 @@ import type { QueuedCommand } from './offline/queue';
 import { SyncStatusBadge } from './offline/SyncStatusBadge';
 import { describeFinishing } from './FinishingFields';
 import { toast } from './toast';
+import { FileDrop } from './FileDrop';
 
 const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
@@ -222,7 +223,6 @@ export default function OrderDetails({ id, onBack, onChanged, canRecordPayment, 
               {order.payments.map((p) => (
                 <div key={p.id} style={{ fontSize: '.85rem', borderTop: '1px solid var(--color-stone)', paddingTop: 10 }}>
                   <strong>{money(p.amountPesewas)}</strong> · {METHODS[p.provider] || p.provider} · {words(p.status)}
-                  {p.feePesewas > 0 && <div className="ord-change">Plus {money(p.feePesewas)} mobile money charge (1%), received {money(p.amountPesewas + p.feePesewas)}</div>}
                   {p.externalReference && <div className="ord-change">Reference {p.externalReference}</div>}
                   {p.proofUrl && <div className="ord-files" style={{ marginTop: 4 }}><a href={safeUrl(p.proofUrl)} target="_blank" rel="noreferrer"><Paperclip size={12} />Payment proof</a></div>}
                   <small className="muted" style={{ display: 'block' }}>{stamp(p.paidAt || p.createdAt)}{p.recordedBy ? ` · ${p.recordedBy}` : ''}</small>
@@ -277,9 +277,10 @@ export default function OrderDetails({ id, onBack, onChanged, canRecordPayment, 
                 </div>
                 {(pay.method !== 'cash' || mode === 'refund') && <label>Transaction ID{mode === 'payment' ? <small> or upload a screenshot</small> : null}<input maxLength={150} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>}
                 {mode === 'payment' && pay.method !== 'cash' && (
-                  <div className="ord-file"><Upload size={16} /><label style={{ display: 'inline', fontWeight: 500 }}>Screenshot of the payment<input type="file" style={{ display: 'block', marginTop: 6 }} accept="image/*,.pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; uploadProof(f); }} /></label>{pay.proofUrl && <a href={safeUrl(pay.proofUrl)} target="_blank" rel="noreferrer">{pay.proofName}</a>}</div>
+                  <FileDrop label="Screenshot of the payment" hint="Image or PDF, up to 10 MB" accept="image/*,.pdf" maxMB={10} value={pay.proofUrl ? { url: pay.proofUrl, name: pay.proofName } : null}
+                    onFile={(file) => uploadProof(file)} onClear={() => setPay((p) => ({ ...p, proofUrl: '', proofName: '' }))} />
                 )}
-                {momoPending && <div className="ord-momo">Mobile money adds 1%. Customer pays {money(Math.round(Number(pay.amount) * 100))} + {money(Math.round(Number(pay.amount) * 100 * 0.01))} charge = <strong>{money(Math.round(Number(pay.amount) * 100) + Math.round(Number(pay.amount) * 100 * 0.01))}</strong>.</div>}
+                {momoPending && Math.round(Number(pay.amount) * 100) === order.outstandingPesewas && order.collectedPesewas === 0 && <div className="ord-momo">Customer pays <strong>{money(order.outstandingPesewas + Math.round(order.outstandingPesewas * 0.01))}</strong></div>}
                 {mode === 'refund' && <>
                   <label>Reason the customer will see<textarea required minLength={3} value={refund.reason} onChange={(e) => setRefund({ ...refund, reason: e.target.value })} /></label>
                   <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={refund.cancel} onChange={(e) => setRefund({ ...refund, cancel: e.target.checked })} />Cancel the remaining work</label>

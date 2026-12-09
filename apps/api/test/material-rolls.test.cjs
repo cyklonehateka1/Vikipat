@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 const { MaterialService } = require('../dist/material.service');
-const { MaterialItem, MaterialRoll, MaterialStockActivity, MaterialPhysicalCount, MaterialConsumption, ProductionJob } = require('../dist/entities');
+const { MaterialItem, MaterialRoll, MaterialStockActivity, MaterialPhysicalCount, MaterialConsumption, ProductionJob, MaterialPurchase, Expense } = require('../dist/entities');
 
 function fixture({ rolls = [], stock = 0 } = {}) {
   const state = {
@@ -22,19 +22,21 @@ function fixture({ rolls = [], stock = 0 } = {}) {
     [MaterialStockActivity, { create: (d) => ({ ...d }), save: async (d) => { state.activity.push(d); } }],
     [MaterialPhysicalCount, { create: (d) => ({ ...d }), save: async (d) => { state.counts.push(d); return d; } }],
     [MaterialConsumption, { create: (d) => ({ ...d }), save: async (d) => { state.consumption.push(d); return d; } }],
+    [MaterialPurchase, { create: (d) => ({ ...d }), save: async (d) => ({ id: 'p1', ...d }) }],
+    [Expense, { create: (d) => ({ ...d }), save: async (d) => d }],
     [ProductionJob, { findOne: async () => ({ id: 'job', jobNumber: 'VP-1', departmentId: null }) }],
   ]);
   const manager = { connection: { options: { type: 'sqlite' } }, transaction: async (fn) => fn({ connection: { options: { type: 'sqlite' } }, getRepository: (e) => repos.get(e) }) };
   const materials = { manager, findOneBy: async () => state.item, find: async () => [state.item], create: (d) => ({ ...d }) };
   const rollRepo = repos.get(MaterialRoll);
   rollRepo.manager = manager;
-  const service = new MaterialService(materials, null, { audit: async () => {} }, null, null, null, null, rollRepo);
+  const service = new MaterialService(materials, null, { audit: async () => {} }, null, null, null, null, rollRepo, repos.get(MaterialPurchase));
   return { service, state };
 }
 
 test('receiving rolls adds each as its own roll and raises the stock by their length', async () => {
   const { service, state } = fixture();
-  const view = await service.addRolls('l1', { count: 3, lengthMetres: 50 }, 'owner@vikipat.com');
+  const view = await service.addRolls('l1', { count: 3, lengthMetres: 50, costPesewas: 150000 }, 'owner@vikipat.com');
   assert.deepEqual(state.rolls.map((r) => [r.label, r.remainingMetres, r.widthInches]), [['Roll 1', 50, 42], ['Roll 2', 50, 42], ['Roll 3', 50, 42]]);
   assert.equal(state.item.stockQuantity, 150);
   assert.equal(state.activity[0].reason, 'Received 3 rolls of 50 m');
@@ -43,7 +45,7 @@ test('receiving rolls adds each as its own roll and raises the stock by their le
 
 test('new rolls carry on numbering after the ones already received', async () => {
   const { service, state } = fixture({ rolls: [{ id: 'r1', label: 'Roll 1', remainingMetres: 0 }, { id: 'r2', label: 'Roll 2', remainingMetres: 10 }], stock: 10 });
-  await service.addRolls('l1', { count: 1, lengthMetres: 30 }, 'owner@vikipat.com');
+  await service.addRolls('l1', { count: 1, lengthMetres: 30, costPesewas: 90000 }, 'owner@vikipat.com');
   assert.equal(state.rolls[2].label, 'Roll 3');
   assert.equal(state.item.stockQuantity, 40);
 });

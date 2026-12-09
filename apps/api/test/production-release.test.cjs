@@ -71,12 +71,12 @@ test('a release override reason of only spaces is rejected by validation', () =>
   assert.ok(errors.some((e) => e.property === 'overrideReason'));
 });
 
-test('a customization order item is released into the customization_branding department starting at intake', async () => {
+test('a customization order item is released into the customization_branding department starting at its first planned stage', async () => {
   const { manager, state } = fixture();
   state.items = [{ id: 'item1', orderId: 'order', serviceCode: 'souvenir-mug', kind: 'customization', name: 'Dome mug', quantity: 1, specification: '{}' }];
   await releaseProductionJobs(manager, 'order', 'staff');
   assert.equal(state.jobs[0].departmentId, 'dept-cb');
-  assert.equal(state.jobs[0].stage, 'intake');
+  assert.equal(state.jobs[0].stage, 'produce');
 });
 
 test('a secretarial order item is released into the secretarial department', async () => {
@@ -84,7 +84,7 @@ test('a secretarial order item is released into the secretarial department', asy
   state.items = [{ id: 'item1', orderId: 'order', serviceCode: 'typing', kind: 'secretarial', name: 'Letter typing', quantity: 1, specification: '{}' }];
   await releaseProductionJobs(manager, 'order', 'staff');
   assert.equal(state.jobs[0].departmentId, 'dept-sec');
-  assert.equal(state.jobs[0].stage, 'intake');
+  assert.equal(state.jobs[0].stage, 'in_progress');
 });
 
 test('a large-format item needing design still starts at design, not intake', async () => {

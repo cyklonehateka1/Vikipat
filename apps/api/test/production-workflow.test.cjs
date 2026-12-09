@@ -42,3 +42,35 @@ test('produce cannot be left with an empty checklist, or no recognized technique
   assert.equal(canLeaveProduceStage('dome', { print: true, dieCut: true, applyDomeGel: false }), false);
   assert.equal(canLeaveProduceStage('dome', { print: true, dieCut: true, applyDomeGel: true }), true);
 });
+
+const { buildStagePlan } = require('../dist/production-workflow');
+
+test('artwork supplied and no finishing: large format starts at convert and skips finishing', () => {
+  const plan = buildStagePlan('large_format', {});
+  assert.deepEqual(plan, ['convert', 'print', 'deliver']);
+  assert.deepEqual(allowedProductionStages('large_format', 'print', plan), ['print', 'deliver', 'blocked', 'cancelled']);
+});
+
+test('design service adds the design and review stages; finishing adds finishing', () => {
+  const plan = buildStagePlan('large_format', { needsDesign: true, finishing: { lamination: { pesewas: 100 } } });
+  assert.deepEqual(plan, ['design', 'internal_review', 'client_review', 'convert', 'print', 'finishing', 'deliver']);
+});
+
+test('customization and secretarial plans', () => {
+  assert.deepEqual(buildStagePlan('customization_branding', {}), ['produce', 'deliver']);
+  assert.deepEqual(buildStagePlan('customization_branding', { needsDesign: true }), ['design', 'internal_review', 'client_review', 'produce', 'deliver']);
+  assert.deepEqual(buildStagePlan('secretarial', {}), ['in_progress', 'deliver']);
+});
+
+test('a blocked job returns to the first stage of its own plan', () => {
+  const plan = buildStagePlan('large_format', {});
+  assert.deepEqual(allowedProductionStages('large_format', 'blocked', plan), ['blocked', 'convert', 'cancelled']);
+});
+
+test('operators and designers can block a job but not cancel or unblock it, the secretary can do all three', () => {
+  assert.ok(permittedProductionStages('large_format', 'print', 'production_operator').includes('blocked'));
+  assert.ok(!permittedProductionStages('large_format', 'print', 'production_operator').includes('cancelled'));
+  assert.deepEqual(permittedProductionStages('large_format', 'blocked', 'production_operator'), ['blocked']);
+  assert.ok(permittedProductionStages('large_format', 'blocked', 'secretary').includes('design'));
+  assert.ok(permittedProductionStages('large_format', 'print', 'secretary').includes('cancelled'));
+});

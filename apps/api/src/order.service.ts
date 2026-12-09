@@ -1,6 +1,5 @@
 import { releaseProductionJobs } from './production-release';
-import { computeRollConsumption } from './roll-consumption';
-import { allowedProductionStages, canLeaveProduceStage, permittedProductionStages, type DepartmentCode } from './production-workflow';
+import { parsePlan, allowedProductionStages, canLeaveProduceStage, permittedProductionStages, type DepartmentCode } from './production-workflow';
 import { parseRolls } from './roll-sizes';
 import { assertVersion, dedupeCommand, lockedFindOne } from './db';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnApplicationBootstrap, UnauthorizedException } from '@nestjs/common';
@@ -9,7 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { createHmac, randomInt, randomUUID } from 'crypto';
 import { Between, In, Repository } from 'typeorm';
 import { CreateGuestOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, OrderLineItemDto, UpdateProductionJobDto } from './dto';
-import { AttendanceRecord, AuditLog, Department, Estimate, MaterialConsumption, MaterialItem, NotificationOutbox, Order, OrderItem, OrderRefund, OrderStatus, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, Product, ProductionJob, ProductionJobActivity, ProductionStage, ServicePriceRule, StockActivity } from './entities';
+import { User, AttendanceRecord, AuditLog, Department, Estimate, MaterialConsumption, MaterialItem, NotificationOutbox, Order, OrderItem, OrderRefund, OrderStatus, OrderStatusHistory, OrderTrackingOtp, PaymentTransaction, Product, ProductionJob, ProductionJobActivity, ProductionStage, ServicePriceRule, StockActivity } from './entities';
 import { NotificationService } from './notification.service';
 import { PaymentService } from './payment.service';
 import { CustomerService } from './customer.service';
@@ -21,6 +20,7 @@ import { receiptToken } from './receipt.token';
 import { FinishingService } from './finishing.service';
 import { PullUpService } from './pullup.service';
 import { DtfService } from './dtf.service';
+import { isStoredFileUrl } from './storage.service';
 
 const RATE_SEED=[
   ['sav-sticker','SAV / Sticker',210,220,240],['flexy-banner','Flexy / Banner',230,240,260],['oneway-vision','Oneway Vision',590,605,630],
@@ -29,11 +29,12 @@ const RATE_SEED=[
   ['cutting-sav','Cutting (SAV)',410,420,440],['cutting-tsav','Cutting (TSAV)',580,590,610],['cutting-only','Cutting Only',150,160,180],['photopaper','Photopaper',590,605,610],
 ] as const;
 const DEPARTMENT_SEED=[['large_format','Large Format Jobs'],['customization_branding','Customization & Branding'],['secretarial','Secretarial Service']] as const;
+const MATERIAL_STAGES=new Set<ProductionStage>(['print']);
 const PUBLIC_STATUS:Record<OrderStatus,string>={pending_review:'Under review',awaiting_payment:'Awaiting payment',paid:'Payment received',artwork_review:'Artwork review',awaiting_proof:'Awaiting your approval',ready_for_production:'Ready for production',in_production:'In production',quality_check:'Quality check',ready:'Ready for pickup',out_for_delivery:'Out for delivery',completed:'Completed',on_hold:'On hold',cancelled:'Cancelled'};
 
 @Injectable()
 export class OrderService implements OnApplicationBootstrap {
-  constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>,@InjectRepository(Department) private departments:Repository<Department>,private finishing:FinishingService,private pullups:PullUpService,private dtf:DtfService){}
+  constructor(@InjectRepository(ServicePriceRule) private rules:Repository<ServicePriceRule>,@InjectRepository(Estimate) private estimates:Repository<Estimate>,@InjectRepository(Order) private orders:Repository<Order>,@InjectRepository(OrderItem) private items:Repository<OrderItem>,@InjectRepository(Product) private products:Repository<Product>,@InjectRepository(ProductionJob) private jobs:Repository<ProductionJob>,@InjectRepository(ProductionJobActivity) private jobActivity:Repository<ProductionJobActivity>,@InjectRepository(OrderStatusHistory) private history:Repository<OrderStatusHistory>,@InjectRepository(OrderTrackingOtp) private otps:Repository<OrderTrackingOtp>,@InjectRepository(NotificationOutbox) private outbox:Repository<NotificationOutbox>,private jwt:JwtService,private notifications:NotificationService,private payments:PaymentService,private customers:CustomerService,@InjectRepository(OrderRefund) private refunds:Repository<OrderRefund>,@InjectRepository(AttendanceRecord) private attendance:Repository<AttendanceRecord>,@InjectRepository(Department) private departments:Repository<Department>,private finishing:FinishingService,private pullups:PullUpService,private dtf:DtfService,@InjectRepository(User) private users:Repository<User>){}
   onApplicationBootstrap(){return this.seed()}
   async seed(){
     for(const [code,name,employee,marketer,walkIn] of RATE_SEED){if(!await this.rules.findOneBy({code}))await this.rules.save(this.rules.create({code,name,material:name,employeeRatePesewas:employee,marketerRatePesewas:marketer,affiliateRatePesewas:Math.round((employee+marketer)/2),walkInRatePesewas:walkIn,onlineRatePesewas:walkIn}))}
@@ -137,12 +138,14 @@ export class OrderService implements OnApplicationBootstrap {
         }else if(line.type==='pullup'){
           const pullup=await this.pullups.quote(line.pullupMaterial!,line.pullupLevel!,line.pullupSizeCm!);
           const total=pullup.unitPricePesewas*line.quantity;subtotalPesewas+=total;
+          if(line.pullupLevel==='complete'&&(line.artworkUrl||dto.artworkUrl))throw new BadRequestException('Choose one: we design it, or the customer brings their own artwork');
           lines.push({kind:'pullup',productId:'',serviceCode:'pullup',name:pullup.name,quantity:line.quantity,unitPricePesewas:pullup.unitPricePesewas,totalPesewas:total,specification:JSON.stringify({pullup:{material:line.pullupMaterial,level:line.pullupLevel,sizeCm:line.pullupSizeCm},needsDesign:line.pullupLevel==='complete',artworkOption:dto.artworkOption||'',artworkUrl:line.artworkUrl||dto.artworkUrl||'',artworkName:line.artworkName||dto.artworkName||'',artworkLink:dto.artworkLink||'',fulfilmentMethod:dto.fulfilmentMethod||'',deliveryAddress:dto.deliveryAddress||'',deliveryLandmark:dto.deliveryLandmark||''})});
         }else if(['custom','customization','secretarial'].includes(line.type)){
           if(!line.unitPricePesewas)requiresReview=true;
           const total=(line.unitPricePesewas||0)*line.quantity;subtotalPesewas+=total;
           lines.push({kind:line.type,productId:'',serviceCode:line.type,name:line.name!,quantity:line.quantity,unitPricePesewas:line.unitPricePesewas||0,totalPesewas:total,specification:JSON.stringify({description:line.description||'',artworkUrl:line.artworkUrl||'',artworkName:line.artworkName||'',manualQuote:true})});
         }else{
+          if(line.needsDesign&&(line.artworkUrl||dto.artworkUrl))throw new BadRequestException('Choose one: we design it, or the customer brings their own artwork');
           const quote=await this.estimate({serviceCode:line.serviceCode!,width:line.width!,height:line.height!,unit:line.unit!,quantity:line.quantity,needsDesign:line.needsDesign,estimateId:line.estimateId,fingerprint:line.fingerprint,designFeePesewas:line.designFeePesewas,finishing:line.finishing},{priceBook,allowConfirmedDesignFee});
           await this.assertEstimateMatches(line,quote);
           if(quote.requiresReview)requiresReview=true;
@@ -204,8 +207,9 @@ export class OrderService implements OnApplicationBootstrap {
     const departments=new Map((await this.departments.find()).map(d=>[d.id,{code:d.code as DepartmentCode,name:d.name}]));
     return jobs
       .filter(job=>actor.role==='admin'||canActOnJob(actor,job))
-      .map(job=>{const department=departments.get(job.departmentId);return {...job,departmentCode:department?.code??'',departmentName:department?.name??'',allowedStages:department?permittedProductionStages(department.code,job.stage,actor.role):[]}});
+      .map(job=>{const department=departments.get(job.departmentId);return {...job,departmentCode:department?.code??'',departmentName:department?.name??'',allowedStages:department?permittedProductionStages(department.code,job.stage,actor.role,parsePlan(job.stagePlan)):[],stagePlan:parsePlan(job.stagePlan)}});
   }
+  async assignableStaff(){return (await this.users.find({where:{isActive:true},order:{name:'ASC'}})).map(u=>({email:u.email,name:u.name,role:u.role}))}
   async listProductionIntake(){
     const orders=await this.orders.createQueryBuilder('order')
       .where("order.status NOT IN (:...statuses)",{statuses:['completed','cancelled']})
@@ -314,7 +318,7 @@ export class OrderService implements OnApplicationBootstrap {
         if(actor.role!=='admin'&&!hasPermission(actor.role,gatePermission))throw new ForbiddenException('Your role cannot resolve this approval gate');
         if(dto.approved){
           if(dto.approvalGate==='internal')job.internalApprovalStatus='approved';else job.clientApprovalStatus='approved';
-          const forward=allowedProductionStages(departmentCode,job.stage).find(stage=>stage!==job.stage&&stage!=='design'&&stage!=='blocked'&&stage!=='cancelled');
+          const forward=allowedProductionStages(departmentCode,job.stage,parsePlan(job.stagePlan)).find(stage=>stage!==job.stage&&stage!=='design'&&stage!=='blocked'&&stage!=='cancelled');
           targetStage=forward??job.stage;
         }else{
           if(dto.approvalGate==='internal')job.internalApprovalStatus='pending';else job.clientApprovalStatus='pending';
@@ -323,8 +327,8 @@ export class OrderService implements OnApplicationBootstrap {
       }else{
         if(dto.stage===undefined)throw new BadRequestException('A stage is required');
         targetStage=dto.stage;
-        if(!allowedProductionStages(departmentCode,previousStage).includes(targetStage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${targetStage}. Refresh the job and choose an allowed stage.`);
-        if(!permittedProductionStages(departmentCode,previousStage,actor.role).includes(targetStage))throw new ForbiddenException('Your role cannot make this stage change');
+        if(!allowedProductionStages(departmentCode,previousStage,parsePlan(job.stagePlan)).includes(targetStage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${targetStage}. Refresh the job and choose an allowed stage.`);
+        if(!permittedProductionStages(departmentCode,previousStage,actor.role,parsePlan(job.stagePlan)).includes(targetStage))throw new ForbiddenException('Your role cannot make this stage change');
         if(dto.technique!==undefined||dto.checklist!==undefined){
           if(!hasPermission(actor.role,'jobs.produce'))throw new ForbiddenException('Job production permission required');
           const spec=JSON.parse(job.specification||'{}') as {checklist?:Record<string,boolean>;[key:string]:unknown};
@@ -336,6 +340,7 @@ export class OrderService implements OnApplicationBootstrap {
           const spec=JSON.parse(job.specification||'{}') as {checklist?:Record<string,boolean>};
           if(!canLeaveProduceStage(job.technique,spec.checklist??{}))throw new BadRequestException('Cannot leave produce with an incomplete checklist');
         }
+        if(MATERIAL_STAGES.has(previousStage)&&targetStage!=='blocked'&&targetStage!=='cancelled'&&!await manager.getRepository(MaterialConsumption).existsBy({jobId:job.id}))throw new BadRequestException('Record the materials used on this job before it leaves production');
         // Leaving an approval gate via a plain stage move keeps the status
         // columns in sync with what the permission check already proved —
         // only the gate's own resolver (checked above) can make this move.
@@ -350,6 +355,7 @@ export class OrderService implements OnApplicationBootstrap {
         job.specification=JSON.stringify(spec);
       }
       if(((dto.assignedTo!==undefined&&dto.assignedTo!==job.assignedTo)||(dto.dueDate!==undefined&&dto.dueDate!==job.dueDate))&&!hasPermission(actor.role,'jobs.assign'))throw new ForbiddenException('Job assignment permission required');
+      if(dto.assignedTo&&dto.assignedTo!==job.assignedTo&&!await manager.getRepository(User).existsBy({email:dto.assignedTo,isActive:true}))throw new BadRequestException('Assign the job to an active staff member');
       if(dto.internalNote!==undefined&&dto.internalNote!==job.internalNote&&!hasPermission(actor.role,'jobs.note'))throw new ForbiddenException('Job note permission required');
       const stageChanged=previousStage!==targetStage;
       job.stage=targetStage;
@@ -358,17 +364,10 @@ export class OrderService implements OnApplicationBootstrap {
       job.internalNote=dto.internalNote??job.internalNote;
       job.version+=1;
       await jobs.save(job);
-      let rollConsumptionGapNote='';
-      if(stageChanged&&job.stage==='convert'){
-        const alreadyConsumed=await manager.getRepository(MaterialConsumption).existsBy({jobId:job.id});
-        if(!alreadyConsumed){
-          rollConsumptionGapNote=(await computeRollConsumption(manager,job,actor.email)).note;
-        }
-      }
       await manager.getRepository(ProductionJobActivity).save({
         jobId:job.id,orderId:job.orderId,jobNumber:job.jobNumber,
         type:stageChanged?'stage_change':'assignment',fromStage:previousStage,toStage:job.stage,
-        note:[dto.internalNote,rollConsumptionGapNote].filter(Boolean).join(' — ')||'',actor:actor.email,
+        note:dto.internalNote||'',actor:actor.email,
       });
       const status=stageChanged?this.orderStatusForStage(job.stage):null;
       if(!status)return {job,notification:null};
@@ -416,7 +415,7 @@ export class OrderService implements OnApplicationBootstrap {
     return {jobs:result.jobs,version:result.version};
   }
   private async safeOrder(order:Order){const items=await this.items.findBy({orderId:order.id});const history=await this.history.find({where:{orderId:order.id,customerVisible:true},order:{createdAt:'ASC'}});return{orderNumber:order.orderNumber,customerName:order.customerName,status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,promisedDate:order.promisedDate,createdAt:order.createdAt,updatedAt:order.updatedAt,items:items.map(i=>({name:i.name,quantity:i.quantity,totalPesewas:i.totalPesewas,specification:JSON.parse(i.specification)})),timeline:history.map(h=>({status:PUBLIC_STATUS[h.status],note:h.note,createdAt:h.createdAt}))}}
-  private assertArtworkUrl(url:string){const origin=process.env.API_PUBLIC_URL||'http://localhost:3000';if(!url.startsWith(origin+'/uploads/'))throw new BadRequestException('Invalid artwork URL')}
+  private assertArtworkUrl(url:string){if(!isStoredFileUrl(url))throw new BadRequestException('Invalid artwork URL: remove the file and upload it again')}
   private hmac(value:string){return createHmac('sha256',process.env.TRACKING_OTP_SECRET||process.env.JWT_SECRET||'development-only').update(value).digest('hex')}
   /**
    * Per-sq-ft rates change rarely, so this is a lightweight "did the rate

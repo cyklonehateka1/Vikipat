@@ -49,3 +49,18 @@ test('order creation accepts an artwork URL on this app\'s own /uploads/ path', 
   const result = await service.createGuest(dto, 'walk_in');
   assert.ok(result.orderNumber);
 });
+
+test('order creation accepts an artwork URL from the configured file storage', async () => {
+  const keep = [process.env.S3_ENDPOINT, process.env.S3_BUCKET, process.env.S3_PUBLIC_URL];
+  process.env.S3_ENDPOINT = 'https://acct.r2.cloudflarestorage.com'; process.env.S3_BUCKET = 'media'; delete process.env.S3_PUBLIC_URL;
+  try {
+    const { service } = fixture();
+    const ok = { ...body, items: [{ ...body.items[0], artworkUrl: 'https://acct.r2.cloudflarestorage.com/media/artwork/a.png' }] };
+    assert.ok((await service.createGuest(ok, 'walk_in')).orderNumber);
+    const bad = { ...body, items: [{ ...body.items[0], artworkUrl: 'https://acct.r2.cloudflarestorage.com.evil.test/media/a.png' }] };
+    await assert.rejects(service.createGuest(bad, 'walk_in'), /Invalid artwork URL/);
+  } finally {
+    [process.env.S3_ENDPOINT, process.env.S3_BUCKET, process.env.S3_PUBLIC_URL] = keep;
+    for (const [k, v] of [['S3_ENDPOINT', keep[0]], ['S3_BUCKET', keep[1]], ['S3_PUBLIC_URL', keep[2]]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});

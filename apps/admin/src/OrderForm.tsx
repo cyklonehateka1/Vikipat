@@ -5,6 +5,7 @@ import type { PricingRule } from './PricingStudio';
 import { FinishingFields, PullUpFields, finishingBody, noFinishing, offeredFinishing } from './FinishingFields';
 import type { FinishingOptionRow, FinishingPick, PullUpPriceRow } from './FinishingFields';
 import { toast } from './toast';
+import { FileDrop } from './FileDrop';
 
 const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
@@ -75,16 +76,17 @@ function CustomerLookup({ onPick }: { onPick: (c: CustomerMatch) => void }) {
   );
 }
 
-export type PaymentChoice = 'later' | 'cash' | 'momo' | 'bank_transfer' | 'cheque';
+export type PaymentChoice = '' | 'later' | 'cash' | 'momo' | 'bank_transfer' | 'cheque';
 
 export default function OrderForm({ rules, products, onCreated, onQueued, onCancel }: { rules: PricingRule[]; products: Product[]; onCreated: (id: string) => void; onQueued: () => void; onCancel: () => void }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState({ customerName: '', customerEmail: '', customerPhone: '', source: 'walk_in', salesperson: '', fulfilmentMethod: 'pickup', deliveryAddress: '', deliveryLandmark: '', requestedDate: '', customerNote: '' });
   const [lines, setLines] = useState<Line[]>([]);
   const [activeKey, setActiveKey] = useState('');
-  const [pay, setPay] = useState({ method: 'later' as PaymentChoice, amount: '', reference: '', proofUrl: '', proofName: '' });
+  const [pay, setPay] = useState({ method: '' as PaymentChoice, reference: '', proofUrl: '', proofName: '' });
   const [estimate, setEstimate] = useState<{ totalPesewas: number; requiresReview: boolean; lines: { name: string; totalPesewas: number }[] } | null>(null);
   const [estimateInput, setEstimateInput] = useState('');
+  const [offlinePrice, setOfflinePrice] = useState(false);
   const [busy, setBusy] = useState(false); const [uploading, setUploading] = useState(false); const [reviewing, setReviewing] = useState(false);
   const [requestKey] = useState(key); const [paymentKey] = useState(key);
   const [finishingRows, setFinishingRows] = useState<FinishingOptionRow[]>([]); const [pullups, setPullups] = useState<PullUpPriceRow[]>([]); const [dtf, setDtf] = useState<DtfRow[]>([]);
@@ -107,7 +109,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
   const body = () => ({
     ...form, customerName: form.customerName || 'Customer', customerPhone: form.customerPhone || undefined, artworkOption: 'later', requestKey, deliveryFeePesewas: 0,
     items: lines.map((l) => {
-      const base = { quantity: Number(l.quantity), ...(l.artworkUrl ? { artworkUrl: l.artworkUrl, artworkName: l.artworkName } : {}) };
+      const base = { quantity: Number(l.quantity), ...(l.artworkUrl && !l.needsDesign && l.pullupLevel !== 'complete' ? { artworkUrl: l.artworkUrl, artworkName: l.artworkName } : {}) };
       if (priced(l.kind)) {
         const offered = offeredFinishing(finishingRows, l.serviceCode).filter((row) => (l.kind === 'print_cut' ? true : row.code !== 'cutting'));
         const finishing = l.kind === 'lamination' || l.kind === 'cutting' ? undefined : finishingBody(l.finishing, offered);
@@ -136,8 +138,8 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
     const t = window.setTimeout(async () => {
       if (!allReady) { setEstimate(null); return; }
       setReviewing(true);
-      try { const result = await api.staffEstimate<NonNullable<typeof estimate>>(body()); setEstimate(result); setEstimateInput(currentInput); }
-      catch { setEstimate(null); } finally { setReviewing(false); }
+      try { const result = await api.staffEstimate<NonNullable<typeof estimate>>(body()); setEstimate(result); setEstimateInput(currentInput); setOfflinePrice(false); }
+      catch (e) { setEstimate(null); setOfflinePrice(e instanceof TypeError); } finally { setReviewing(false); }
     }, 700);
     return () => window.clearTimeout(t);
   }, [currentInput]);
@@ -148,28 +150,33 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
     try { const r = await api.uploadArtwork(file); done(r.url, file.name); } catch (e) { toast(errorText(e)); } finally { setUploading(false); }
   }
 
-  const total = validEstimate ? estimate!.totalPesewas : 0;
-  const payAmount = pay.amount === '' ? total : Math.round(Number(pay.amount) * 100);
-  const momoCharge = pay.method === 'momo' ? Math.round(payAmount * 0.01) : 0;
+  const baseTotal = validEstimate ? estimate!.totalPesewas : 0;
+  const total = baseTotal + (pay.method === 'momo' ? Math.round(baseTotal * 0.01) : 0);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    if (!validEstimate) { toast('Add and complete at least one item first'); return; }
+    if (!lines.length) { toast('Add at least one item first'); return; }
+    const incomplete = lines.find((l) => !lineReady(l));
+    if (incomplete) {
+      // Show the unfinished item and mark its empty fields.
+      setActiveKey(incomplete.key);
+      window.requestAnimationFrame(() => formRef.current?.reportValidity());
+      return;
+    }
+    if (!validEstimate && !offlinePrice) { toast('Wait a moment for the price to appear, then create the order'); return; }
     if (form.customerName.trim().length < 2) { toast('Enter the customer name'); return; }
     if (!form.customerPhone.trim() && !form.customerEmail.trim()) { toast('Enter the customer phone number or email'); return; }
     if (form.source === 'salesperson' && !form.salesperson.trim()) { toast('Enter the marketer name'); return; }
     if (form.fulfilmentMethod === 'delivery' && !form.deliveryAddress.trim()) { toast('Enter the delivery address'); return; }
-    if (pay.method !== 'later' && payAmount < 1) { toast('Enter the amount paid'); return; }
-    if (pay.method !== 'later' && pay.method !== 'cash' && !pay.reference.trim() && !pay.proofUrl) { toast('Enter the transaction ID or upload a screenshot of the payment'); return; }
+    if (pay.method && pay.method !== 'later' && pay.method !== 'cash' && !pay.reference.trim() && !pay.proofUrl) { toast('Enter the transaction ID or upload a screenshot of the payment'); return; }
     setBusy(true);
     try {
-      const r = await api.createOrder<{ id: string }>(body());
+      const payment = pay.method && pay.method !== 'later'
+        ? { requestKey: paymentKey, method: pay.method, externalReference: pay.reference.trim() || undefined, proofUrl: pay.proofUrl || undefined, occurredAt: new Date().toISOString() }
+        : undefined;
+      const r = await api.createOrder<{ id: string; paymentError?: string }>({ ...body(), payment });
       if (isQueued(r)) { onQueued(); return; }
-      if (pay.method !== 'later') {
-        try {
-          await api.recordPayment(r.id, { requestKey: paymentKey, amountPesewas: payAmount, method: pay.method, externalReference: pay.reference.trim() || undefined, proofUrl: pay.proofUrl || undefined, occurredAt: new Date().toISOString() });
-        } catch (err) { toast(`Order created, but the payment was not recorded: ${errorText(err)}`); }
-      }
+      if (r.paymentError) toast(`Order created, but the payment was not recorded: ${r.paymentError}`);
       onCreated(r.id);
     } catch (err) { toast(errorText(err)); } finally { setBusy(false); }
   }
@@ -289,24 +296,18 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
 
                 {(l.kind === 'print' || l.kind === 'print_cut') && l.serviceCode && (
                   <>
-                    <div className="ord-grid">
-                      <label className="check-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={l.needsDesign} onChange={(e) => update(l.key, { needsDesign: e.target.checked })} />We design it for them</label>
-                      {l.needsDesign && <label>Agreed design fee (GH₵)<input required type="number" min="100" step="0.01" value={l.designFee} onChange={(e) => update(l.key, { designFee: e.target.value })} /></label>}
+                    <div className="ord-choice" role="group" aria-label="Artwork">
+                      <button type="button" className={!l.needsDesign ? 'on' : ''} onClick={() => update(l.key, { needsDesign: false })}>Customer brings artwork</button>
+                      <button type="button" className={l.needsDesign ? 'on' : ''} onClick={() => update(l.key, { needsDesign: true, artworkUrl: '', artworkName: '' })}>We design it</button>
                     </div>
+                    {l.needsDesign && <div className="ord-grid"><label>Agreed design fee (GH₵)<input required type="number" min="100" step="0.01" value={l.designFee} onChange={(e) => update(l.key, { designFee: e.target.value })} /></label></div>}
                     <FinishingFields staff offered={offered} pick={l.finishing} onChange={(finishing) => update(l.key, { finishing })} />
                   </>
                 )}
 
-                {l.kind !== 'product' && (
-                  <div className="ord-file">
-                    <Upload size={16} />
-                    <label style={{ display: 'inline', fontWeight: 500 }}>
-                      {l.artworkUrl ? 'Replace artwork' : 'Add artwork'} <small>optional, up to 50 MB</small>
-                      <input type="file" style={{ display: 'block', marginTop: 6 }} accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff,.svg,.ai,.eps,.psd,.cdr,.zip" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; upload(file, (url, name) => update(l.key, { artworkUrl: url, artworkName: name })); }} />
-                    </label>
-                    {l.artworkUrl && <><a href={l.artworkUrl.startsWith('https://')||l.artworkUrl.startsWith('http://')?l.artworkUrl:undefined} target="_blank" rel="noreferrer">{l.artworkName}</a><button type="button" className="button ghost" onClick={() => update(l.key, { artworkUrl: '', artworkName: '' })}>Remove</button></>}
-                    {uploading && <small>Uploading…</small>}
-                  </div>
+                {!['product', 'lamination', 'cutting'].includes(l.kind) && !(l.needsDesign && (l.kind === 'print' || l.kind === 'print_cut')) && !(l.kind === 'pullup' && l.pullupLevel === 'complete') && (
+                  <FileDrop label="Artwork (optional)" hint="PDF, image, AI, EPS, PSD, CDR or ZIP, up to 50 MB" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff,.svg,.ai,.eps,.psd,.cdr,.zip" uploading={uploading} value={l.artworkUrl ? { url: l.artworkUrl, name: l.artworkName } : null}
+                    onFile={(file) => upload(file, (url, name) => update(l.key, { artworkUrl: url, artworkName: name }))} onClear={() => update(l.key, { artworkUrl: '', artworkName: '' })} />
                 )}
               </article>
             );
@@ -367,38 +368,38 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
         <section className="ord-card">
           <h3>Payment</h3>
           <div style={{ display: 'grid', gap: 12 }}>
-            <div className="ord-choice">
-              {([['later', 'Not paid yet'], ['cash', 'Cash'], ['momo', 'Mobile money'], ['bank_transfer', 'Bank transfer'], ['cheque', 'Cheque']] as [PaymentChoice, string][]).map(([m, label]) => (
-                <button type="button" key={m} className={pay.method === m ? 'on' : ''} onClick={() => setPay({ ...pay, method: m })}>{label}</button>
-              ))}
+            <div className="ord-pay-method" data-field>
+              <input className="ord-proxy" tabIndex={-1} aria-hidden required data-msg="Choose how the customer is paying" value={pay.method} onChange={() => {}} />
+              <div className="ord-choice">
+                {([['later', 'Not paid yet'], ['cash', 'Cash'], ['momo', 'Mobile money'], ['bank_transfer', 'Bank transfer'], ['cheque', 'Cheque']] as [PaymentChoice, string][]).map(([m, label]) => (
+                  <button type="button" key={m} className={pay.method === m ? 'on' : ''} onClick={(e) => {
+                    const wrap = e.currentTarget.closest('[data-field]'); wrap?.removeAttribute('data-invalid'); wrap?.removeAttribute('data-error');
+                    setPay({ ...pay, method: m });
+                  }}>{label}</button>
+                ))}
+              </div>
             </div>
-            {pay.method !== 'later' && (
+            {pay.method && pay.method !== 'later' && (
               <>
-                <div className="ord-grid">
-                  <label>Amount paid (GH₵)<input type="number" min="0.01" step="0.01" placeholder={total ? (total / 100).toFixed(2) : ''} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
-                  {pay.method !== 'cash' && <label>Transaction ID <small>or upload a screenshot</small><input value={pay.reference} maxLength={150} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>}
-                </div>
                 {pay.method !== 'cash' && (
-                  <div className="ord-file">
-                    <Upload size={16} />
-                    <label style={{ display: 'inline', fontWeight: 500 }}>Screenshot of the payment
-                      <input type="file" style={{ display: 'block', marginTop: 6 }} accept="image/*,.pdf" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; upload(file, (url, name) => setPay((p) => ({ ...p, proofUrl: url, proofName: name }))); }} />
-                    </label>
-                    {pay.proofUrl && <a href={pay.proofUrl.startsWith('http')?pay.proofUrl:undefined} target="_blank" rel="noreferrer">{pay.proofName}</a>}
-                  </div>
+                  <>
+                    <label>Transaction ID<input required={!pay.proofUrl} data-msg="Enter the transaction ID or upload a screenshot" placeholder="Or upload a screenshot below" value={pay.reference} maxLength={150} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
+                    <FileDrop label="Screenshot of the payment" hint="Image or PDF" accept="image/*,.pdf" maxMB={10} uploading={uploading} value={pay.proofUrl ? { url: pay.proofUrl, name: pay.proofName } : null}
+                      onFile={(file) => upload(file, (url, name) => setPay((p) => ({ ...p, proofUrl: url, proofName: name })))} onClear={() => setPay((p) => ({ ...p, proofUrl: '', proofName: '' }))} />
+                  </>
                 )}
-                {pay.method === 'momo' && payAmount > 0 && <div className="ord-momo">Mobile money adds 1%. Customer pays {money(payAmount)} + {money(momoCharge)} charge = <strong>{money(payAmount + momoCharge)}</strong>. The charge is recorded separately and is not part of the order total.</div>}
+                <p className="ord-hint">Full payment of {money(total)} is recorded with the order.</p>
               </>
             )}
           </div>
         </section>
           <div className="ord-total">
             <div>
-              <span>{reviewing ? 'Working out the price…' : validEstimate ? 'Order total' : 'Add and complete an item to see the price'}</span>
-              <strong>{validEstimate ? money(total) : '-'}</strong>
-              {validEstimate && estimate!.requiresReview && <span>Provisional: custom pricing needs confirming before payment.</span>}
+              <span>{reviewing ? 'Working out the price…' : validEstimate ? 'Order total' : offlinePrice && allReady ? 'Offline: the price is worked out when this order syncs' : 'Add and complete an item to see the price'}</span>
+              <strong>{validEstimate ? money(total) : offlinePrice && allReady ? 'Priced on sync' : '-'}</strong>
+                            {validEstimate && estimate!.requiresReview && <span>Provisional: custom pricing needs confirming before payment.</span>}
             </div>
-            <div className="btn-row"><button className="button primary" type="submit" disabled={busy || uploading || !validEstimate}>{busy ? 'Saving…' : 'Create order'}</button></div>
+            <div className="btn-row"><button className="button primary" type="submit" disabled={busy || uploading}>{busy ? 'Saving…' : 'Create order'}</button></div>
           </div>
         </aside>
       </fieldset>

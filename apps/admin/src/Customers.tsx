@@ -66,7 +66,7 @@ const payload = (f: CustomerForm) => ({ name: f.name.trim(), email: f.email.trim
  * themselves, keyed on email, so repeat buyers are visible without anyone
  * having to create an account.
  */
-export default function Customers({ notify }: { notify?: (text: string) => void }) {
+export default function Customers({ notify, canCreate = true, canEdit = true }: { notify?: (text: string) => void; canCreate?: boolean; canEdit?: boolean }) {
   const [rows, setRows] = useState<Customer[]>([]);
   const [selected, setSelected] = useState<CustomerDetail | null>(null);
   const [search, setSearch] = useState('');
@@ -101,7 +101,7 @@ export default function Customers({ notify }: { notify?: (text: string) => void 
       {error && <div className="alert" role="alert">{error}</div>}
       <div className="toolbar">
         <form className="search-box" onSubmit={e => { e.preventDefault(); load(); }}><Search size={14} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name, email or phone" /></form>
-        <button type="button" className="button primary" onClick={() => setAdding(true)}><UserPlus />Add customer</button>
+        {canCreate && <button type="button" className="button primary" onClick={() => setAdding(true)}><UserPlus />Add customer</button>}
       </div>
       {rows.length ? (
         <div className="customers-layout">
@@ -117,7 +117,7 @@ export default function Customers({ notify }: { notify?: (text: string) => void 
             ))}
           </div>
           {selected && <aside className="side-panel customer-panel">
-            <div className="customer-head"><span className="avatar lg">{initials(selected.name || selected.email || '?')}</span><div><strong>{selected.name || selected.email}</strong><span>Customer since {short(selected.firstOrderAt)}</span></div><button className="button ghost" onClick={() => setEditing(true)}>Edit</button></div>
+            <div className="customer-head"><span className="avatar lg">{initials(selected.name || selected.email || '?')}</span><div><strong>{selected.name || selected.email}</strong><span>Customer since {short(selected.firstOrderAt)}</span></div>{canEdit && <button className="button ghost" onClick={() => setEditing(true)}>Edit</button>}</div>
             <SyncStatusBadge status={subjectSyncStatus(commands, 'customerId', selected.id)} />
             <div className="kvs"><div className="kv"><span>Email</span><span>{selected.email || 'Not given'}</span></div><div className="kv"><span>Phone</span><span>{selected.phones.join(', ') || 'Not given'}</span></div>{selected.company && <div className="kv"><span>Company</span><span>{selected.company}</span></div>}</div>
             <div className="mini-tiles"><div><span>Lifetime</span><strong>{money(selected.lifetimeValuePesewas)}</strong></div><div><span>Orders</span><strong>{selected.orderCount}</strong></div></div>

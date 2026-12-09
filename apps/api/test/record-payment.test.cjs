@@ -4,12 +4,13 @@ require('reflect-metadata');
 const { plainToInstance } = require('class-transformer');
 const { validate } = require('class-validator');
 const { CommerceService, RecordPaymentDto, RecordRefundDto } = require('../dist/commerce.service');
-const { Order, PaymentTransaction, AuditLog, OrderStatusHistory, NotificationOutbox } = require('../dist/entities');
+const { Order, PaymentTransaction, AuditLog, OrderStatusHistory, NotificationOutbox, OrderItem } = require('../dist/entities');
 
 function fixture({ totalPesewas = 100000, payments = [] } = {}) {
   const state = {
     order: { id: 'order-1', orderNumber: 'VP-1', requiresReview: false, status: 'awaiting_payment', paymentStatus: 'pending', totalPesewas, refundedPesewas: 0, customerEmail: '' },
     payments: payments.map((p, i) => ({ id: `pay-${i}`, orderId: 'order-1', status: 'paid', reference: `MANUAL-${i}`, ...p })),
+    items: [{ id: 'i1', orderId: 'order-1', quantity: 2, unitPricePesewas: 30000, totalPesewas: 60000 }, { id: 'i2', orderId: 'order-1', quantity: 1, unitPricePesewas: 40000, totalPesewas: 40000 }],
     audit: [], history: [],
   };
   const db = {
@@ -21,6 +22,7 @@ function fixture({ totalPesewas = 100000, payments = [] } = {}) {
           findBy: async ({ orderId }) => state.payments.filter((p) => p.orderId === orderId),
           save: async (p) => { const row = { id: `pay-${state.payments.length}`, ...p }; state.payments.push(row); return row; },
         }],
+        [OrderItem, { find: async () => state.items, findBy: async () => state.items, save: async (rows) => rows }],
         [AuditLog, { save: async (a) => { state.audit.push(a); } }],
         [OrderStatusHistory, { save: async (h) => { state.history.push(h); } }],
         [NotificationOutbox, { save: async () => {} }],
@@ -72,4 +74,41 @@ test('a second payment that takes the combined total past 70% is accepted', asyn
   await service.payment('order-1', dto(35000), 'admin@vikipat.com');
   assert.equal(state.payments.length, 2);
   assert.equal(state.order.paymentStatus, 'part_paid');
+});
+
+test('mobile money is folded into the order total, spread over its lines, with no separate charge', async () => {
+  const { service, state } = fixture({ totalPesewas: 100000 });
+  const payment = await service.payment('order-1', dto(100000, 'momo'), 'admin@vikipat.com');
+  assert.equal(state.order.totalPesewas, 101000);
+  assert.equal(payment.amountPesewas, 101000);
+  assert.equal(payment.feePesewas, 0);
+  assert.equal(state.order.paymentStatus, 'paid');
+  assert.equal(state.items.reduce((sum, i) => sum + i.totalPesewas, 0), 101000);
+  assert.deepEqual(state.items.map((i) => i.totalPesewas), [60600, 40400]);
+  assert.equal(state.items[0].unitPricePesewas, 30300);
+});
+
+test('nothing on the record says the extra was a mobile money charge', async () => {
+  const { service, state } = fixture({ totalPesewas: 100000 });
+  await service.payment('order-1', dto(100000, 'momo'), 'admin@vikipat.com');
+  assert.ok(state.history.every((h) => !/charge|fee/i.test(h.note)));
+});
+
+test('retrying the same mobile money payment does not add the extra twice', async () => {
+  const { service, state } = fixture({ totalPesewas: 100000 });
+  const request = dto(100000, 'momo');
+  const first = await service.payment('order-1', request, 'admin@vikipat.com');
+  const again = await service.payment('order-1', request, 'admin@vikipat.com');
+  assert.equal(again.id, first.id);
+  assert.equal(state.order.totalPesewas, 101000);
+  assert.equal(state.payments.length, 1);
+});
+
+test('cash and part payments are not increased', async () => {
+  const cash = fixture({ totalPesewas: 100000 });
+  await cash.service.payment('order-1', dto(100000, 'cash'), 'admin@vikipat.com');
+  assert.equal(cash.state.order.totalPesewas, 100000);
+  const part = fixture({ totalPesewas: 100000 });
+  await part.service.payment('order-1', dto(70000, 'momo'), 'admin@vikipat.com');
+  assert.equal(part.state.order.totalPesewas, 100000);
 });

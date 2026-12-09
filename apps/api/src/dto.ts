@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, MinLength, Validate, ValidateIf, ValidateNested, ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, IsUrl, IsUUID, Length, Matches, Max, Min, MinLength, Validate, ValidateIf, ValidateNested, ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { CATEGORIES } from './catalog.seed';
 import { TECHNIQUES } from './production-workflow';
@@ -109,6 +109,18 @@ export class CreateGuestOrderDto {
   @IsOptional() @IsString() @Length(0,0) website?: string;
 }
 
+/** Payment taken at the counter, recorded together with the order so it also survives an offline queue. */
+export class OrderPaymentDto {
+  @IsUUID() requestKey!: string;
+  @IsIn(['cash','momo','bank_transfer','cheque']) method!: 'cash'|'momo'|'bank_transfer'|'cheque';
+  @IsOptional() @IsString() @Length(0,150) externalReference?: string;
+  @IsOptional() @IsUrl({require_protocol:true}) proofUrl?: string;
+  @IsISO8601({strict:true}) occurredAt!: string;
+}
+export class StaffOrderDto extends CreateGuestOrderDto {
+  @IsOptional() @ValidateNested() @Type(() => OrderPaymentDto) payment?: OrderPaymentDto;
+}
+
 /** Public checkout requires an explicit choice; staff orders use their own payment workflow. */
 export class CreateOnlineOrderDto extends CreateGuestOrderDto {
   @IsString()
@@ -171,6 +183,9 @@ export class CreateMaterialItemDto {
   @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(100) tolerancePercent?:number;
   @ValidateIf(o=>o.kind==='roll') @IsOptional() @IsInt() @Min(1) @Max(200) rollCount?:number;
   @ValidateIf(o=>o.kind==='roll') @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(1) @Max(1000) rollLengthMetres?:number;
+  @IsOptional() @IsInt() @Min(1) @Max(1000000000) costPesewas?:number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) purchasedOn?:string;
+  @IsOptional() @IsString() @Length(0,120) supplier?:string;
 }
 export class UpdateMaterialItemDto {
   @IsOptional() @IsString() @Length(2,120) name?:string;
@@ -194,6 +209,9 @@ export class AdjustMaterialStockDto {
   @IsNumber({maxDecimalPlaces:2}) @Max(1000000) @Validate(NonNegativeUnlessDelta) stockQuantity!:number;
   @IsString() @Length(3,160) reason!:string;
   @IsOptional() @IsBoolean() delta?:boolean;
+  @IsOptional() @IsInt() @Min(1) @Max(1000000000) costPesewas?:number;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) purchasedOn?:string;
+  @IsOptional() @IsString() @Length(0,120) supplier?:string;
   @IsOptional() @IsUUID() commandId?:string;
   @IsOptional() @IsString() @Length(1,120) deviceId?:string;
   @IsOptional() @IsInt() @Min(1) expectedVersion?:number;
@@ -201,7 +219,7 @@ export class AdjustMaterialStockDto {
 export class AddMaterialRollsDto {
   @IsInt() @Min(1) @Max(200) count!:number;
   @IsNumber({maxDecimalPlaces:2}) @Min(1) @Max(1000) lengthMetres!:number;
-  @IsOptional() @IsInt() @Min(1) @Max(1000000000) costPesewas?:number;
+  @IsInt() @Min(1) @Max(1000000000) costPesewas!:number;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) purchasedOn?:string;
   @IsOptional() @IsString() @Length(0,120) supplier?:string;
 }
@@ -219,6 +237,10 @@ export class LogMaterialConsumptionDto {
   @IsUUID() materialItemId!:string;
   @IsOptional() @IsUUID() rollId?:string;
   @IsNumber({maxDecimalPlaces:2}) @Min(0.01) @Max(1000000) quantity!:number;
+  @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000000) wastedQuantity?:number;
+  @IsOptional() @IsString() @Length(0,30) wasteReason?:string;
+  @IsOptional() @IsString() @Length(0,300) wasteNote?:string;
+  @IsOptional() @IsBoolean() bypassFit?:boolean;
   @IsString() @Length(1,20) unit!:string;
 }
 

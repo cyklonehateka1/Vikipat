@@ -2,6 +2,7 @@ import FinishingStudio from './FinishingStudio';
 import { useEffect, useRef, useState } from 'react';
 import { Calculator, Check, FlaskConical, History, Plus, Ruler, Save, Trash2 } from 'lucide-react';
 import { api } from './api';
+import { ConfirmDialog } from './dialogs';
 
 export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;changeNote:string;updatedAt:string};
 export type RollWidth={feet:number;inches:number;billAtRoll?:boolean};
@@ -109,7 +110,8 @@ export default function PricingStudio({rules,onReload,notify}:Props){
   const rollsOk=rowsValid(form.rolls)&&Number(form.rollLength)>=1;
   const ratesDirty=pesewas(form.employee)!==source.employeeRatePesewas||pesewas(form.marketer)!==source.marketerRatePesewas||pesewas(form.affiliate)!==source.affiliateRatePesewas||pesewas(form.walkIn)!==source.walkInRatePesewas||pesewas(form.online)!==source.onlineRatePesewas||pesewas(form.designMinimum)!==source.designMinimumPesewas||form.roundingMode!==source.roundingMode||!sameRolls(fromRows(form.rolls),source.rolls||[])||Number(form.rollLength)!==(source.rollLengthMetres||50);
   dirtyRef.current=ratesDirty;
-  const choose=(id:string)=>{if(id===selected.id)return;if(ratesDirty&&!window.confirm(`Your rate changes to ${selected.name} are not saved. Leave them?`))return;setSelectedId(id);};
+  const[leaveTo,setLeaveTo]=useState<string|null>(null);
+  const choose=(id:string)=>{if(id===selected.id)return;if(ratesDirty){setLeaveTo(id);return}setSelectedId(id);};
   const payload=()=>({employeeRatePesewas:pesewas(form.employee),marketerRatePesewas:pesewas(form.marketer),affiliateRatePesewas:pesewas(form.affiliate),walkInRatePesewas:pesewas(form.walkIn),onlineRatePesewas:pesewas(form.online),designMinimumPesewas:pesewas(form.designMinimum),roundingMode:form.roundingMode,rolls:fromRows(form.rolls),rollLengthMetres:Number(form.rollLength),changeNote:form.changeNote});
   async function save(){setBusy('save');setError('');try{await api.savePricingDraft(selected.id,payload());await onReload();notify('Pricing draft saved')}catch(e){setError(errorText(e))}finally{setBusy('')}}
   async function runTest(){setBusy('test');setError('');try{const draft=await api.savePricingDraft<PricingDraft>(selected.id,payload());await onReload();setResult(await api.testPricingDraft<PricingResult>(draft.id,{width:Number(test.width),height:Number(test.height),unit:test.unit,quantity:Number(test.quantity),priceBook:test.priceBook,needsDesign:test.needsDesign}))}catch(e){setError(errorText(e))}finally{setBusy('')}}
@@ -121,7 +123,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
 
   const shown=rules.filter(rule=>rule.name.toLowerCase().includes(query.toLowerCase()));
   const bookLabel:Record<string,string>={online:'Online',walk_in:'Walk in',marketer:'Marketer',affiliate:'Affiliate',employee:'Employee'};
-  return <div className="pricing view-enter">
+  return <div className="pricing view-enter">{leaveTo&&<ConfirmDialog title="Unsaved changes" message={`Your rate changes to ${selected.name} are not saved. Leave them?`} confirmLabel="Leave without saving" onClose={()=>setLeaveTo(null)} onConfirm={()=>setSelectedId(leaveTo)}/>}
     <div className="pricing-main">
       <div className="toolbar"><label className="search-box"><Calculator size={14}/><input placeholder="Search rates" value={query} onChange={e=>setQuery(e.target.value)}/></label>{newServiceToggle}</div>
       {newServiceForm}

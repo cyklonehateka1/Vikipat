@@ -1,3 +1,4 @@
+import { isStoredFileUrl } from './storage.service';
 import { BadRequestException, Injectable, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Like, Repository } from 'typeorm';
@@ -51,7 +52,7 @@ import { assertVersion, dedupeCommand, lockedFindOne } from './db';
   async activity(filter:{entity?:string;entityId?:string}={}){const where={...(filter.entity?{entity:filter.entity}:{}),...(filter.entityId?{entityId:filter.entityId}:{})};const audit=await this.audits.find({where,order:{createdAt:'DESC'},take:Object.keys(where).length?100:20});return audit.map(item=>({...item,details:JSON.parse(item.details)}))}
   async getSettings(){return (await this.settings.find({take:1}))[0]}
   async updateSettings(dto:UpdateSettingsDto,email:string){const settings=await this.getSettings();Object.assign(settings,dto);const saved=await this.settings.save(settings);await this.auth.audit(email,'update','settings',saved.id,dto);return saved}
-  async createQuote(dto:CreateQuoteDto){const {website,...data}=dto;if(website)return{success:true};if(data.artworkUrl){const origin=process.env.API_PUBLIC_URL||'http://localhost:3000';if(!data.artworkUrl.startsWith(origin+'/uploads/'))throw new BadRequestException('Invalid artwork URL')}const quote=await this.quotes.save(this.quotes.create({...data,status:'New'}));await this.auth.audit('storefront','create','quote',quote.id,{name:quote.name,need:quote.need});return{success:true,id:quote.id}}
+  async createQuote(dto:CreateQuoteDto){const {website,...data}=dto;if(website)return{success:true};if(data.artworkUrl&&!isStoredFileUrl(data.artworkUrl))throw new BadRequestException('Invalid artwork URL: remove the file and upload it again');const quote=await this.quotes.save(this.quotes.create({...data,status:'New'}));await this.auth.audit('storefront','create','quote',quote.id,{name:quote.name,need:quote.need});return{success:true,id:quote.id}}
   listQuotes(){return this.quotes.find({order:{createdAt:'DESC'},take:250})}
   async updateQuoteStatus(id:string,status:QuoteRequest['status'],email:string){const quote=await this.quotes.findOneBy({id});if(!quote)throw new NotFoundException('Quote request not found');quote.status=status;const saved=await this.quotes.save(quote);await this.auth.audit(email,'update_status','quote',id,{status});return saved}
 }

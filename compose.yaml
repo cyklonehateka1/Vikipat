@@ -89,11 +89,15 @@ services:
       - caddy_config:/config
     networks:
       - internal
+      - edge
     security_opt:
       - no-new-privileges:true
 
 networks:
   internal:
+  edge:
+    external: true
+    name: shared_edge
 
 volumes:
   postgres_data:

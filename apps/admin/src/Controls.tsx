@@ -1,5 +1,8 @@
+import { UsageReport } from './UsageReport';
+import { FormDialog } from './dialogs';
 import React, { useEffect, useState } from 'react';
-import { Plus, ShieldAlert } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Plus, ShieldAlert, X } from 'lucide-react';
 import { RollVisual } from './RollVisual';
 import { api } from './api';
 import { recordMaterialCount as recordVersionedCount, setMaterialStock } from './versionedActions';
@@ -178,11 +181,14 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50' });
+  const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50', paid: '', supplier: '' });
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState<PricingRule[]>([]);
   const [filter, setFilter] = useState<'all' | 'low' | 'roll' | 'count'>('all');
-  const [selectedId, setSelectedId] = useState('');
+  const [tab, setTab] = useState<'stock' | 'usage' | 'purchases'>('stock');
+  const [page, setPage] = useState(0);
+  const [query, setQuery] = useState('');
+  const [detailId, setDetailId] = useState('');
   const [purchaseTick, setPurchaseTick] = useState(0);
 
   async function load() {
@@ -194,7 +200,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   useEffect(() => { load(); api.pricingRules<PricingRule[]>().then(setRules).catch(() => {}); }, []);
   useEffect(() => { if (addSignal) setAdding(true); }, [addSignal]);
 
-  const emptyForm = { name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50' };
+  const emptyForm = { name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50', paid: '', supplier: '' };
 
   async function addMaterial(e: React.FormEvent) {
     e.preventDefault();
@@ -211,6 +217,8 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
         serviceCode: form.serviceCode,
         rollCount: Number(form.rollCount) || 1,
         rollLengthMetres: Number(form.rollLength) || 50,
+        costPesewas: Math.round(Number(form.paid) * 100),
+        supplier: form.supplier,
         ...(form.tolerancePercent ? { tolerancePercent: Number(form.tolerancePercent) } : {}),
       } : {
         name: form.name,
@@ -218,12 +226,13 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
         stockQuantity: Number(form.stockQuantity) || 0,
         lowStockThreshold: Number(form.lowStockThreshold) || 0,
         kind: 'count',
+        ...(Number(form.stockQuantity) > 0 ? { costPesewas: Math.round(Number(form.paid) * 100), supplier: form.supplier } : {}),
         ...(form.tolerancePercent ? { tolerancePercent: Number(form.tolerancePercent) } : {}),
       });
       setForm(emptyForm);
       setAdding(false);
       await load();
-      setSelectedId(created.id);
+      setDetailId(created.id);
     } catch (e) { setError(errText(e)); }
     finally { setBusy(false); }
   }
@@ -233,42 +242,51 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
     catch (e) { setError(errText(e)); }
   }
 
-  async function countRoll(roll: RollRecord) {
-    const raw = prompt(`Metres left on ${roll.label} (it started at ${roll.initialMetres} m)`, String(roll.remainingMetres));
-    if (raw === null) return;
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value < 0 || value > roll.initialMetres) { setError(`Enter a length from 0 to ${roll.initialMetres} m`); return; }
-    const note = prompt('Note (optional)', '') || undefined;
-    try { await api.countMaterialRoll(roll.id, { remainingMetres: value, note }); await load(); }
-    catch (e) { setError(errText(e)); }
+  const [dialog, setDialog] = useState<React.ReactNode>(null);
+  const close = () => setDialog(null);
+
+  function countRoll(roll: RollRecord) {
+    setDialog(<FormDialog title={`Count ${roll.label}`} intro={`It started at ${roll.initialMetres} m.`} submitLabel="Save count" onClose={close}
+      fields={[
+        { name: 'metres', label: 'Metres left', type: 'number', required: true, min: 0, max: roll.initialMetres, step: 0.01, value: String(roll.remainingMetres) },
+        { name: 'note', label: 'Note (optional)', type: 'text' },
+      ]}
+      onSubmit={async (v) => { await api.countMaterialRoll(roll.id, { remainingMetres: Number(v.metres), note: v.note.trim() || undefined }); await load(); }} />);
   }
 
-  async function adjust(material: MaterialItem) {
-    const raw = prompt(`New stock quantity for ${material.name} (${material.unit})`, String(material.stockQuantity));
-    if (raw === null) return;
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value < 0) { setError('Enter a quantity of zero or more'); return; }
-    const reason = prompt('Reason for adjustment', 'Physical count');
-    if (!reason) return;
-    try { await setMaterialStock(material, value, reason); await load(); }
-    catch (e) { setError(errText(e)); }
+  function adjust(material: MaterialItem) {
+    setDialog(<FormDialog title={`Adjust stock of ${material.name}`} submitLabel="Save adjustment" onClose={close}
+      fields={[
+        { name: 'quantity', label: `New stock quantity (${material.unit})`, type: 'number', required: true, min: 0, step: 0.01, value: String(material.stockQuantity) },
+        { name: 'reason', label: 'Reason for adjustment', type: 'text', required: true, value: 'Physical count' },
+        { name: 'paid', label: 'Total paid for the extra stock (GH₵)', type: 'number', required: true, min: 0.01, step: 0.01, message: 'Enter the price paid for the extra stock', hint: 'Needed because this adds stock. It is recorded as an expense.', show: (v) => Number(v.quantity) > material.stockQuantity },
+      ]}
+      onSubmit={async (v) => {
+        const quantity = Number(v.quantity);
+        await setMaterialStock(material, quantity, v.reason.trim(), quantity > material.stockQuantity ? Math.round(Number(v.paid) * 100) : undefined);
+        await load();
+      }} />);
   }
 
-  async function recordCount(material: MaterialItem) {
-    const raw = prompt(`Measured quantity for ${material.name} (${material.unit})`, String(material.stockQuantity));
-    if (raw === null) return;
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value < 0) { setError('Enter a quantity of zero or more'); return; }
-    const note = prompt('Note (optional)', '') || undefined;
-    try { await recordVersionedCount(material, value, note); await load(); }
-    catch (e) { setError(errText(e)); }
+  function recordCount(material: MaterialItem) {
+    setDialog(<FormDialog title={`Physical count of ${material.name}`} submitLabel="Record count" onClose={close}
+      fields={[
+        { name: 'quantity', label: `Measured quantity (${material.unit})`, type: 'number', required: true, min: 0, step: 0.01, value: String(material.stockQuantity) },
+        { name: 'note', label: 'Note (optional)', type: 'text' },
+      ]}
+      onSubmit={async (v) => { await recordVersionedCount(material, Number(v.quantity), v.note.trim() || undefined); await load(); }} />);
   }
 
   if (loading) return <p className="muted" role="status">Loading materials…</p>;
 
   const counts = { all: materials.length, low: materials.filter((m) => m.lowStock).length, roll: materials.filter((m) => m.kind === 'roll').length, count: materials.filter((m) => m.kind === 'count').length };
-  const shown = materials.filter((m) => filter === 'all' || (filter === 'low' ? m.lowStock : m.kind === filter));
-  const selected = materials.find((m) => m.id === selectedId) || shown[0] || null;
+  const needle = query.trim().toLowerCase();
+  const shown = materials.filter((m) => (filter === 'all' || (filter === 'low' ? m.lowStock : m.kind === filter)) && (!needle || m.name.toLowerCase().includes(needle)));
+  const PAGE_SIZE = 10;
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const safePage = Math.min(page, pages - 1);
+  const rows = shown.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const detail = materials.find((m) => m.id === detailId) || null;
   const capacity = (m: MaterialItem) => Math.max(m.stockQuantity, m.lowStockThreshold * 4, 1);
   const updated = (v: string) => new Intl.DateTimeFormat('en-GH', { day: 'numeric', month: 'short' }).format(new Date(v));
 
@@ -277,17 +295,18 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
       {error && <div className="alert" role="alert">{error}</div>}
       <div className="toolbar">
         <div className="pills">
-          <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>All · {counts.all}</button>
-          <button className={(filter === 'low' ? 'active ' : '') + 'tone-bad'} onClick={() => setFilter('low')}>Low stock · {counts.low}</button>
-          <button className={filter === 'roll' ? 'active' : ''} onClick={() => setFilter('roll')}>Roll · {counts.roll}</button>
-          <button className={filter === 'count' ? 'active' : ''} onClick={() => setFilter('count')}>Count · {counts.count}</button>
+          <button className={tab === 'stock' ? 'active' : ''} onClick={() => setTab('stock')}>Stock</button>
+          <button className={tab === 'usage' ? 'active' : ''} onClick={() => setTab('usage')}>Use and earnings</button>
+          <button className={tab === 'purchases' ? 'active' : ''} onClick={() => setTab('purchases')}>Restock</button>
         </div>
-        <button className="button primary" onClick={() => setAdding(!adding)}><Plus />{adding ? 'Close' : 'Add material'}</button>
+        <button className="button primary" onClick={() => setAdding(true)}><Plus />Add material</button>
       </div>
       {adding && (
-        <form className="staff-add" onSubmit={addMaterial}>
-          <h3>Add a material</h3>
-          <div className="staff-add-grid">
+        createPortal(<div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setAdding(false)}>
+          <div className="product-modal material-add-modal">
+            <header><div><h2>Add a material</h2></div><button type="button" onClick={() => setAdding(false)} aria-label="Close"><X /></button></header>
+        <form className="material-add-form" onSubmit={addMaterial}>
+                    <div className="staff-add-grid">
             <label>Kind<select value={form.kind} onChange={(e) => setForm({ ...emptyForm, kind: e.target.value as 'roll' | 'count' })}><option value="count">Count</option><option value="roll">Roll</option></select></label>
             {form.kind === 'count' ? <>
               <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
@@ -302,47 +321,43 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
               <label>Length of each roll (m)<input required type="number" min="1" max="1000" step="0.5" value={form.rollLength} onChange={(e) => setForm({ ...form, rollLength: e.target.value })} /></label>
               <label>Low stock at (m)<input required type="number" min="0" step="0.5" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} /></label>
             </>}
+            <label>Total paid for this stock (GH₵)<input required={form.kind === 'roll' || Number(form.stockQuantity) > 0} type="number" min="0.01" step="0.01" data-msg="Enter the price paid for the starting stock" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} /></label>
+            <label>Supplier<input maxLength={120} value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })} /></label>
             <label>Accounted-for tolerance, %<input type="number" min="0" max="100" step="0.01" placeholder="90" value={form.tolerancePercent} onChange={(e) => setForm({ ...form, tolerancePercent: e.target.value })} /></label>
           </div>
           <button className="button primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save material'}</button>
         </form>
-      )}
-      {materials.length ? (
-        <div className="materials-layout">
-          <div className="grid-table materials-grid">
-            <div className="grid-row grid-head"><span>Material</span><span>Width</span><span>Stock</span><span>Updated</span></div>
-            {shown.map((m) => (
-              <div key={m.id} className={'grid-row clickable' + (selected?.id === m.id ? ' selected' : '')} onClick={() => setSelectedId(m.id)}>
-                <strong className="cell-strong">{m.name}</strong>
-                <span className="roll-width-cell">{m.rollWidthInches ? <><span className="roll-thumb"><RollVisual id={m.id.replace(/\W/g, '')} code={m.serviceCode} name={m.name} widthInches={m.rollWidthInches} remaining={m.rolls.length ? Math.max(...m.rolls.map((r) => r.remainingMetres)) : 0} initial={50} label={m.name} mini /></span><b>{m.rollWidthInches} in</b></> : 'Not a roll'}</span>
-                <div className="stock-cell"><div className="stock-bar"><i style={{ width: `${Math.min(m.stockQuantity / capacity(m), 1) * 100}%`, background: m.lowStock ? '#B42318' : '#14703F' }} /></div><span className={m.lowStock ? 'bad-text' : ''}>{m.stockQuantity} {m.unit}{m.lowStock ? ', low' : ''}</span></div>
-                <span className="muted">{updated(m.updatedAt)}</span>
-              </div>
-            ))}
           </div>
-          {selected && <aside className="side-panel material-panel">
-            <span className="muted">Selected material</span>
-            <strong className="panel-title">{selected.name}</strong>
-            <div className="kvs">
-              <div className="kv"><span>Kind</span><span>{selected.kind === 'roll' ? 'Roll' : 'Count'}</span></div>
-              {selected.rollWidthInches && <div className="kv"><span>Roll width</span><span>{selected.rollWidthInches} in</span></div>}
-              {selected.kind === 'roll' && <div className="kv"><span>Rolls in use</span><span>{selected.rolls.length}{selected.usedUpRolls ? ` · ${selected.usedUpRolls} used up` : ''}</span></div>}
-              <div className="kv"><span>In stock</span><span className={selected.lowStock ? 'bad-text' : ''}>{selected.stockQuantity} {selected.unit}</span></div>
-              <div className="kv"><span>Low stock at</span><span>{selected.lowStockThreshold} {selected.unit}</span></div>
-              {selected.serviceCode && <div className="kv"><span>Print service</span><span>{rules.find((r) => r.code === selected.serviceCode)?.name || selected.serviceCode}</span></div>}
-              <div className="kv"><span>Updated</span><span>{when(selected.updatedAt)}</span></div>
-            </div>
-            {selected.kind === 'count' ? <>
-              <button className="button primary" onClick={() => recordCount(selected)}>Record physical count</button>
-              <button className="button ghost" onClick={() => adjust(selected)}>Adjust stock</button>
-            </> : <p className="muted">Count and restock roll by roll below.</p>}
-          </aside>}
-          {selected?.kind === 'roll' && <RollShelf material={selected} onReceive={receiveRolls} onCount={countRoll} rule={rules.find((r) => r.code === selected.serviceCode)} />}
-        </div>
-      ) : (
-        <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to track stock against production jobs." />
+        </div>, document.body)
       )}
-      {<PurchaseLog materials={materials} tick={purchaseTick} />}
+      {tab === 'stock' && (materials.length ? <>
+        <div className="material-filters">
+          <input type="search" aria-label="Search materials" placeholder="Search materials" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
+          <div className="pills">
+          <button className={filter === 'all' ? 'active' : ''} onClick={() => { setFilter('all'); setPage(0); }}>All · {counts.all}</button>
+          <button className={(filter === 'low' ? 'active ' : '') + 'tone-bad'} onClick={() => { setFilter('low'); setPage(0); }}>Low stock · {counts.low}</button>
+          <button className={filter === 'roll' ? 'active' : ''} onClick={() => { setFilter('roll'); setPage(0); }}>Roll · {counts.roll}</button>
+          <button className={filter === 'count' ? 'active' : ''} onClick={() => { setFilter('count'); setPage(0); }}>Count · {counts.count}</button>
+          </div>
+        </div>
+        <div className="grid-table materials-grid">
+          <div className="grid-row grid-head"><span>Material</span><span>Roll</span><span>Rolls</span><span>Stock</span><span>Status</span></div>
+          {rows.map((m) => (
+            <div key={m.id} className="grid-row clickable" onClick={() => setDetailId(m.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setDetailId(m.id)}>
+              <strong className="cell-strong">{m.name}</strong>
+              <span className="roll-width-cell">{m.rollWidthInches ? <><span className="roll-thumb"><RollVisual id={m.id.replace(/\W/g, '')} code={m.serviceCode} name={m.name} widthInches={m.rollWidthInches} remaining={m.rolls.length ? Math.max(...m.rolls.map((r) => r.remainingMetres)) : 0} initial={50} label={m.name} mini /></span><b>{m.rollWidthInches} in</b></> : 'Not a roll'}</span>
+              <span>{m.kind === 'roll' ? m.rolls.length : '-'}</span>
+              <div className="stock-cell"><div className="stock-bar"><i style={{ width: `${Math.min(m.stockQuantity / capacity(m), 1) * 100}%`, background: m.lowStock ? '#B42318' : '#14703F' }} /></div><span>{m.stockQuantity} {m.unit}</span></div>
+              <span className={'status ' + (m.lowStock ? 'bad' : 'good')}>{m.lowStock ? 'Low' : 'OK'}</span>
+            </div>
+          ))}
+        </div>
+        <Pager page={safePage} pages={pages} total={shown.length} size={PAGE_SIZE} onPage={setPage} />
+      </> : <Empty icon={<ShieldAlert />} title="No materials yet" copy="Add the shop's consumables to track stock against production jobs." />)}
+      {tab === 'usage' && <UsageReport />}
+      {tab === 'purchases' && <PurchaseLog materials={materials} tick={purchaseTick} />}
+      {detail && <MaterialModal material={detail} rule={rules.find((r) => r.code === detail.serviceCode)} onClose={() => setDetailId('')} onReceive={receiveRolls} onCount={countRoll} onAdjust={adjust} onRecordCount={recordCount} onDialog={setDialog} />}
+      {dialog}
     </div>
   );
 }
@@ -367,20 +382,20 @@ function PurchaseLog({ materials, tick }: { materials: MaterialItem[]; tick: num
   const picked = materials.find((m) => m.id === form.materialId);
   return (
     <section className="surface purchase-log" style={{ border: '1px solid var(--line, #E1E4EA)', borderRadius: 12, padding: 16, marginTop: 16 }}>
-      <div className="section-title"><div><h2>Material purchases</h2><p>What each purchase cost and when it was bought.</p></div></div>
+      <div className="section-title"><div><h2>Restock counted materials</h2><p>What each purchase cost and when it was bought.</p></div></div>
       {error && <div className="alert" role="alert">{error}</div>}
       <form className="staff-add-grid" onSubmit={save}>
-        <label>Material<select required value={form.materialId} onChange={(e) => setForm({ ...form, materialId: e.target.value })}><option value="">Choose</option>{materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+        <label>Material<select required value={form.materialId} onChange={(e) => setForm({ ...form, materialId: e.target.value })}><option value="">Choose</option>{materials.filter((m) => m.kind === 'count').map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
         <label>Quantity bought{picked ? ` (${picked.unit})` : ''}<input required type="number" min="0.01" step="0.01" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
         <label>Total paid (GH₵)<input required type="number" min="0.01" step="0.01" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} /></label>
         <label>Bought on<input required type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
         <label>Supplier<input value={form.supplier} maxLength={120} onChange={(e) => setForm({ ...form, supplier: e.target.value })} /></label>
         <button className="button primary" type="submit"><Plus />Record purchase</button>
       </form>
-      <p className="muted">Recording a purchase only logs the cost. To add stock, receive rolls or adjust stock. Receiving rolls with "Total paid" filled in logs the purchase for you.</p>
+      <p className="muted">A purchase adds the stock and is recorded as an expense. Roll materials are restocked from their roll shelf, with the price paid.</p>
       {months.length > 0 && <div className="kvs">{months.map(([month, total]) => <div className="kv" key={month}><span>{month}</span><span>{money(total)}</span></div>)}</div>}
       {data?.purchases.length ? (
-        <div className="grid-table">
+        <div className="grid-table purchase-grid">
           <div className="grid-row grid-head"><span>Bought</span><span>Material</span><span>Quantity</span><span>Paid</span><span>Supplier</span></div>
           {data.purchases.slice(0, 50).map((p) => <div className="grid-row" key={p.id}><span>{p.purchasedOn}</span><span>{p.materialName}</span><span>{p.quantity} {p.unit}</span><span>{money(p.costPesewas)}</span><span className="muted">{p.supplier || '-'}</span></div>)}
         </div>
@@ -389,31 +404,107 @@ function PurchaseLog({ materials, tick }: { materials: MaterialItem[]; tick: num
   );
 }
 
-function RollShelf({ material, onReceive, onCount, rule }: { material: MaterialItem; onReceive: (m: MaterialItem, count: number, lengthMetres: number, paid?: { costPesewas: number; purchasedOn: string; supplier: string }) => Promise<void>; onCount: (r: RollRecord) => void; rule?: PricingRule }) {
-  const defaultLength = rule?.rollLengthMetres || 50;
-  const [count, setCount] = useState('1');
-  const [length, setLength] = useState(String(defaultLength));
-  useEffect(() => { setLength(String(defaultLength)); }, [material.id, defaultLength]);
-  const [paid, setPaid] = useState('');
-  const [boughtOn, setBoughtOn] = useState(new Date().toISOString().slice(0, 10));
-  const [supplier, setSupplier] = useState('');
-  const valid = Number(count) >= 1 && Number(length) >= 1;
+function Pager({ page, pages, total, size, onPage }: { page: number; pages: number; total: number; size: number; onPage: (p: number) => void }) {
+  if (total <= size) return <p className="muted pager-note">{total} {total === 1 ? 'item' : 'items'}</p>;
+  const from = page * size + 1;
+  const to = Math.min(total, (page + 1) * size);
   return (
-    <section className="roll-shelf surface">
-      <div className="section-title">
-        <div><h2>Rolls of {material.name}</h2><p>{material.rolls.length ? `${material.rolls.length} in use · ${material.stockQuantity} m in total` : 'No rolls in stock'}{material.usedUpRolls ? ` · ${material.usedUpRolls} used up` : ''}</p></div>
-        <form className="roll-receive" onSubmit={(e) => { e.preventDefault(); if (valid) onReceive(material, Number(count), Number(length), Number(paid) > 0 ? { costPesewas: Math.round(Number(paid) * 100), purchasedOn: boughtOn, supplier } : undefined); }}>
-          <label>Rolls<input type="number" min="1" max="200" step="1" value={count} onChange={(e) => setCount(e.target.value)} /></label>
-          <label>Metres each<input type="number" min="1" max="1000" step="0.5" value={length} onChange={(e) => setLength(e.target.value)} /></label>
-          <label>Total paid (GH₵)<input type="number" min="0" step="0.01" placeholder="optional" value={paid} onChange={(e) => setPaid(e.target.value)} /></label>
-          <label>Bought on<input type="date" value={boughtOn} onChange={(e) => setBoughtOn(e.target.value)} /></label>
-          <label>Supplier<input value={supplier} maxLength={120} onChange={(e) => setSupplier(e.target.value)} /></label>
-          <button className="button primary" type="submit" disabled={!valid}><Plus />Receive rolls</button>
-        </form>
+    <div className="pager">
+      <span className="muted">{from}-{to} of {total}</span>
+      <div>
+        <button className="button ghost" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
+        <span>Page {page + 1} of {pages}</span>
+        <button className="button ghost" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>Next</button>
       </div>
-      {material.rolls.length ? (
+    </div>
+  );
+}
+
+type Receive = (m: MaterialItem, count: number, lengthMetres: number, paid?: { costPesewas: number; purchasedOn: string; supplier: string }) => Promise<void>;
+
+/** A material's details, rolls and actions in one full-screen dialog. The page behind it does not scroll. */
+function MaterialModal({ material, rule, onClose, onReceive, onCount, onAdjust, onRecordCount, onDialog }: {
+  material: MaterialItem; rule?: PricingRule; onClose: () => void; onReceive: Receive;
+  onCount: (r: RollRecord) => void; onAdjust: (m: MaterialItem) => void; onRecordCount: (m: MaterialItem) => void; onDialog: (node: React.ReactNode) => void;
+}) {
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', key);
+    return () => { document.body.style.overflow = previous; window.removeEventListener('keydown', key); };
+  }, [onClose]);
+  const fullest = material.rolls.length ? material.rolls.reduce((a, b) => (b.remainingMetres > a.remainingMetres ? b : a)) : null;
+  const pct = Math.round(Math.min(material.stockQuantity / Math.max(material.stockQuantity, material.lowStockThreshold * 4, 1), 1) * 100);
+  return createPortal(
+    <div className="material-full" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="material-full-panel" role="dialog" aria-label={material.name}>
+        <header>
+          <div><span className="muted">{material.kind === 'roll' ? 'Roll material' : 'Counted material'}</span><h2>{material.name}</h2></div>
+          <button type="button" onClick={onClose} aria-label="Close"><X /></button>
+        </header>
+        <div className="material-full-body">
+          <aside>
+            {material.kind === 'roll' && material.rollWidthInches && (
+              <div className="material-hero">
+                <RollVisual id={'hero' + material.id.replace(/\W/g, '')} code={material.serviceCode} name={material.name} widthInches={material.rollWidthInches} remaining={fullest?.remainingMetres ?? 0} initial={fullest?.initialMetres ?? 50} label={material.name} />
+                <span className="muted">{material.rollWidthInches} in wide{fullest ? `, fullest roll ${fullest.remainingMetres} m` : ', no rolls yet'}</span>
+              </div>
+            )}
+            <div className={'stat-big' + (material.lowStock ? ' low' : '')}>
+              <span>{material.kind === 'roll' ? 'Total left' : 'In stock'}</span>
+              <strong>{material.stockQuantity} {material.unit}</strong>
+              <div className="stock-bar"><i style={{ width: `${pct}%`, background: material.lowStock ? '#B42318' : '#14703F' }} /></div>
+              <small>{material.lowStock ? `Low. Alert level is ${material.lowStockThreshold} ${material.unit}` : `Alert level ${material.lowStockThreshold} ${material.unit}`}</small>
+            </div>
+            <div className="kvs">
+              {material.kind === 'roll' && <div className="kv"><span>Rolls in use</span><span>{material.rolls.length}{material.usedUpRolls ? ` · ${material.usedUpRolls} used up` : ''}</span></div>}
+              {material.serviceCode && <div className="kv"><span>Print service</span><span>{rule?.name || material.serviceCode}</span></div>}
+              <div className="kv"><span>Updated</span><span>{when(material.updatedAt)}</span></div>
+            </div>
+            {material.kind === 'count' && <div className="material-actions">
+              <button className="button primary" onClick={() => onRecordCount(material)}>Record physical count</button>
+              <button className="button ghost" onClick={() => onAdjust(material)}>Adjust stock</button>
+            </div>}
+          </aside>
+          <section>{material.kind === 'roll'
+            ? <RollPanel material={material} onReceive={onReceive} onCount={onCount} rule={rule} onDialog={onDialog} />
+            : <p className="muted">This material is counted by quantity. Restock it from the Restock tab, or record a count on the left.</p>}
+          </section>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function RollPanel({ material, onReceive, onCount, rule, onDialog }: { material: MaterialItem; onReceive: Receive; onCount: (r: RollRecord) => void; rule?: PricingRule; onDialog: (node: React.ReactNode) => void }) {
+  const [page, setPage] = useState(0);
+  const SIZE = 6;
+  const pages = Math.max(1, Math.ceil(material.rolls.length / SIZE));
+  const safePage = Math.min(page, pages - 1);
+  const shown = material.rolls.slice(safePage * SIZE, (safePage + 1) * SIZE);
+  const defaultLength = rule?.rollLengthMetres || 50;
+  const receive = () => onDialog(
+    <FormDialog title={`Receive rolls of ${material.name}`} submitLabel="Receive rolls" onClose={() => onDialog(null)}
+      fields={[
+        { name: 'count', label: 'Number of rolls', type: 'number', required: true, min: 1, max: 200, step: 1, value: '1' },
+        { name: 'length', label: 'Metres in each roll', type: 'number', required: true, min: 1, max: 1000, step: 0.5, value: String(defaultLength) },
+        { name: 'paid', label: 'Total paid (GH₵)', type: 'number', required: true, min: 0.01, step: 0.01, message: 'Enter the price paid for these rolls' },
+        { name: 'date', label: 'Bought on', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) },
+        { name: 'supplier', label: 'Supplier (optional)', type: 'text' },
+      ]}
+      onSubmit={async (v) => { await onReceive(material, Number(v.count), Number(v.length), { costPesewas: Math.round(Number(v.paid) * 100), purchasedOn: v.date, supplier: v.supplier.trim() }); }} />,
+  );
+  return (
+    <div className="roll-panel">
+      <div className="roll-panel-head">
+        <div><h3>Rolls</h3><p className="muted">{material.rolls.length ? `${material.rolls.length} in use · ${material.stockQuantity} m left in total` : 'No rolls in stock'}{material.usedUpRolls ? ` · ${material.usedUpRolls} used up` : ''}</p></div>
+        <button className="button primary" onClick={receive}><Plus />Receive rolls</button>
+      </div>
+      {material.rolls.length ? <>
         <div className="roll-cards">
-          {material.rolls.map((roll) => {
+          {shown.map((roll) => {
             const percent = Math.round((roll.remainingMetres / roll.initialMetres) * 100);
             const feet = rule?.rolls.find((r) => Math.abs(r.inches - roll.widthInches) < 0.5)?.feet;
             const tone = percent <= 10 ? ' low' : percent <= 30 ? ' warn' : '';
@@ -421,7 +512,7 @@ function RollShelf({ material, onReceive, onCount, rule }: { material: MaterialI
               <article key={roll.id} className={'roll-card' + tone}>
                 <div className="roll-stage"><RollVisual id={roll.id.replace(/\W/g, '')} code={material.serviceCode} name={material.name} widthInches={roll.widthInches} feet={feet} remaining={roll.remainingMetres} initial={roll.initialMetres} label={roll.label} /></div>
                 <div className="roll-meta">
-                  <strong>{roll.label}</strong>
+                  <strong>{roll.label} · {roll.widthInches} in</strong>
                   <span className="roll-left">{roll.remainingMetres} m <small>of {roll.initialMetres} m</small></span>
                   <div className="roll-bar"><i style={{ width: `${Math.max(percent, 2)}%` }} /></div>
                   <span className="muted">{percent >= 100 ? 'Full roll' : percent <= 10 ? `Nearly finished · ${percent}% left` : `${percent}% left`}</span>
@@ -431,8 +522,9 @@ function RollShelf({ material, onReceive, onCount, rule }: { material: MaterialI
             );
           })}
         </div>
-      ) : <p className="muted">Receive rolls to start tracking this width.</p>}
-    </section>
+        <Pager page={safePage} pages={pages} total={material.rolls.length} size={SIZE} onPage={setPage} />
+      </> : <p className="muted">Receive rolls to start tracking this width.</p>}
+    </div>
   );
 }
 

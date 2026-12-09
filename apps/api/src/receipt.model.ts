@@ -117,7 +117,7 @@ export function buildReceiptModel(input: {
     },
     payments: paidPayments.map((p) => ({
       date: new Date(p.paidAt ?? p.createdAt).toISOString(),
-      method: methodLabel(p.provider) + (p.feePesewas ? ` (plus ${(p.feePesewas / 100).toFixed(2)} charge)` : ''),
+      method: methodLabel(p.provider),
       reference: p.externalReference || (p.reference.startsWith('MANUAL-') ? '' : p.reference),
       amountPesewas: p.amountPesewas,
     })),

@@ -37,8 +37,33 @@ const STAGE_MACHINES: Record<DepartmentCode, Partial<Record<ProductionStage, rea
   },
 };
 
-export function allowedProductionStages(department: DepartmentCode, stage: ProductionStage): ProductionStage[] {
-  return [stage, ...(STAGE_MACHINES[department][stage] ?? [])];
+const STAGE_ORDER: readonly ProductionStage[] = ['intake', 'design', 'internal_review', 'client_review', 'convert', 'print', 'finishing', 'produce', 'in_progress', 'deliver'];
+
+// The stages one job will actually pass through, decided when it is released.
+export function buildStagePlan(department: DepartmentCode, spec: { needsDesign?: boolean; finishing?: Record<string, unknown> | null }): ProductionStage[] {
+  if (department === 'secretarial') return ['in_progress', 'deliver'];
+  const plan: ProductionStage[] = spec.needsDesign ? ['design', 'internal_review', 'client_review'] : [];
+  if (department === 'large_format') {
+    plan.push('convert', 'print');
+    if (Object.keys(spec.finishing ?? {}).some(key => key !== 'cuttingMethod')) plan.push('finishing');
+  } else plan.push('produce');
+  plan.push('deliver');
+  return plan;
+}
+
+export function allowedProductionStages(department: DepartmentCode, stage: ProductionStage, plan?: readonly ProductionStage[]): ProductionStage[] {
+  const targets = STAGE_MACHINES[department][stage] ?? [];
+  if (!plan?.length) return [stage, ...targets];
+  const keep = (s: ProductionStage) => s === 'blocked' || s === 'cancelled';
+  const rank = (s: ProductionStage) => STAGE_ORDER.indexOf(s);
+  const out: ProductionStage[] = [];
+  for (const next of targets) {
+    let resolved: ProductionStage | undefined = next;
+    if (stage === 'blocked' && !keep(next)) resolved = plan[0];
+    else if (!keep(next) && !plan.includes(next)) resolved = rank(next) > rank(stage) ? plan.find(p => rank(p) > rank(next)) : undefined;
+    if (resolved && resolved !== stage && !out.includes(resolved)) out.push(resolved);
+  }
+  return [stage, ...out];
 }
 
 // internal_review and client_review are approval gates: whoever resolves one
@@ -65,12 +90,14 @@ function resolverStage(stage: ProductionStage, next: ProductionStage): Productio
   return next;
 }
 
-export function permittedProductionStages(department: DepartmentCode, stage: ProductionStage, role: string): ProductionStage[] {
+export function permittedProductionStages(department: DepartmentCode, stage: ProductionStage, role: string, plan?: readonly ProductionStage[]): ProductionStage[] {
   if (!hasPermission(role, 'operations.read')) return [];
-  return allowedProductionStages(department, stage).filter(next => {
+  return allowedProductionStages(department, stage, plan).filter(next => {
     if (next === stage) return true;
     if (role === 'admin') return true;
-    if (next === 'cancelled' || next === 'blocked') return hasPermission(role, 'jobs.assign');
+    if (stage === 'blocked' && hasPermission(role, 'jobs.assign')) return true;
+    if (next === 'blocked') return hasPermission(role, 'jobs.block') || hasPermission(role, 'jobs.assign');
+    if (next === 'cancelled') return hasPermission(role, 'jobs.assign');
     const permission = STAGE_ENTRY_PERMISSION[resolverStage(stage, next)];
     return permission ? hasPermission(role, permission) : false;
   });
@@ -93,4 +120,11 @@ export function canLeaveProduceStage(technique: string, checklist: Record<string
   const required = CHECKLIST_TEMPLATE[technique];
   if (!required || required.length === 0) return false;
   return required.every(item => checklist?.[item] === true);
+}
+
+export function parsePlan(raw: string): ProductionStage[] | undefined {
+  try {
+    const plan = JSON.parse(raw || '[]');
+    return Array.isArray(plan) && plan.length ? plan : undefined;
+  } catch { return undefined; }
 }

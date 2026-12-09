@@ -20,6 +20,13 @@ const EXTENSIONS: Record<string, string> = {
  * local disk, which meant a redeploy silently took every customer's artwork
  * with it — object storage keeps the files independent of the process.
  */
+export function isStoredFileUrl(url: string): boolean {
+  const local = (process.env.API_PUBLIC_URL || 'http://localhost:3000') + '/uploads/';
+  const bucket = process.env.S3_BUCKET || 'vikipat-media';
+  const remote = (process.env.S3_PUBLIC_URL || (process.env.S3_ENDPOINT ? `${process.env.S3_ENDPOINT}/${bucket}` : '')).replace(/\/$/, '');
+  return url.startsWith(local) || Boolean(remote && url.startsWith(remote + '/'));
+}
+
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);

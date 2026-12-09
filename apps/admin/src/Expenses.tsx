@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, FileText, History, Paperclip, Pencil, Plus, Receipt, Upload, Wallet, X } from 'lucide-react';
+import { CalendarDays, FileText, History, Pencil, Plus, Receipt, Wallet, X } from 'lucide-react';
+import { FileDrop } from './FileDrop';
 import { api } from './api';
 import { Empty, money, when } from './main';
 
@@ -35,7 +36,7 @@ function rangeFor(period: Period, custom: { from: string; to: string }) {
 
 const emptyForm = (category: string) => ({ expenseDate: today(), category, amount: '', paidTo: '', method: 'cash', reference: '', description: '', receiptUrl: '', receiptName: '' });
 
-export default function Expenses({ notify }: { notify: (text: string) => void }) {
+export default function Expenses({ notify, limited = false }: { notify: (text: string) => void; limited?: boolean }) {
   const [meta, setMeta] = useState<Meta>({ categories: [], methods: [] });
   const [period, setPeriod] = useState<Period>('month');
   const [custom, setCustom] = useState({ from: today(), to: today() });
@@ -53,7 +54,6 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
   const [history, setHistory] = useState<{ expense: Expense; revisions: Revision[] } | null>(null);
   const [voiding, setVoiding] = useState<Expense | null>(null);
   const [voidReason, setVoidReason] = useState('');
-  const fileInput = useRef<HTMLInputElement>(null);
   const { from, to } = rangeFor(period, custom);
 
   useEffect(() => { api.expenseMeta<Meta>().then((m) => { setMeta(m); setForm((f) => emptyForm(m.categories[0] ?? f.category)); }).catch((e) => setError(errorText(e))); }, []);
@@ -62,7 +62,7 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
     if (!from || !to || from > to) return;
     setLoading(true);
     try {
-      const [list, sum] = await Promise.all([api.expenses<Expense[]>(from, to, category), api.expenseSummary<Summary>(from, to)]);
+      const [list, sum] = await Promise.all([api.expenses<Expense[]>(from, to, category), limited ? Promise.resolve(null) : api.expenseSummary<Summary>(from, to)]);
       setRows(list); setSummary(sum); setError('');
     } catch (e) { setError(errorText(e)); } finally { setLoading(false); }
   }
@@ -130,7 +130,7 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
         <button className="button primary" onClick={startAdd}><Plus />Add expense</button>
       </header>
 
-      {summary && (
+      {!limited && summary && (
         <section className="expense-summary" aria-label="Summary">
           <article className="surface expense-card">
             <span className="expense-card-label"><Wallet />Spent</span>
@@ -150,7 +150,7 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
         </section>
       )}
 
-      {summary && summary.byCategory.length > 0 && (
+      {!limited && summary && summary.byCategory.length > 0 && (
         <section className="surface expense-breakdown">
           <div className="expense-section-head"><h3>Where the money went</h3>{category && <button className="link-button" onClick={() => setCategory('')}>Show all categories</button>}</div>
           <ul>
@@ -169,7 +169,7 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
 
       <section className="surface expense-table-card">
         <div className="expense-section-head">
-          <h3>{category ? `${category} expenses` : 'All expenses'}</h3>
+          <h3>{category ? `${category} expenses` : limited ? 'Expenses you recorded' : 'All expenses'}</h3>
           <span className="muted">{shown.length} {shown.length === 1 ? 'entry' : 'entries'} · {money(shownTotal)}</span>
         </div>
         {loading ? <p className="muted expense-pad" role="status">Loading expenses…</p> : rows.length ? (
@@ -193,9 +193,9 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
                     <td className="expense-actions">
                       <span className="row-actions">
                         {isLink(e.receiptUrl) && <a href={e.receiptUrl} target="_blank" rel="noreferrer" aria-label="Open receipt" title="Open receipt"><FileText /></a>}
-                        {e.version > 1 && <button onClick={() => showHistory(e)} aria-label="Edit history" title="Edit history"><History /></button>}
-                        {e.status === 'recorded' && <button onClick={() => startEdit(e)} aria-label="Edit expense" title="Edit"><Pencil /></button>}
-                        {e.status === 'recorded' && <button className="danger" onClick={() => { setVoiding(e); setVoidReason(''); }} aria-label="Void expense" title="Void"><X /></button>}
+                        {!limited && e.version > 1 && <button onClick={() => showHistory(e)} aria-label="Edit history" title="Edit history"><History /></button>}
+                        {!limited && e.status === 'recorded' && <button onClick={() => startEdit(e)} aria-label="Edit expense" title="Edit"><Pencil /></button>}
+                        {!limited && e.status === 'recorded' && <button className="danger" onClick={() => { setVoiding(e); setVoidReason(''); }} aria-label="Void expense" title="Void"><X /></button>}
                       </span>
                     </td>
                   </tr>
@@ -229,22 +229,8 @@ export default function Expenses({ notify }: { notify: (text: string) => void })
               </div>
               <label><span>Reference<em> · optional</em></span><input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} placeholder="Receipt or transaction number" /></label>
 
-              <div className="receipt-field">
-                <span>Receipt<em> · optional</em></span>
-                <input ref={fileInput} type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => upload(e.target.files?.[0])} />
-                {form.receiptUrl ? (
-                  <div className="receipt-attached">
-                    <Paperclip />
-                    {isLink(form.receiptUrl) ? <a href={form.receiptUrl} target="_blank" rel="noreferrer">{form.receiptName}</a> : <span>{form.receiptName}</span>}
-                    <button type="button" onClick={() => fileInput.current?.click()}>Replace</button>
-                  </div>
-                ) : (
-                  <button type="button" className="receipt-drop" onClick={() => fileInput.current?.click()} disabled={uploading}>
-                    <Upload />{uploading ? 'Uploading…' : 'Attach a photo or PDF of the receipt'}
-                    <small>PNG, JPG, WEBP or PDF</small>
-                  </button>
-                )}
-              </div>
+              <FileDrop label="Receipt (optional)" hint="Photo or PDF of the receipt" accept=".pdf,.png,.jpg,.jpeg,.webp" maxMB={10} uploading={uploading} value={form.receiptUrl ? { url: form.receiptUrl, name: form.receiptName } : null}
+                onFile={(file) => upload(file)} onClear={() => setForm((f) => ({ ...f, receiptUrl: '', receiptName: '' }))} />
 
               {editing && <label>Why are you changing it?<input required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kept with the old values" /></label>}
             </div>

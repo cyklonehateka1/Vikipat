@@ -33,3 +33,9 @@
 www.{$STOREFRONT_DOMAIN} {
 	redir https://{$STOREFRONT_DOMAIN}{uri} permanent
 }
+
+# 4S Souvenirs Depot test sites, served by the foursdepot stack
+4s.tappamart.com, admin-4s.tappamart.com, api-4s.tappamart.com {
+	encode zstd gzip
+	reverse_proxy foursdepot-web:80
+}

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { CreateExpenseDto, UpdateExpenseDto, VoidExpenseDto } from './dto';
 import { ExpenseService } from './expense.service';
@@ -11,14 +11,16 @@ const range = (from?: string, to?: string) => {
 };
 
 @Controller('admin/expenses')
-@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AdminOnlyGuard)
+@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard)
 export class ExpenseController {
   constructor(private readonly expenses: ExpenseService) {}
-  @Get('meta') meta() { return this.expenses.meta(); }
-  @Get('summary') summary(@Query('from') from?: string, @Query('to') to?: string) { const r = range(from, to); return this.expenses.summary(r.from, r.to); }
-  @Get() list(@Query('from') from?: string, @Query('to') to?: string, @Query('category') category?: string) { const r = range(from, to); return this.expenses.list(r.from, r.to, category || undefined); }
-  @Post() create(@Req() req: Request, @Body() dto: CreateExpenseDto) { return this.expenses.create(dto, req.user!.email); }
-  @Patch(':id') update(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateExpenseDto) { return this.expenses.update(id, dto, req.user!.email); }
-  @Post(':id/void') void(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidExpenseDto) { return this.expenses.void(id, dto.reason, req.user!.email); }
-  @Get(':id/history') history(@Param('id', ParseUUIDPipe) id: string) { return this.expenses.history(id); }
+  private canRecord(req: Request) { return req.user!.role === 'admin' || req.user!.permissions.includes('expenses.record'); }
+  private need(req: Request) { if (!this.canRecord(req)) throw new ForbiddenException('Expense access required'); }
+  @Get('meta') meta(@Req() req: Request) { this.need(req); return this.expenses.meta(); }
+  @Get('summary') @UseGuards(AdminOnlyGuard) summary(@Query('from') from?: string, @Query('to') to?: string) { const r = range(from, to); return this.expenses.summary(r.from, r.to); }
+  @Get() list(@Req() req: Request, @Query('from') from?: string, @Query('to') to?: string, @Query('category') category?: string) { this.need(req); const r = range(from, to); return this.expenses.list(r.from, r.to, category || undefined, req.user!.role === 'admin' ? undefined : req.user!.email); }
+  @Post() create(@Req() req: Request, @Body() dto: CreateExpenseDto) { this.need(req); return this.expenses.create(dto, req.user!.email); }
+  @Patch(':id') @UseGuards(AdminOnlyGuard) update(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateExpenseDto) { return this.expenses.update(id, dto, req.user!.email); }
+  @Post(':id/void') @UseGuards(AdminOnlyGuard) void(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidExpenseDto) { return this.expenses.void(id, dto.reason, req.user!.email); }
+  @Get(':id/history') @UseGuards(AdminOnlyGuard) history(@Param('id', ParseUUIDPipe) id: string) { return this.expenses.history(id); }
 }

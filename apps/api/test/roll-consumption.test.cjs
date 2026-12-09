@@ -142,19 +142,11 @@ test('a job already carrying a consumption row is not drawn from again on a seco
   assert.equal(state.rolls[0].remainingMetres, 50);
 });
 
-test('entering convert draws the job from its roll', async () => {
+test('entering convert no longer draws from a roll: staff record what they used', async () => {
   const { service, state } = jobFixture({ lines: [line('l3', 42, 50)], rolls: [roll('r3', 'l3', 42, 50)] });
   await service.updateProductionJob('job', { stage: 'convert' }, admin);
-  assert.equal(state.consumption.length, 1);
-  assert.equal(state.rolls[0].remainingMetres, 46.95);
-  assert.equal(state.activity[0].note, '');
-});
-
-test('a roll exists for the service but none fits: the activity note says what to do instead of silently skipping', async () => {
-  const { service, state } = jobFixture({ lines: [line('l3', 42, 0.1)], rolls: [roll('r3', 'l3', 42, 0.1, 'Roll 1')] });
-  await service.updateProductionJob('job', { stage: 'convert' }, admin);
   assert.equal(state.consumption.length, 0);
-  assert.match(state.activity[0].note, /Log material use manually/);
+  assert.equal(state.rolls[0].remainingMetres, 50);
 });
 
 test('no roll material is configured for the service at all: no false flag is raised', async () => {
@@ -177,4 +169,14 @@ test('a job priced on its entered width still draws height x pieces from the rol
   const { manager } = fixture({ lines: [line('l1', 42, 62)], rolls: [roll('r1', 'l1', 42, 50)] });
   const { consumption } = await computeRollConsumption(manager, job({ specification: spec({ billing: 'entered', totalAreaSqFt: 30 }) }), 'operator@vikipat.com');
   assert.equal(consumption.quantity, 3.05);
+});
+
+test('a job cannot leave print until the materials used are recorded', async () => {
+  const { service, state } = jobFixture();
+  state.job.stage = 'print';
+  await assert.rejects(service.updateProductionJob('job', { stage: 'deliver' }, admin), /materials used/);
+  assert.equal(state.job.stage, 'print');
+  state.consumption.push({ jobId: 'job' });
+  await service.updateProductionJob('job', { stage: 'deliver' }, admin);
+  assert.equal(state.job.stage, 'deliver');
 });

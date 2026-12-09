@@ -35,9 +35,8 @@ export class ReceiptService {
     };
   }
 
-  // The full refund policy is long; the receipt carries a short note.
-  private async terms(): Promise<string> {
-    return 'Refunds are reviewed by the administrator. If something is wrong with your order, contact us with your order number.';
+    private async terms(): Promise<string> {
+    return 'Payments are non-refundable unless a problem is caused by us and cannot be fixed with a replacement.';
   }
 
   async modelForOrder(order: Order): Promise<ReceiptModel> {

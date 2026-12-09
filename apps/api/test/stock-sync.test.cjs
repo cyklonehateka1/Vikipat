@@ -6,7 +6,7 @@ const { validate } = require('class-validator');
 const { plainToInstance } = require('class-transformer');
 const { MaterialService } = require('../dist/material.service');
 const { AdjustStockDto, AdjustMaterialStockDto } = require('../dist/dto');
-const { MaterialItem, MaterialStockActivity, MaterialPhysicalCount, Product, StockActivity, ProductionJob, MaterialConsumption, SyncedCommand } = require('../dist/entities');
+const { MaterialItem, MaterialStockActivity, MaterialPhysicalCount, Product, StockActivity, ProductionJob, MaterialConsumption, SyncedCommand, MaterialPurchase, Expense } = require('../dist/entities');
 
 function fixture(material = {}) {
   const state = {
@@ -33,18 +33,20 @@ function fixture(material = {}) {
     [Product, { findOne: async () => null, save: async (p) => p }],
     [StockActivity, stockRepo],
     [SyncedCommand, syncedCommands],
+    [MaterialPurchase, { create: (d) => ({ ...d }), save: async (d) => ({ id: 'p1', ...d }) }],
+    [Expense, { create: (d) => ({ ...d }), save: async (d) => d }],
   ]);
   materialRepo.manager = {
     transaction: async (fn) => fn({ connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repos.get(entity) }),
   };
   const auth = { audit: async () => {} };
-  const service = new MaterialService(materialRepo, stockRepo, auth, { find: async () => [] }, { find: async () => [] }, { findOne: async () => null }, countRepo);
+  const service = new MaterialService(materialRepo, stockRepo, auth, { find: async () => [] }, { find: async () => [] }, { findOne: async () => null }, countRepo, null, repos.get(MaterialPurchase));
   return { service, state };
 }
 
 test('a delta adjustment of +5 on a stock of 10 results in 15', async () => {
   const { service, state } = fixture({ stockQuantity: 10 });
-  const result = await service.adjust('mat-1', { stockQuantity: 5, reason: 'Restock', delta: true }, 'admin@vikipat.com');
+  const result = await service.adjust('mat-1', { stockQuantity: 5, reason: 'Restock', delta: true, costPesewas: 1000 }, 'admin@vikipat.com');
   assert.equal(result.stockQuantity, 15);
   assert.equal(state.material.stockQuantity, 15);
   assert.equal(state.material.version, 2);
@@ -62,15 +64,15 @@ test('a delta adjustment that would take stock below zero is rejected', async ()
 
 test('two delta adjustments with different commandIds from different devices both apply, additively', async () => {
   const { service, state } = fixture({ stockQuantity: 10 });
-  await service.adjust('mat-1', { stockQuantity: 3, reason: 'Delta A', delta: true, commandId: 'cmd-a', deviceId: 'device-1' }, 'admin@vikipat.com');
-  await service.adjust('mat-1', { stockQuantity: 4, reason: 'Delta B', delta: true, commandId: 'cmd-b', deviceId: 'device-2' }, 'admin@vikipat.com');
+  await service.adjust('mat-1', { stockQuantity: 3, reason: 'Delta A', delta: true, costPesewas: 1000, commandId: 'cmd-a', deviceId: 'device-1' }, 'admin@vikipat.com');
+  await service.adjust('mat-1', { stockQuantity: 4, reason: 'Delta B', delta: true, costPesewas: 1000, commandId: 'cmd-b', deviceId: 'device-2' }, 'admin@vikipat.com');
   assert.equal(state.material.stockQuantity, 17);
   assert.equal(state.material.version, 3);
 });
 
 test('a repeated delta adjustment with the same commandId only applies once', async () => {
   const { service, state } = fixture({ stockQuantity: 10 });
-  const dto = { stockQuantity: 5, reason: 'Delta', delta: true, commandId: 'cmd-1', deviceId: 'device-1' };
+  const dto = { stockQuantity: 5, reason: 'Delta', delta: true, costPesewas: 1000, commandId: 'cmd-1', deviceId: 'device-1' };
   const first = await service.adjust('mat-1', dto, 'admin@vikipat.com');
   const second = await service.adjust('mat-1', dto, 'admin@vikipat.com');
   assert.deepEqual(first, second);
@@ -91,7 +93,7 @@ test('a physical count with a stale expectedVersion is rejected', async () => {
 
 test('an absolute (non-delta) adjustment still behaves exactly as before', async () => {
   const { service, state } = fixture({ stockQuantity: 10 });
-  const result = await service.adjust('mat-1', { stockQuantity: 25, reason: 'Recount' }, 'admin@vikipat.com');
+  const result = await service.adjust('mat-1', { stockQuantity: 25, reason: 'Recount', costPesewas: 1000 }, 'admin@vikipat.com');
   assert.equal(result.stockQuantity, 25);
   assert.equal(state.material.stockQuantity, 25);
   assert.equal(state.material.version, 2);
