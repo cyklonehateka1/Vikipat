@@ -10,7 +10,11 @@ const blank = { materialId: '', rollId: '', quantity: '', wasted: '', reason: ''
 const SHARED_STOCK: Record<string, string> = { 'cutting-sav': 'sav-sticker', 'cutting-tsav': 'transparent-sav' };
 const when = (iso: string) => new Date(iso).toLocaleString('en-GH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecord, onChange }: { jobId: string; serviceCode: string; jobTitle: string; materials: Material[]; canRecord: boolean; onChange: () => void }) {
+// Printed length of one DTF piece in inches; A4 and A3 go on the 30 cm film, A2 and A1 on the 60 cm.
+const DTF_LENGTH: Record<string, number> = { A4: 11.3, A3: 16, A2: 22.7, A1: 32.5 };
+export const dtfFilm = (size: string | undefined, quantity: number) => (size && DTF_LENGTH[size] && quantity > 0 ? Math.round(DTF_LENGTH[size] * 0.0254 * quantity * 100) / 100 : null);
+
+export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecord, onChange, dtfSize, quantity }: { jobId: string; serviceCode: string; jobTitle: string; materials: Material[]; canRecord: boolean; onChange: () => void; dtfSize?: string; quantity?: number }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -26,6 +30,13 @@ export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecor
   const choice = rollChoices.find((r) => r.id === form.rollId);
   const material = rolled ? choice?.material : materials.find((m) => m.id === form.materialId);
   const wasted = Number(form.wasted) || 0;
+  const filmMetres = serviceCode === 'dtf' ? dtfFilm(dtfSize, quantity || 0) : null;
+  const wideRoll = dtfSize === 'A2' || dtfSize === 'A1';
+  useEffect(() => {
+    if (filmMetres == null) return;
+    const suited = rollChoices.find((r) => (r.material.rollWidthInches || 0) > 15 === wideRoll);
+    setForm((f) => ({ ...f, quantity: f.quantity || String(filmMetres), rollId: f.rollId || suited?.id || '' }));
+  }, [jobId, filmMetres, rollChoices.length]);
 
   const save = async (bypassFit = false) => {
     if (!material || busy) return;
@@ -40,7 +51,7 @@ export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecor
   };
   return <div className="job-note-box job-materials">
     <h3>Materials used</h3>
-    {rolled && <p className="muted">Printed on {jobTitle}. Choose the roll you cut this job from.</p>}
+    {rolled && <p className="muted">Printed on {jobTitle}. Choose the roll you cut this job from.{filmMetres != null && ` This job needs about ${filmMetres} m of film.`}</p>}
     {lines.length ? <ul>{lines.map((l) => <li key={l.id}>{l.materialName}: {l.quantity} {l.unit} used{l.wastedQuantity > 0 ? `, ${l.wastedQuantity} ${l.unit} wasted (${WASTE_LABELS[l.wasteReason] || l.wasteReason}${l.wasteNote ? `: ${l.wasteNote}` : ''})` : ''}. Chosen by {l.recordedBy}, {when(l.createdAt)}{l.fitBypassed ? ` (warning ignored: roll ${l.fitWarning === 'too_small' ? 'too narrow' : 'wider than needed'})` : ''}</li>)}</ul> : <p className="muted">Nothing recorded yet. The job cannot leave production until the materials used are recorded.</p>}
     {error && <div className="alert" role="alert">{error}</div>}
     {fitIssue && <div className="alert" role="alert">{fitIssue} <button type="button" className="button ghost" disabled={busy} onClick={() => save(true)}>Use this roll anyway</button></div>}

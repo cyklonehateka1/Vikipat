@@ -6,6 +6,7 @@ import { dateOnly } from './finance';
 import { AddMaterialRollsDto, RecordMaterialPurchaseDto, AdjustMaterialStockDto, CountRollDto, CreateMaterialItemDto, LogMaterialConsumptionDto, UpdateMaterialItemDto } from './dto';
 import { rollFit, stockServiceCode } from './roll-fit';
 import { stockLineSeeds } from './material-stock-seed';
+import { DTF_ROLL_WIDTHS_METRES } from './dtf-film';
 import { Expense, OrderItem, ServicePriceRule, WASTE_REASONS, MaterialConsumption, MaterialPurchase, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
 import { AuthService } from './auth.service';
 import { canActOnJob } from '@vikipat/domain';
@@ -41,6 +42,10 @@ export class MaterialService implements OnApplicationBootstrap {
       if (existing.some((m) => m.serviceCode === seed.serviceCode && m.rollWidthMetres != null && Math.abs(m.rollWidthMetres - metres) < 0.0127)) continue;
       const line = await this.materials.save(this.materials.create({ name: seed.name, unit: 'm', kind: 'roll', serviceCode: seed.serviceCode, rollWidthMetres: metres, stockQuantity: 0, lowStockThreshold: 10, tolerancePercent: 90, lowStockNotifiedAt: new Date() }));
       existing.push(line);
+    }
+    for (const metres of DTF_ROLL_WIDTHS_METRES) {
+      if (existing.some((m) => m.serviceCode === 'dtf' && m.rollWidthMetres != null && Math.abs(m.rollWidthMetres - metres) < 0.0127)) continue;
+      existing.push(await this.materials.save(this.materials.create({ name: `DTF film ${metres * 100} cm`, unit: 'm', kind: 'roll', serviceCode: 'dtf', rollWidthMetres: metres, stockQuantity: 0, lowStockThreshold: 10, tolerancePercent: 90, lowStockNotifiedAt: new Date() })));
     }
   }
 
