@@ -37,11 +37,10 @@ test('an online customer is texted', async () => {
   assert.equal(saved[0].status, 'sent');
 });
 
-test('a walk-in customer is never texted', async () => {
-  const { notifications, order, sent, saved } = service({ source: 'walk_in' });
+test('a walk-in customer is texted', async () => {
+  const { notifications, order, sent } = service({ source: 'walk_in' });
   await notifications.queueSms(order, 'order_created', { text: 'Hello' });
-  assert.equal(sent.length, 0);
-  assert.equal(saved.length, 0);
+  assert.equal(sent.length, 1);
 });
 
 test('affiliate and salesperson customers are texted', async () => {

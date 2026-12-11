@@ -23,9 +23,9 @@ export class NotificationService {
     const record=await this.outbox.save(this.outbox.create({orderId:order.id,channel:'whatsapp',recipient:order.customerPhone,template,payload:JSON.stringify(payload)}));
     await this.deliver(record);
   }
-  /** A text message for an order. Walk-in customers are already at the counter, so they get none. */
+  /** A text message for an order, walk-in customers included. */
   async queueSms(order:Order,template:string,payload:Record<string,unknown>){
-    if(order.source==='walk_in'||!order.customerPhone||!this.sms.configured)return;
+    if(!order.customerPhone||!this.sms.configured)return;
     const config=(await this.settings.find({take:1}))[0];
     if(config&&!config.smsNotificationsEnabled)return;
     const record=await this.outbox.save(this.outbox.create({orderId:order.id,channel:'sms',recipient:order.customerPhone,template,payload:JSON.stringify(payload)}));
