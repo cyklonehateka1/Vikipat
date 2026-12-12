@@ -65,6 +65,7 @@ export const api={
   productionAssignees:<T>()=>request<T>('/admin/orders/production/assignees'),
   staff:<T>()=>request<T>('/admin/staff'),
   createStaff:<T>(data:unknown)=>request<T>('/admin/staff',{method:'POST',body:JSON.stringify(data)}),
+  resetStaffPassword:<T>(id:string,temporaryPassword:string)=>request<T>(`/admin/staff/${id}/password`,{method:'POST',body:JSON.stringify({temporaryPassword})}),
   updateStaff:<T>(id:string,data:unknown)=>request<T>(`/admin/staff/${id}`,{method:'PATCH',body:JSON.stringify(data)}),
   productionIntake:<T>()=>request<T>('/admin/orders/production/intake'),
   async login(email:string,password:string){const result=await request<{csrfToken:string;user:ApiUser}>('/auth/login',{method:'POST',body:JSON.stringify({email,password})});csrfToken=result.csrfToken;sessionStorage.setItem('admin-csrf',csrfToken);actor=result.user.email;return result.user},

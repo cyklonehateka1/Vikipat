@@ -32,6 +32,22 @@ export class StaffService {
     }
   }
 
+  async resetTemporaryPassword(id: string, temporaryPassword: string, actor: string) {
+    const passwordHash = await hash(temporaryPassword, 12);
+    return this.users.manager.transaction(async manager => {
+      const users = manager.getRepository(User);
+      const user = await lockedFindOne(manager, User, {id});
+      if (!user) throw new NotFoundException('Staff account not found');
+      if (user.role === 'admin') throw new BadRequestException('Administrator accounts cannot be changed in staff management');
+      if (!user.mustChangePassword) throw new BadRequestException('This person has already signed in and set their own password');
+      user.passwordHash = passwordHash;
+      user.tokenVersion += 1;
+      await users.save(user);
+      await manager.getRepository(AuditLog).save({actorEmail: actor, action: 'staff_temporary_password_reset', entity: 'user', entityId: id, details: JSON.stringify({email: user.email})});
+      return safeStaff(user);
+    });
+  }
+
   async update(id: string, dto: UpdateStaffDto, actorId: string, actor: string) {
     if (id === actorId) throw new BadRequestException('You cannot change your own access');
     const financeWindowDays = dto.role === 'secretary' ? dto.financeWindowDays ?? null : null;

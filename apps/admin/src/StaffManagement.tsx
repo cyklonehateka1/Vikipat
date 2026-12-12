@@ -44,12 +44,24 @@ function StaffEditor({person,roles,departments,onUpdate,onClose}:{person:Staff;r
     catch (error) { setError(message(error)); }
     finally { setBusy(false); }
   }
+  const [newPassword,setNewPassword] = useState('');
+  const [resetDone,setResetDone] = useState(false);
+  async function resetPassword() {
+    setBusy(true); setError(''); setResetDone(false);
+    try { onUpdate(await api.resetStaffPassword<Staff>(person.id,newPassword)); setNewPassword(''); setResetDone(true); }
+    catch (error) { setError(message(error)); }
+    finally { setBusy(false); }
+  }
   return <div className="staff-editor">
     <label>Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}>{roles.map(r=><option key={r} value={r}>{labels[r]||r}</option>)}</select></label>
     <label>Department<select value={departmentId} disabled={busy} onChange={e=>setDepartmentId(e.target.value)}>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
     <label>Coupling<select value={strict?'strict':'loose'} disabled={busy} onChange={e=>setStrict(e.target.value==='strict')}><option value="strict">Strict, own department only</option><option value="loose">Loose, can work across departments</option></select></label>
     {role==='secretary'&&<label>Finance window<select value={financeWindowDays ?? ''} disabled={busy} onChange={e=>setFinanceWindowDays(e.target.value?Number(e.target.value):null)}><option value="">None</option><option value={7}>7 days</option><option value={30}>30 days</option></select></label>}
     <label>Access<select value={active?'active':'inactive'} disabled={busy} onChange={e=>setActive(e.target.value==='active')}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+    {person.mustChangePassword&&<div className="staff-reset">
+      <label>New temporary password<PasswordInput autoComplete="new-password" minLength={12} maxLength={72} value={newPassword} disabled={busy} onChange={e=>{setNewPassword(e.target.value);setResetDone(false);}}/><small>{resetDone?'Password replaced. Share it directly; they must change it at first sign-in.':'Only available until they sign in for the first time. 12 to 72 characters.'}</small></label>
+      <button className="button ghost" disabled={busy||newPassword.length<12} onClick={resetPassword}>Set new password</button>
+    </div>}
     <div className="staff-editor-actions">
       {error&&<p role="alert" className="alert">{error}</p>}
       <span className="muted">Saving signs this person out of existing sessions.</span>

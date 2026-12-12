@@ -10,6 +10,9 @@ export class CreateStaffDto {
   @IsBoolean() strict!: boolean;
   @ValidateIf(o => o.financeWindowDays !== undefined && o.financeWindowDays !== null) @IsIn([7, 30]) financeWindowDays?: number;
 }
+export class ResetTemporaryPasswordDto {
+  @IsString() @Length(12,72) temporaryPassword!: string;
+}
 export class UpdateStaffDto {
   @IsIn(STAFF_ROLES) role!: StaffRole;
   @IsBoolean() isActive!: boolean;
