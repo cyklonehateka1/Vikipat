@@ -7,7 +7,7 @@ import { AddMaterialRollsDto, RecordMaterialPurchaseDto, AdjustMaterialStockDto,
 import { rollFit, stockServiceCode } from './roll-fit';
 import { stockLineSeeds } from './material-stock-seed';
 import { DTF_ROLL_WIDTHS_METRES } from './dtf-film';
-import { Expense, OrderItem, ServicePriceRule, WASTE_REASONS, MaterialConsumption, MaterialPurchase, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, StockActivity } from './entities';
+import { Expense, OrderItem, ServicePriceRule, WASTE_REASONS, MaterialConsumption, MaterialPurchase, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, ProductionJobActivity, StockActivity } from './entities';
 import { AuthService } from './auth.service';
 import { canActOnJob } from '@vikipat/domain';
 
@@ -141,6 +141,40 @@ export class MaterialService implements OnApplicationBootstrap {
     if (actor.role !== 'admin' && !canActOnJob(actor, job)) throw new ForbiddenException('This job belongs to another department');
     const rows = await this.consumption.find({ where: { jobId }, order: { createdAt: 'ASC' } });
     return actor.role === 'admin' ? rows : rows.map(({ costPesewas, unitCostPesewas, ...rest }) => rest);
+  }
+
+  /** Removes a line recorded by mistake and puts its quantity back on the roll and in stock. */
+  async removeConsumption(jobId: string, lineId: string, actor: { email: string; role: string; departmentId: string | null; strict: boolean }) {
+    return this.materials.manager.transaction(async (manager) => {
+      const job = await lockedFindOne(manager, ProductionJob, { id: jobId });
+      if (!job) throw new NotFoundException('Production job not found');
+      if (actor.role !== 'admin' && !canActOnJob(actor, job)) throw new ForbiddenException('This job belongs to another department');
+      if (job.stage === 'deliver' || job.stage === 'cancelled') throw new BadRequestException('Materials on a finished job can no longer be removed');
+      const lines = manager.getRepository(MaterialConsumption);
+      const line = await lines.findOne({ where: { id: lineId, jobId } });
+      if (!line) throw new NotFoundException('Recorded material not found');
+      const total = Math.round((line.quantity + line.wastedQuantity) * 100) / 100;
+      if (line.rollId) {
+        const roll = await lockedFindOne(manager, MaterialRoll, { id: line.rollId });
+        if (roll) {
+          roll.remainingMetres = Math.round((roll.remainingMetres + total) * 100) / 100;
+          roll.version += 1;
+          await manager.getRepository(MaterialRoll).save(roll);
+        }
+      }
+      const item = await lockedFindOne(manager, MaterialItem, { id: line.materialItemId });
+      if (item) {
+        const previous = item.stockQuantity;
+        item.stockQuantity = Math.round((item.stockQuantity + total) * 100) / 100;
+        await manager.getRepository(MaterialItem).save(item);
+        const stocks = manager.getRepository(MaterialStockActivity);
+        await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previous, newQuantity: item.stockQuantity, reason: `Removed from job ${job.jobNumber}`, actorEmail: actor.email }));
+      }
+      const activity = manager.getRepository(ProductionJobActivity);
+      await activity.save(activity.create({ jobId, orderId: job.orderId, jobNumber: job.jobNumber, type: 'system', note: `Removed recorded material: ${line.materialName}, ${line.quantity} ${line.unit}`, actor: actor.email }));
+      await lines.delete({ id: line.id });
+      return { removed: true };
+    });
   }
 
   /** What each material was used for, wasted and cost in a range, with the sales of the jobs it went into. */

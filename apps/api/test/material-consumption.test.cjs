@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 const { MaterialService } = require('../dist/material.service');
-const { MaterialItem, ProductionJob, MaterialStockActivity, MaterialConsumption, MaterialPurchase } = require('../dist/entities');
+const { MaterialItem, ProductionJob, MaterialStockActivity, MaterialConsumption, MaterialPurchase, ProductionJobActivity } = require('../dist/entities');
 
 const admin = { email: 'operator@vikipat.com', role: 'admin', departmentId: null, strict: true };
 
@@ -84,4 +84,26 @@ test('reading a job\'s materials follows the same department rule, and hides cos
   const rows = await service.forJob('job1', insider);
   assert.equal(rows[0].costPesewas, undefined);
   assert.equal((await service.forJob('job1', admin))[0].costPesewas, 500);
+});
+
+test('removing a recorded line puts the stock back and logs it on the job', async () => {
+  const { service, state } = fixture({ materialStock: 38 });
+  state.job.orderId = 'o1'; state.job.stage = 'print';
+  const line = { id: 'c1', jobId: 'job1', materialItemId: 'm1', materialName: 'Flexy banner roll', quantity: 10, wastedQuantity: 2, unit: 'sq ft', rollId: null };
+  const log = [];
+  const manager = {
+    connection: { options: { type: 'sqlite' } },
+    getRepository: (entity) => entity === MaterialConsumption ? { findOne: async () => line, delete: async (w) => log.push(['delete', w.id]) }
+      : entity === ProductionJobActivity ? { create: (d) => d, save: async (d) => log.push(['activity', d.note]) }
+      : entity === MaterialItem ? { findOne: async () => state.material, save: async (m) => { state.material = { ...state.material, ...m }; } }
+      : entity === ProductionJob ? { findOne: async () => state.job }
+      : { create: (d) => d, save: async (d) => state.stockActivity.push(d) },
+  };
+  const service2 = new MaterialService({ manager: { transaction: async (fn) => fn(manager) } }, null, null);
+  await service2.removeConsumption('job1', 'c1', admin);
+  assert.equal(state.material.stockQuantity, 50);
+  assert.deepEqual(log[1], ['delete', 'c1']);
+  assert.match(log[0][1], /Removed recorded material/);
+  state.job.stage = 'deliver';
+  await assert.rejects(service2.removeConsumption('job1', 'c1', admin), /finished job/);
 });

@@ -14,12 +14,13 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-GH', { day: 'nume
 const DTF_LENGTH: Record<string, number> = { A4: 11.3, A3: 16, A2: 22.7, A1: 32.5 };
 export const dtfFilm = (size: string | undefined, quantity: number) => (size && DTF_LENGTH[size] && quantity > 0 ? Math.round(DTF_LENGTH[size] * 0.0254 * quantity * 100) / 100 : null);
 
-export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecord, onChange, dtfSize, quantity }: { jobId: string; serviceCode: string; jobTitle: string; materials: Material[]; canRecord: boolean; onChange: () => void; dtfSize?: string; quantity?: number }) {
+export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecord, onChange, dtfSize, quantity, locked }: { jobId: string; serviceCode: string; jobTitle: string; materials: Material[]; canRecord: boolean; onChange: () => void; dtfSize?: string; quantity?: number; locked?: boolean }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fitIssue, setFitIssue] = useState('');
+  const [removing, setRemoving] = useState('');
   const load = () => api.jobConsumption<Line[]>(jobId).then(setLines).catch(() => setLines([]));
   useEffect(() => { setForm(blank); setError(''); setFitIssue(''); load(); }, [jobId]);
 
@@ -38,6 +39,11 @@ export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecor
     setForm((f) => ({ ...f, quantity: f.quantity || String(filmMetres), rollId: f.rollId || suited?.id || '' }));
   }, [jobId, filmMetres, rollChoices.length]);
 
+  const remove = async (id: string) => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await api.removeJobConsumption(jobId, id); setRemoving(''); await load(); onChange(); } catch (err) { setError(err instanceof Error ? err.message : 'Could not remove'); } finally { setBusy(false); }
+  };
   const save = async (bypassFit = false) => {
     if (!material || busy) return;
     setBusy(true); setError('');
@@ -52,7 +58,9 @@ export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecor
   return <div className="job-note-box job-materials">
     <h3>Materials used</h3>
     {rolled && <p className="muted">Printed on {jobTitle}. Choose the roll you cut this job from.{filmMetres != null && ` This job needs about ${filmMetres} m of film.`}</p>}
-    {lines.length ? <ul>{lines.map((l) => <li key={l.id}>{l.materialName}: {l.quantity} {l.unit} used{l.wastedQuantity > 0 ? `, ${l.wastedQuantity} ${l.unit} wasted (${WASTE_LABELS[l.wasteReason] || l.wasteReason}${l.wasteNote ? `: ${l.wasteNote}` : ''})` : ''}. Chosen by {l.recordedBy}, {when(l.createdAt)}{l.fitBypassed ? ` (warning ignored: roll ${l.fitWarning === 'too_small' ? 'too narrow' : 'wider than needed'})` : ''}</li>)}</ul> : <p className="muted">Nothing recorded yet. The job cannot leave production until the materials used are recorded.</p>}
+    {lines.length ? <ul>{lines.map((l) => <li key={l.id}>{l.materialName}: {l.quantity} {l.unit} used{l.wastedQuantity > 0 ? `, ${l.wastedQuantity} ${l.unit} wasted (${WASTE_LABELS[l.wasteReason] || l.wasteReason}${l.wasteNote ? `: ${l.wasteNote}` : ''})` : ''}. Chosen by {l.recordedBy}, {when(l.createdAt)}{l.fitBypassed ? ` (warning ignored: roll ${l.fitWarning === 'too_small' ? 'too narrow' : 'wider than needed'})` : ''}{!locked && (removing === l.id
+      ? <> <button type="button" className="button ghost" disabled={busy} onClick={() => remove(l.id)}>Remove for good</button> <button type="button" className="button ghost" onClick={() => setRemoving('')}>Keep</button></>
+      : <> <button type="button" className="button ghost" onClick={() => setRemoving(l.id)}>Remove</button></>)}</li>)}</ul> : <p className="muted">Nothing recorded yet. The job cannot leave production until the materials used are recorded.</p>}
     {error && <div className="alert" role="alert">{error}</div>}
     {fitIssue && <div className="alert" role="alert">{fitIssue} <button type="button" className="button ghost" disabled={busy} onClick={() => save(true)}>Use this roll anyway</button></div>}
     {canRecord && <form onSubmit={(e) => { e.preventDefault(); save(false); }}>
