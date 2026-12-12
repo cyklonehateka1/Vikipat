@@ -61,7 +61,7 @@ export class OrderService implements OnApplicationBootstrap {
       },{
         width:dto.width,height:dto.height,unit:dto.unit,quantity:dto.quantity,priceBook:context.priceBook,needsDesign:Boolean(dto.needsDesign),
         confirmedDesignFeePesewas:context.allowConfirmedDesignFee?dto.designFeePesewas:undefined,
-        finishing:dto.finishing,
+        finishing:dto.finishing,rollFeet:dto.rollFeet,
       });
     }catch(error){if(error instanceof RangeError)throw new BadRequestException(error.message);throw error}
     return {...quote,name:quote.serviceName,areaSqFt:quote.areaPerPieceSqFt,ratePesewas:quote.ratePesewasPerSqFt,roundingPolicy:quote.roundingMode,designMessage:quote.requiresReview?'Design starts from GH₵100. Final fee is confirmed after review.':null};
@@ -146,7 +146,7 @@ export class OrderService implements OnApplicationBootstrap {
           lines.push({kind:line.type,productId:'',serviceCode:line.type,name:line.name!,quantity:line.quantity,unitPricePesewas:line.unitPricePesewas||0,totalPesewas:total,specification:JSON.stringify({description:line.description||'',artworkUrl:line.artworkUrl||'',artworkName:line.artworkName||'',manualQuote:true})});
         }else{
           if(line.needsDesign&&(line.artworkUrl||dto.artworkUrl))throw new BadRequestException('Choose one: we design it, or the customer brings their own artwork');
-          const quote=await this.estimate({serviceCode:line.serviceCode!,width:line.width!,height:line.height!,unit:line.unit!,quantity:line.quantity,needsDesign:line.needsDesign,estimateId:line.estimateId,fingerprint:line.fingerprint,designFeePesewas:line.designFeePesewas,finishing:line.finishing},{priceBook,allowConfirmedDesignFee});
+          const quote=await this.estimate({serviceCode:line.serviceCode!,width:line.width!,height:line.height!,unit:line.unit!,quantity:line.quantity,needsDesign:line.needsDesign,estimateId:line.estimateId,fingerprint:line.fingerprint,designFeePesewas:line.designFeePesewas,finishing:line.finishing,rollFeet:line.rollFeet},{priceBook,allowConfirmedDesignFee});
           await this.assertEstimateMatches(line,quote);
           if(quote.requiresReview)requiresReview=true;
           subtotalPesewas+=quote.basePesewas+quote.finishingPesewas; designFeePesewas+=quote.designFeePesewas;

@@ -176,6 +176,31 @@ test('every unit is charged on its real area', () => {
   }
 });
 
+test('a 9 ft flexy job is cut from the 10 ft roll and charged at its 126 in width', () => {
+  const rolls = flexy.map((r) => ({ ...r, billAtRoll: true, billAnyWidth: true }));
+  const r = rule({ rolls, ratesPesewasPerSqFt: { online: 260, walk_in: 260, marketer: 240, affiliate: 240, employee: 230 } });
+  const input = { width: 9, height: 5, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false };
+  const auto = calculateLargeFormat(r, input);
+  assert.equal(auto.rollFeet, 10);
+  assert.equal(auto.billedWidthInches, 126);
+  assert.equal(auto.basePesewas, 13650);
+  const small = calculateLargeFormat(r, { ...input, width: 2, height: 5 });
+  assert.equal(small.rollFeet, 3);
+  assert.equal(small.billedWidthInches, 39);
+});
+
+test('staff can choose a wider roll, never a narrower one', () => {
+  const rolls = flexy.map((r) => ({ ...r, billAtRoll: true, billAnyWidth: true }));
+  const r = rule({ rolls });
+  const input = { width: 5, height: 5, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false };
+  assert.equal(calculateLargeFormat(r, input).rollFeet, 5);
+  const wider = calculateLargeFormat(r, { ...input, rollFeet: 7 });
+  assert.equal(wider.rollFeet, 7);
+  assert.equal(wider.billedWidthInches, 90);
+  assert.throws(() => calculateLargeFormat(r, { ...input, rollFeet: 4 }), /narrower than the job/);
+  assert.throws(() => calculateLargeFormat(r, { ...input, rollFeet: 9 }), /no 9 ft roll/);
+});
+
 test('metric sizes convert to inches for small jobs and feet for large ones', () => {
   assert.deepEqual(normalizeSize(254, 127, 'mm'), { width: 10, height: 5, unit: 'in' });
   assert.deepEqual(normalizeSize(91.44, 152.4, 'cm'), { width: 3, height: 5, unit: 'ft' });

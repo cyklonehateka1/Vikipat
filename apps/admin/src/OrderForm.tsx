@@ -7,6 +7,7 @@ import type { FinishingOptionRow, FinishingPick, PullUpPriceRow } from './Finish
 import { toast } from './toast';
 import { FileDrop } from './FileDrop';
 import { priceOrder, type OrderBody, type PricedOrder } from './localPricing';
+import { normalizeSize, pickRoll } from '@vikipat/pricing-engine/core';
 
 const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
@@ -19,7 +20,7 @@ type Line = {
   key: string; kind: Kind; finishing: FinishingPick; serviceCode: string; productId: string; name: string;
   width: string; height: string; unit: Unit; quantity: number | string; needsDesign: boolean; designFee: string;
   unitPrice: string; description: string; artworkUrl: string; artworkName: string;
-  pullupMaterial: string; pullupLevel: string; pullupSize: string; dtfSize: string;
+  pullupMaterial: string; pullupLevel: string; pullupSize: string; dtfSize: string; rollFeet: string;
 };
 type DtfRow = { size: string; label: string; pricePesewas: number; active: boolean };
 
@@ -44,8 +45,21 @@ const handPriced = (k: Kind) => ['customization', 'secretarial', 'custom'].inclu
 
 const blank = (): Line => ({
   key: key(), kind: 'print', finishing: noFinishing, serviceCode: '', productId: '', name: '', width: '', height: '', unit: 'ft', quantity: 1,
-  needsDesign: false, designFee: '100', unitPrice: '', description: '', artworkUrl: '', artworkName: '', pullupMaterial: '', pullupLevel: '', pullupSize: '', dtfSize: '',
+  needsDesign: false, designFee: '100', unitPrice: '', description: '', artworkUrl: '', artworkName: '', pullupMaterial: '', pullupLevel: '', pullupSize: '', dtfSize: '', rollFeet: '',
 });
+
+/** The rolls a job can be cut from: the narrowest that fits (chosen automatically) and any wider one. */
+const rollChoices = (rules: PricingRule[], l: Line) => {
+  const rolls = rules.find((r) => r.code === l.serviceCode)?.rolls ?? [];
+  const w = Number(l.width); const h = Number(l.height);
+  if (!rolls.length || !(w > 0) || !(h > 0)) return null;
+  const size = normalizeSize(w, h, l.unit);
+  const widthFeet = size.unit === 'ft' ? size.width : size.width / 12;
+  const auto = pickRoll(rolls, widthFeet);
+  if (!auto) return null;
+  const options = [...rolls].sort((a, b) => a.feet - b.feet).filter((r) => r.feet >= auto.feet);
+  return { auto, options, chosen: options.find((r) => String(r.feet) === l.rollFeet) ?? auto };
+};
 
 const lockedSizes = (rules: PricingRule[], code: string) => { const r = rules.find((x) => x.code === code); return r && r.allowCustomSize === false && r.fixedSizes?.length ? r.fixedSizes : null; };
 const sizeKey = (rules: PricingRule[], l: Line) => { const i = (lockedSizes(rules, l.serviceCode) ?? []).findIndex((s) => String(s.width) === l.width && String(s.height) === l.height && s.unit === l.unit); return i < 0 ? '' : String(i); };
@@ -109,6 +123,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
     update(l.key, { kind, serviceCode: service, finishing: kind === 'print_cut' ? { ...noFinishing, cutting: true, cuttingMethod: 'machine' } : noFinishing });
   };
 
+  const overrideRoll = (l: Line) => { const c = rollChoices(rules, l); return c && c.chosen.feet !== c.auto.feet ? c.chosen.feet : undefined; };
   const body = () => ({
     ...form, customerName: form.customerName || 'Customer', customerPhone: form.customerPhone || undefined, artworkOption: 'later', requestKey, deliveryFeePesewas: 0,
     items: lines.map((l) => {
@@ -116,7 +131,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
       if (priced(l.kind)) {
         const offered = offeredFinishing(finishingRows, l.serviceCode).filter((row) => (l.kind === 'print_cut' ? true : row.code !== 'cutting'));
         const finishing = l.kind === 'lamination' || l.kind === 'cutting' ? undefined : finishingBody(l.finishing, offered);
-        return { type: 'large_format', ...base, serviceCode: l.serviceCode, width: Number(l.width), height: Number(l.height), unit: l.unit, needsDesign: l.needsDesign, designFeePesewas: l.needsDesign ? Math.round(Number(l.designFee) * 100) : undefined, finishing };
+        return { type: 'large_format', ...base, serviceCode: l.serviceCode, width: Number(l.width), height: Number(l.height), unit: l.unit, needsDesign: l.needsDesign, designFeePesewas: l.needsDesign ? Math.round(Number(l.designFee) * 100) : undefined, finishing, ...(overrideRoll(l) ? { rollFeet: overrideRoll(l) } : {}) };
       }
       if (l.kind === 'dtf') return { type: 'dtf', ...base, dtfSize: l.dtfSize };
       if (l.kind === 'pullup') return { type: 'pullup', ...base, pullupMaterial: l.pullupMaterial, pullupLevel: l.pullupLevel, pullupSizeCm: Number(l.pullupSize) };
@@ -267,6 +282,21 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
                     </label>
                   </div>
                 ))}
+                {priced(l.kind) && !locked && (() => {
+                  const c = rollChoices(rules, l);
+                  if (!c || c.options.length < 1) return null;
+                  const auto = c.auto.feet === c.chosen.feet;
+                  return (
+                    <label>Roll to use
+                      <select value={auto ? '' : String(c.chosen.feet)} onChange={(e) => update(l.key, { rollFeet: e.target.value })}>
+                        {c.options.map((r) => r.feet === c.auto.feet
+                          ? <option key={r.feet} value="">Automatic: {r.feet} ft roll ({r.inches} in)</option>
+                          : <option key={r.feet} value={String(r.feet)}>{r.feet} ft roll ({r.inches} in)</option>)}
+                      </select>
+                      <small>{c.chosen.billAnyWidth ? `Priced on the real width of the roll used (${c.chosen.inches} in).` : 'Priced on the size entered.'}</small>
+                    </label>
+                  );
+                })()}
 
                 {l.kind === 'dtf' && (
                   <label>Size

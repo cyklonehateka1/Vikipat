@@ -5,16 +5,16 @@ import { api } from './api';
 import { ConfirmDialog } from './dialogs';
 
 export type PricingDraft={id:string;baseVersion:number;employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;changeNote:string;updatedAt:string};
-export type RollWidth={feet:number;inches:number;billAtRoll?:boolean};
+export type RollWidth={feet:number;inches:number;billAtRoll?:boolean;billAnyWidth?:boolean};
 export type MaterialSize={label:string;width:number;height:number;unit:'ft'|'in'};
 export type PricingRule={id:string;code:string;name:string;material:string;version:number;allowCustomSize:boolean;fixedSizes:MaterialSize[];employeeRatePesewas:number;marketerRatePesewas:number;affiliateRatePesewas:number;walkInRatePesewas:number;onlineRatePesewas:number;designMinimumPesewas:number;roundingMode:'nearest_cedi'|'up_to_cedi';rolls:RollWidth[];rollLengthMetres:number;active:boolean;updatedAt:string;draft:PricingDraft|null};
 type PricingResult={rollFeet:number|null;rollWidthInches:number|null;billedWidthInches:number;billedHeightInches:number;disposition:string;totalAreaSqFt:number;basePesewas:number;totalPesewas:number;ratePesewasPerSqFt:number};
 type Props={rules:PricingRule[];onReload:()=>Promise<void>;notify:(text:string)=>void};
 
 const errorText=(error:unknown)=>error instanceof Error?error.message:'Something went wrong. Please try again.';
-type RollRow={feet:string;inches:string;bill?:boolean};
-const toRows=(rolls:RollWidth[]):RollRow[]=>(rolls||[]).map(r=>({feet:String(r.feet),inches:String(r.inches),bill:Boolean(r.billAtRoll)}));
-const fromRows=(rows:RollRow[]):RollWidth[]=>rows.map(r=>({feet:Number(r.feet),inches:Number(r.inches),...(r.bill?{billAtRoll:true}:{})}));
+type RollRow={feet:string;inches:string;charge:'entered'|'full'|'always'};
+const toRows=(rolls:RollWidth[]):RollRow[]=>(rolls||[]).map(r=>({feet:String(r.feet),inches:String(r.inches),charge:r.billAtRoll?(r.billAnyWidth?'always':'full'):'entered'}));
+const fromRows=(rows:RollRow[]):RollWidth[]=>rows.map(r=>({feet:Number(r.feet),inches:Number(r.inches),...(r.charge==='entered'?{}:{billAtRoll:true,...(r.charge==='always'?{billAnyWidth:true}:{})})}));
 const rowsValid=(rows:RollRow[])=>rows.every(r=>Number(r.feet)>0&&Number(r.inches)>0)&&new Set(rows.map(r=>Number(r.feet))).size===rows.length;
 const sameRolls=(a:RollWidth[],b:RollWidth[])=>JSON.stringify([...a].sort((x,y)=>x.feet-y.feet))===JSON.stringify([...b].sort((x,y)=>x.feet-y.feet));
 
@@ -24,14 +24,14 @@ function RollEditor({rows,length,onRows,onLength}:{rows:RollRow[];length:string;
   const update=(index:number,patch:Partial<RollRow>)=>onRows(rows.map((row,i)=>i===index?{...row,...patch}:row));
   return <div className="pricing-rolls">
     <h4>Roll widths</h4>
-    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. The price is worked out from the size entered, unless a roll is ticked Charge at this width: then a job cut from it is charged at least that width (3 ft = 40 in).</p>
+    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. Each roll is charged on the size entered, or on the roll's real width: for every job cut from it (flexy, so a 9 ft job on the 10 ft roll pays for 126 in), or only for a job as wide as the roll (the 3 ft sticker roll = 40 in).</p>
     {rows.map((row,index)=><div className="pricing-roll-row" key={index}>
       <label>Sold as (ft)<input type="number" min="0.5" step="0.5" value={row.feet} onChange={e=>update(index,{feet:e.target.value})}/></label>
       <label>Real width (in)<input type="number" min="1" step="0.5" value={row.inches} onChange={e=>update(index,{inches:e.target.value})}/></label>
-      <label className="check-label"><input type="checkbox" checked={Boolean(row.bill)} onChange={e=>update(index,{bill:e.target.checked})}/>Charge at this width</label>
+      <label>Charged on<select value={row.charge} onChange={e=>update(index,{charge:e.target.value as RollRow['charge']})}><option value="entered">Size entered</option><option value="full">Roll width, for a job as wide as the roll</option><option value="always">Roll width, for every job on this roll</option></select></label>
       <button type="button" className="button ghost" aria-label={`Remove the ${row.feet||''} ft roll`} onClick={()=>onRows(rows.filter((_,i)=>i!==index))}><Trash2/></button>
     </div>)}
-    {rows.length<20&&<button type="button" className="button ghost" onClick={()=>onRows([...rows,{feet:'',inches:''}])}><Plus/>Add a roll width</button>}
+    {rows.length<20&&<button type="button" className="button ghost" onClick={()=>onRows([...rows,{feet:'',inches:'',charge:'entered'}])}><Plus/>Add a roll width</button>}
     {!valid&&<p className="pricing-hint">Each roll needs a width and a size, and no size can be listed twice.</p>}
     {valid&&sorted.length>0&&<ul className="pricing-roll-example">{sorted.map((r,i)=><li key={i}><span>{i===0?`Up to ${r.feet} ft wide`:`Over ${sorted[i-1].feet} ft, up to ${r.feet} ft`}</span><strong>cut from the {r.inches} in roll</strong></li>)}<li><span>Over {sorted[sorted.length-1].feet} ft</span><strong>not accepted</strong></li></ul>}
     {valid&&!sorted.length&&<p className="muted">No rolls listed, so any width is accepted.</p>}

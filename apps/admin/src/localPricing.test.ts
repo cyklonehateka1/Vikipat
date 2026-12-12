@@ -24,6 +24,14 @@ describe('pricing an order in the app', () => {
   it('rounds up to one decimal', () => {
     expect(priceOrder(sticker(14, 12), data({ rules: [rule({ walkInRatePesewas: 250 })] })).totalPesewas).toBe(300);
   });
+  it('prices flexy at the roll it is cut from, and honours a wider roll chosen by staff', () => {
+    const flexyRolls = [[3, 39], [4, 51], [5, 63], [6, 73], [7, 90], [8, 102], [10, 126]].map(([feet, inches]) => ({ feet, inches, billAtRoll: true, billAnyWidth: true }));
+    const flexy = rule({ code: 'flexy-banner', name: 'Flexy', walkInRatePesewas: 260, rolls: flexyRolls });
+    const order = (extra = {}) => ({ source: 'walk_in', items: [{ type: 'large_format', serviceCode: 'flexy-banner', width: 9, height: 5, unit: 'ft' as const, quantity: 1, needsDesign: false, ...extra }] });
+    expect(priceOrder(order(), data({ rules: [flexy] })).totalPesewas).toBe(13650);
+    expect(priceOrder(order({ width: 5, rollFeet: 7 }), data({ rules: [flexy] })).totalPesewas).toBe(Math.ceil(90 * 60 / 144 * 260 / 10) * 10);
+    expect(() => priceOrder(order({ width: 9, rollFeet: 8 }), data({ rules: [flexy] }))).toThrow(/narrower than the job/);
+  });
   it('prices DTF, pull-ups, shop products and manual lines', () => {
     const order = {
       source: 'walk_in', deliveryFeePesewas: 500,

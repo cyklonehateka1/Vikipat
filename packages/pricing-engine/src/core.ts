@@ -8,8 +8,10 @@ export type RoundingStage = 'line';
 export interface RollWidth {
   feet: number;
   inches: number;
-  /** When set, a job cut from this roll is charged at the roll's measured width. */
+  /** When set, a job as wide as the roll is charged at the roll's measured width. */
   billAtRoll?: boolean;
+  /** With `billAtRoll`, every job cut from this roll is charged at the roll's measured width. */
+  billAnyWidth?: boolean;
 }
 
 export interface AreaRateBook {
@@ -68,6 +70,8 @@ export interface LargeFormatInput {
   needsDesign: boolean;
   confirmedDesignFeePesewas?: number;
   finishing?: FinishingSelection;
+  /** Cut from this nominal roll instead of the narrowest one that fits. */
+  rollFeet?: number;
 }
 
 export interface LargeFormatEstimate {
@@ -197,11 +201,19 @@ export const priceLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput)
   const toInches = input.unit === 'in' ? 1 : INCHES_PER_FOOT;
   const enteredWidthInches = input.width * toInches;
   const rolls = rule.rolls ?? [];
-  const roll = rolls.length ? pickRoll(rolls, enteredWidthInches / INCHES_PER_FOOT) : null;
+  const widthFeet = enteredWidthInches / INCHES_PER_FOOT;
+  let roll = rolls.length ? pickRoll(rolls, widthFeet) : null;
+  if (rolls.length && input.rollFeet !== undefined) {
+    const chosen = rolls.find((r) => r.feet === input.rollFeet);
+    if (!chosen) throw new RangeError(`There is no ${input.rollFeet} ft roll for this material`);
+    if (chosen.feet < widthFeet - WIDTH_EPSILON) throw new RangeError(`The ${chosen.feet} ft roll is narrower than the job`);
+    roll = chosen;
+  }
   if (rolls.length && !roll) throw new RangeError(`Width is more than the widest roll (${Math.max(...rolls.map((r) => r.feet))} ft)`);
-  // Charged on the size entered, except a full 3 ft job on a roll marked to bill at its measured width (3 ft = 40 in).
+  // Charged on the size entered, except on a roll marked to bill at its measured width: every job on
+  // `billAnyWidth` rolls (flexy), or only a job as wide as the roll (the 3 ft sticker roll = 40 in).
   const fullRollWidth = roll ? enteredWidthInches >= roll.feet * INCHES_PER_FOOT - WIDTH_EPSILON : false;
-  const billedWidthInches = roll?.billAtRoll && fullRollWidth ? Math.max(enteredWidthInches, roll.inches) : enteredWidthInches;
+  const billedWidthInches = roll?.billAtRoll && (roll.billAnyWidth || fullRollWidth) ? Math.max(enteredWidthInches, roll.inches) : enteredWidthInches;
   const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;

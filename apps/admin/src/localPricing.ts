@@ -21,7 +21,7 @@ type Item = {
   type: string; quantity: number; serviceCode?: string; width?: number; height?: number; unit?: 'ft' | 'in' | 'cm' | 'mm' | 'm';
   needsDesign?: boolean; designFeePesewas?: number; finishing?: { lamination?: boolean; cutting?: boolean; eyelets?: number };
   pullupMaterial?: PullUpPriceRow['material']; pullupLevel?: PullUpPriceRow['level']; pullupSizeCm?: number; dtfSize?: string;
-  productId?: string; name?: string; unitPricePesewas?: number;
+  productId?: string; name?: string; unitPricePesewas?: number; rollFeet?: number;
 };
 export type OrderBody = { source: string; deliveryFeePesewas?: number; items: Item[] };
 
@@ -71,7 +71,7 @@ function priceLargeFormatLine(item: Item, data: PricingData, source: string) {
   try {
     const { estimate } = priceLargeFormat(engineRule, {
       ...size, quantity: item.quantity, priceBook: priceBookForSource(source === 'salesperson' || source === 'affiliate' ? (source as OrderSource) : 'walk_in'),
-      needsDesign: Boolean(item.needsDesign), confirmedDesignFeePesewas: item.designFeePesewas, finishing: item.finishing,
+      needsDesign: Boolean(item.needsDesign), confirmedDesignFeePesewas: item.designFeePesewas, finishing: item.finishing, rollFeet: item.rollFeet,
     });
     return { name: estimate.serviceName, totalPesewas: estimate.totalPesewas, requiresReview: estimate.requiresReview };
   } catch (error) {

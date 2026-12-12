@@ -49,6 +49,7 @@ export class LargeFormatEstimateDto {
   @IsOptional() @IsBoolean() needsDesign?: boolean;
   @IsOptional() @IsInt() @Min(10000) @Max(100000000) designFeePesewas?: number;
   @IsOptional() @ValidateNested() @Type(() => FinishingSelectionDto) finishing?: FinishingSelectionDto;
+  @IsOptional() @IsNumber() @Min(0.5) @Max(50) rollFeet?: number;
 }
 
 export class OrderLineItemDto {
@@ -75,6 +76,7 @@ export class OrderLineItemDto {
   @IsOptional() @IsBoolean() needsDesign?: boolean;
   @IsOptional() @IsInt() @Min(10000) @Max(100000000) designFeePesewas?: number;
   @IsOptional() @ValidateNested() @Type(() => FinishingSelectionDto) finishing?: FinishingSelectionDto;
+  @IsOptional() @IsNumber() @Min(0.5) @Max(50) rollFeet?: number;
 
   // pull-up banner fields
   @ValidateIf(o => o.type === 'pullup') @IsIn(['flexy','pvc']) pullupMaterial?: 'flexy'|'pvc';
@@ -248,6 +250,7 @@ export class RollWidthDto {
   @IsNumber() @Min(0.5) @Max(50) feet!: number;
   @IsNumber() @Min(1) @Max(1000) inches!: number;
   @IsOptional() @IsBoolean() billAtRoll?: boolean;
+  @IsOptional() @IsBoolean() billAnyWidth?: boolean;
 }
 
 export class SavePricingDraftDto {
