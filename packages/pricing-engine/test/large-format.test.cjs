@@ -189,6 +189,17 @@ test('a 9 ft flexy job is cut from the 10 ft roll and charged at its 126 in widt
   assert.equal(small.billedWidthInches, 39);
 });
 
+test('with every roll set to charge at its width, only feet jobs pay for the whole roll', () => {
+  const rolls = [[3, 40], [4, 50], [5, 60]].map(([feet, inches]) => ({ feet, inches, billAtRoll: true, billAnyWidth: true }));
+  const r = rule({ rolls, ratesPesewasPerSqFt: { online: 660, walk_in: 660, marketer: 660, affiliate: 660, employee: 660 } });
+  const price = (width, height, unit) => calculateLargeFormat(r, { width, height, unit, quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(price(16, 12, 'in').basePesewas, 880);
+  assert.equal(price(3.5, 1, 'ft').billedWidthInches, 50);
+  assert.equal(price(42, 12, 'in').billedWidthInches, 42);
+  assert.equal(price(36, 12, 'in').billedWidthInches, 40);
+  assert.equal(price(2, 1, 'ft').billedWidthInches, 40);
+});
+
 test('staff can choose a wider roll, never a narrower one', () => {
   const rolls = flexy.map((r) => ({ ...r, billAtRoll: true, billAnyWidth: true }));
   const r = rule({ rolls });

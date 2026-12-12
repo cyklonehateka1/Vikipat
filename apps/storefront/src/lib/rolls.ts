@@ -18,11 +18,11 @@ export function isTooWide(material: PrintMaterial | undefined, width: number | n
   return width !== null && Boolean(material?.rolls?.length) && rollFor(material, width, unit) === null;
 }
 
-/** Width charged for a job: the size entered, except on a roll set to charge at its width: every job (flexy), or a full-width job (3 ft sticker = 40 in). */
+/** Width charged for a job: the size entered, except on a roll set to charge at its width: a job entered in feet, or a full-width job in inches (3 ft sticker = 40 in). */
 export function billedWidth(material: PrintMaterial | undefined, width: number, unit: DimensionUnit) {
   const roll = rollFor(material, width, unit);
   if (!roll?.billAtRoll) return width;
   const widthInches = unit === 'in' ? width : width * 12;
-  if (!roll.billAnyWidth && widthInches < roll.feet * 12 - 1e-6) return width;
+  if (!(roll.billAnyWidth && unit === 'ft') && widthInches < roll.feet * 12 - 1e-6) return width;
   return unit === 'in' ? Math.max(width, roll.inches) : Math.max(width, roll.inches / 12);
 }

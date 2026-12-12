@@ -10,7 +10,7 @@ export interface RollWidth {
   inches: number;
   /** When set, a job as wide as the roll is charged at the roll's measured width. */
   billAtRoll?: boolean;
-  /** With `billAtRoll`, every job cut from this roll is charged at the roll's measured width. */
+  /** With `billAtRoll`, a job entered in feet is charged at the roll's measured width, whatever its width. */
   billAnyWidth?: boolean;
 }
 
@@ -210,10 +210,11 @@ export const priceLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput)
     roll = chosen;
   }
   if (rolls.length && !roll) throw new RangeError(`Width is more than the widest roll (${Math.max(...rolls.map((r) => r.feet))} ft)`);
-  // Charged on the size entered, except on a roll marked to bill at its measured width: every job on
-  // `billAnyWidth` rolls (flexy), or only a job as wide as the roll (the 3 ft sticker roll = 40 in).
+  // Charged on the size entered, except on a roll marked to bill at its measured width: a job entered in
+  // feet on a `billAnyWidth` roll pays for the whole roll (9 ft on the 10 ft roll = 126 in); a job entered
+  // in inches only does when it is as wide as the roll (36 in on the 3 ft sticker roll = 40 in).
   const fullRollWidth = roll ? enteredWidthInches >= roll.feet * INCHES_PER_FOOT - WIDTH_EPSILON : false;
-  const billedWidthInches = roll?.billAtRoll && (roll.billAnyWidth || fullRollWidth) ? Math.max(enteredWidthInches, roll.inches) : enteredWidthInches;
+  const billedWidthInches = roll?.billAtRoll && ((roll.billAnyWidth && input.unit === 'ft') || fullRollWidth) ? Math.max(enteredWidthInches, roll.inches) : enteredWidthInches;
   const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;

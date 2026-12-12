@@ -31,11 +31,13 @@ export function sortedRolls(input: RollWidth[]): RollWidth[] {
 
 const rolls = (pairs: [number, number][]): RollWidth[] => pairs.map(([feet, inches]) => ({ feet, inches }));
 
-// Flexy is charged at the roll it is cut from: a 9 ft job on the 10 ft roll pays for 126 in.
-export const FLEXY_ROLLS: RollWidth[] = rolls([[3, 39], [4, 51], [5, 63], [6, 73], [7, 90], [8, 102], [10, 126]]).map((roll) => ({ ...roll, billAtRoll: true, billAnyWidth: true }));
-// Only a full 3 ft job on the 3 ft roll is charged as 40 in wide, on everything except flexy and PVC.
-export const STICKER_ROLLS: RollWidth[] = [{ feet: 3, inches: 40, billAtRoll: true }, ...rolls([[4, 50], [5, 60]])];
-export const PVC_ROLLS = rolls([[3, 42], [4, 50], [5, 60]]);
+// Every material is charged at the roll it is cut from when the job is entered in feet: a 9 ft job on the 10 ft roll pays for 126 in.
+const billed = (list: RollWidth[]): RollWidth[] => list.map((roll) => ({ ...roll, billAtRoll: true, billAnyWidth: true }));
+
+export const FLEXY_ROLLS: RollWidth[] = billed(rolls([[3, 39], [4, 51], [5, 63], [6, 73], [7, 90], [8, 102], [10, 126]]));
+// The 3 ft sticker roll is charged as 40 in wide.
+export const STICKER_ROLLS: RollWidth[] = billed([{ feet: 3, inches: 40 }, ...rolls([[4, 50], [5, 60]])]);
+export const PVC_ROLLS = billed(rolls([[3, 42], [4, 50], [5, 60]]));
 
 /** Starting roll widths and lengths for the shop's materials; only applied where none are set yet. */
 export const DEFAULT_ROLLS: Record<string, { rolls: RollWidth[]; lengthMetres: number }> = {
