@@ -5,7 +5,7 @@ export class CreateStaffDto {
   @IsEmail() @Length(3,254) email!: string;
   @IsString() @Length(2,120) @Matches(/\S/) name!: string;
   @IsIn(STAFF_ROLES) role!: StaffRole;
-  @IsString() @Length(12,72) @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/) temporaryPassword!: string;
+  @IsString() @Length(12,72) temporaryPassword!: string;
   @IsUUID() departmentId!: string;
   @IsBoolean() strict!: boolean;
   @ValidateIf(o => o.financeWindowDays !== undefined && o.financeWindowDays !== null) @IsIn([7, 30]) financeWindowDays?: number;

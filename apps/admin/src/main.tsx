@@ -1,3 +1,4 @@
+import { PasswordInput } from './PasswordInput';
 import { JobMaterials } from './JobMaterials';
 import { ConfirmDialog, FormDialog } from './dialogs';
 import React,{useEffect,useMemo,useRef,useState}from'react';
@@ -62,7 +63,6 @@ const errorText=(error:unknown)=>error instanceof Error?error.message:'Something
 export const when=(value:string)=>new Intl.DateTimeFormat('en-GH',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 export const money=(pesewas:number)=>'GH₵ '+(pesewas/100).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
 function Logo(){return <img className="admin-logo" src={logoUrl} alt="Vikipat Media Solutions"/>}
-function PasswordInput(props:React.InputHTMLAttributes<HTMLInputElement>){const[shown,setShown]=useState(false);return <div className="password-input"><input {...props} type={shown?'text':'password'}/><button type="button" onClick={()=>setShown(!shown)} aria-label={shown?'Hide password':'Show password'}>{shown?<EyeOff/>:<Eye/>}</button></div>}
 
 function Login({onLogin}:{onLogin:(user:ApiUser)=>void}){const[email,setEmail]=useState('');const[password,setPassword]=useState('');const[busy,setBusy]=useState(false);const[error,setError]=useState('');async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError('');try{onLogin(await api.login(email,password))}catch(err){setError(errorText(err))}finally{setBusy(false)}}return <main className="login-page">
   <div className="login-split">

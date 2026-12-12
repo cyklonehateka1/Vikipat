@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Lock, LockOpen, Plus, ShieldCheck, Palette, ClipboardList, Phone, Wrench, X } from 'lucide-react';
 import { api } from './api';
+import { PasswordInput } from './PasswordInput';
 
 type Department = {id:string; code:string; name:string};
 type Staff = {id:string; name:string; email:string; role:string; isActive:boolean; mustChangePassword:boolean; departmentId:string|null; strict:boolean; financeWindowDays:number|null};
@@ -109,7 +110,7 @@ export default function StaffManagement() {
         <label>Department<select value={form.departmentId} onChange={e=>setForm({...form,departmentId:e.target.value})}>{departments.map(department=><option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
         <label>Coupling<select value={form.strict?'strict':'loose'} onChange={e=>setForm({...form,strict:e.target.value==='strict'})}><option value="strict">Strict, own department only</option><option value="loose">Loose, can work across departments</option></select></label>
         {form.role==='secretary'&&<label>Finance window<select value={form.financeWindowDays ?? ''} onChange={e=>setForm({...form,financeWindowDays:e.target.value?Number(e.target.value):null})}><option value="">None</option><option value={7}>7 days</option><option value={30}>30 days</option></select></label>}
-        <label>Temporary password<input type="password" autoComplete="new-password" minLength={12} maxLength={72} value={form.temporaryPassword} onChange={e=>setForm({...form,temporaryPassword:e.target.value})} required/><small>12 to 72 characters with uppercase, lowercase, a number and a symbol.</small></label>
+        <label>Temporary password<PasswordInput autoComplete="new-password" minLength={12} maxLength={72} value={form.temporaryPassword} onChange={e=>setForm({...form,temporaryPassword:e.target.value})} required/><small>12 to 72 characters.</small></label>
       </div>
       <button className="button primary" disabled={busy||!roles.length||!form.departmentId}>{busy?'Creating account…':'Create staff account'}</button>
     </form>}
