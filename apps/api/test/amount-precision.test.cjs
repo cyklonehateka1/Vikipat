@@ -23,7 +23,7 @@ test('product prices allow pesewas, at most 2 decimal places', () => {
   assert.ok(errorsFor(CreateProductDto, { ...product, price: 55.555 }).includes('price'));
 });
 
-test('a customer print job is priced in whole cedis, including the starting design fee', async () => {
+test('a customer print job is priced to one decimal, rounded up, including the starting design fee', async () => {
   const rule = {
     code: 'flexy-banner', name: 'Flexy', version: 1, active: true, allowCustomSize: true, fixedSizes: '',
     onlineRatePesewas: 260, walkInRatePesewas: 260, marketerRatePesewas: 240, employeeRatePesewas: 230,
@@ -31,7 +31,7 @@ test('a customer print job is priced in whole cedis, including the starting desi
   };
   const service = new OrderService({ findOneBy: async () => rule });
   const quote = await service.estimate({ serviceCode: 'flexy-banner', width: 7.3, height: 2.9, unit: 'ft', quantity: 3, needsDesign: true });
-  for (const amount of [quote.basePesewas, quote.designFeePesewas, quote.totalPesewas]) assert.equal(amount % 100, 0);
+  for (const amount of [quote.basePesewas, quote.designFeePesewas, quote.totalPesewas]) assert.equal(amount % 10, 0);
 });
 
 test('amounts in messages read with 2 decimal places', () => {

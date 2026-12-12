@@ -18,10 +18,7 @@ export function isTooWide(material: PrintMaterial | undefined, width: number | n
   return width !== null && Boolean(material?.rolls?.length) && rollFor(material, width, unit) === null;
 }
 
-/** Width charged for a job: the size entered, or the roll's width when the roll is set to charge at it. */
-export function billedWidth(material: PrintMaterial | undefined, width: number, unit: DimensionUnit) {
-  const roll = rollFor(material, width, unit);
-  if (!roll?.billAtRoll) return width;
-  const roll_in = roll.inches;
-  return unit === 'in' ? Math.max(width, roll_in) : Math.max(width, roll_in / 12);
+/** Width charged for a job: always the size entered; the roll only decides the stock used. */
+export function billedWidth(_material: PrintMaterial | undefined, width: number, _unit: DimensionUnit) {
+  return width;
 }

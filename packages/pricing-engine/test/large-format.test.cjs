@@ -18,8 +18,8 @@ test('matches the supplied 3 ft x 3 ft banner example', () => {
     width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: false,
   });
   assert.equal(result.totalAreaSqFt, 9);
-  assert.equal(result.basePesewas, 2300);
-  assert.equal(result.totalPesewas, 2300);
+  assert.equal(result.basePesewas, 2340);
+  assert.equal(result.totalPesewas, 2340);
   assert.equal(result.disposition, 'final');
 });
 
@@ -31,7 +31,7 @@ test('matches the supplied 3.5 in x 2 in sticker example', () => {
   }), {
     width: 3.5, height: 2, unit: 'in', quantity: 100, priceBook: 'walk_in', needsDesign: false,
   });
-  assert.equal(result.basePesewas, 1200);
+  assert.equal(result.basePesewas, 1170);
 });
 
 test('treats the GH₵100 design fee as provisional until staff confirms it', () => {
@@ -69,12 +69,12 @@ test('generates stable fingerprints and changes them when pricing inputs change'
   assert.notEqual(first.fingerprint, changed.fingerprint);
 });
 
-test('a customer-priced job is a whole number of cedis', () => {
+test('a customer-priced job is a multiple of 10 pesewas, rounded up', () => {
   for (const [width, height, unit, quantity] of [[3, 3, 'ft', 1], [3.5, 2, 'in', 100], [7.3, 2.9, 'ft', 3], [1, 1, 'in', 1]]) {
     for (const roundingMode of ['nearest_cedi', 'up_to_cedi']) {
       const result = calculateLargeFormat(rule({ roundingMode, designMinimumPesewas: 10050 }), { width, height, unit, quantity, priceBook: 'online', needsDesign: true });
       for (const amount of [result.basePesewas, result.designFeePesewas, result.totalPesewas]) {
-        assert.equal(amount % 100, 0, `${amount} pesewas is not a whole cedi`);
+        assert.equal(amount % 10, 0, `${amount} pesewas is not to one decimal`);
       }
     }
   }
@@ -85,7 +85,7 @@ test('a staff-confirmed design fee keeps its pesewas', () => {
     width: 3, height: 3, unit: 'ft', quantity: 1, priceBook: 'walk_in', needsDesign: true, confirmedDesignFeePesewas: 17550,
   });
   assert.equal(result.designFeePesewas, 17550);
-  assert.equal(result.totalPesewas, 2300 + 17550);
+  assert.equal(result.totalPesewas, 2340 + 17550);
 });
 
 test('rejects pesewa rounding for job prices', () => {
@@ -105,13 +105,13 @@ test('charges the entered size, not the roll width, when the material has rolls'
   assert.equal(result.billedWidthInches, 36);
   assert.equal(result.billedHeightInches, 36);
   assert.equal(result.totalAreaSqFt, 9);
-  assert.equal(result.basePesewas, 2300);
+  assert.equal(result.basePesewas, 2340);
 });
 
-test('a 36 x 48 in sticker is 12 sq ft at 2.40, rounded to 29', () => {
+test('a 36 x 48 in sticker is 12 sq ft at 2.40, rounded up to 28.8', () => {
   const result = calculateLargeFormat(rule({ rolls: sticker, ratesPesewasPerSqFt: { online: 240, walk_in: 240, marketer: 220, affiliate: 220, employee: 210 } }), { width: 36, height: 48, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
   assert.equal(result.totalAreaSqFt, 12);
-  assert.equal(result.basePesewas, 2900);
+  assert.equal(result.basePesewas, 2880);
 });
 
 test('a width just over a nominal roll moves up to the next roll', () => {
@@ -145,14 +145,27 @@ test('rejects roll widths that are not positive numbers', () => {
   assert.throws(() => calc(rule({ rolls: [{ feet: 3, inches: 0 }] }), 3), RangeError);
 });
 
-test('a roll set to charge at its width bills a 3 ft job as 40 in wide', () => {
+test('a roll set to charge at its width still bills the size entered', () => {
   const rolls = [{ feet: 3, inches: 40, billAtRoll: true }, { feet: 4, inches: 50 }];
   const r = rule({ rolls, ratesPesewasPerSqFt: { online: 240, walk_in: 240, marketer: 220, affiliate: 220, employee: 210 } });
   const three = calculateLargeFormat(r, { width: 36, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
-  assert.equal(three.billedWidthInches, 40);
-  assert.equal(three.basePesewas, 2400);
+  assert.equal(three.billedWidthInches, 36);
+  assert.equal(three.basePesewas, 2160);
   const wider = calculateLargeFormat(r, { width: 42, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
   assert.equal(wider.billedWidthInches, 42);
+});
+
+test('a 16 x 12 in sticker at 6.60 is 8.8, not billed at the roll width', () => {
+  const rolls = [{ feet: 3, inches: 40, billAtRoll: true }, { feet: 4, inches: 50 }];
+  const r = rule({ rolls, ratesPesewasPerSqFt: { online: 660, walk_in: 660, marketer: 660, affiliate: 660, employee: 660 } });
+  const result = calculateLargeFormat(r, { width: 16, height: 12, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(result.basePesewas, 880);
+});
+
+test('any fraction of a tenth of a cedi rounds up', () => {
+  const r = rule({ ratesPesewasPerSqFt: { online: 250, walk_in: 250, marketer: 250, affiliate: 250, employee: 250 } });
+  const result = calculateLargeFormat(r, { width: 14, height: 12, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
+  assert.equal(result.basePesewas, 300);
 });
 
 test('metric sizes convert to inches for small jobs and feet for large ones', () => {

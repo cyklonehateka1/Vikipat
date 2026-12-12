@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DimensionUnit, EstimateDisposition, PriceBookCode } from '@vikipat/domain';
 
-/** A print job's price is a whole number of cedis, so it always rounds to one. */
+/** Prices always round up to one decimal place of a cedi. */
 export type RoundingMode = 'nearest_cedi' | 'up_to_cedi';
 export type RoundingStage = 'line';
 
@@ -127,8 +127,10 @@ export const pickRoll = (rolls: RollWidth[], widthFeet: number): RollWidth | nul
 
 const normalizeNumber = (value: number): number => Number(value.toFixed(6));
 
-const roundMoney = (rawPesewas: number, mode: RoundingMode): number =>
-  mode === 'up_to_cedi' ? Math.ceil(rawPesewas / 100) * 100 : Math.round(rawPesewas / 100) * 100;
+/** Amounts always round up to the next 10 pesewas (one decimal place); float noise must not tip an exact amount over. */
+export const roundUpToTenth = (rawPesewas: number): number => Math.ceil(Number((rawPesewas / 10).toFixed(6))) * 10;
+
+const roundMoney = (rawPesewas: number, _mode: RoundingMode): number => roundUpToTenth(rawPesewas);
 
 const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
   if (!rule.serviceCode || !rule.serviceName) throw new RangeError('A service code and name are required');
@@ -196,8 +198,8 @@ export const calculateLargeFormat = (rule: LargeFormatRule, input: LargeFormatIn
   const rolls = rule.rolls ?? [];
   const roll = rolls.length ? pickRoll(rolls, enteredWidthInches / INCHES_PER_FOOT) : null;
   if (rolls.length && !roll) throw new RangeError(`Width is more than the widest roll (${Math.max(...rolls.map((r) => r.feet))} ft)`);
-  // Charged on the size entered, except on a roll marked to bill at its measured width (3 ft = 40 in).
-  const billedWidthInches = roll?.billAtRoll ? Math.max(enteredWidthInches, roll.inches) : enteredWidthInches;
+  // Charged on the size entered; the roll only decides which stock is used.
+  const billedWidthInches = enteredWidthInches;
   const billedHeightInches = input.height * toInches;
   const areaPerPieceSqFt = (billedWidthInches * billedHeightInches) / 144;
   const totalAreaSqFt = areaPerPieceSqFt * input.quantity;

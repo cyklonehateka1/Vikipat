@@ -10,7 +10,7 @@ import { describeFinishing } from './FinishingFields';
 import { toast } from './toast';
 import { FileDrop } from './FileDrop';
 
-const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
 const key = () => crypto.randomUUID();
 const stamp = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' }).format(new Date(iso));

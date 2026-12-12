@@ -1,5 +1,5 @@
 import { CalculatedEstimate, DimensionUnit, FinishingSelection, PrintMaterial } from "../types/pricing";
-import { cleanSelection, priceFinishing } from "./finishing";
+import { cleanSelection, priceFinishing, roundUpToTenth } from "./finishing";
 import { API_BASE } from "./api";
 import { billedWidth } from "./rolls";
 
@@ -20,11 +20,9 @@ export function computeLocalEstimate(
 
   // Raw base in pesewas
   const rawBasePesewas = totalAreaSqFt * ratePesewas;
-  // Nearest-cedi policy (rounds to nearest 100 pesewas)
-  const basePesewas = Math.round(rawBasePesewas / 100) * 100;
-
-  // Same as the API: the starting design fee is shown in whole cedis.
-  const designFeePesewas = needsDesign ? Math.round(material.designMinimumPesewas / 100) * 100 : 0;
+  // Same as the API: always round up to one decimal place.
+  const basePesewas = roundUpToTenth(rawBasePesewas);
+  const designFeePesewas = needsDesign ? roundUpToTenth(material.designMinimumPesewas) : 0;
   const selection = cleanSelection(finishing);
   const priced = priceFinishing(material, selection, areaPerPieceSqFt, totalAreaSqFt, quantity);
   const totalPesewas = basePesewas + designFeePesewas + priced.pesewas;
@@ -48,7 +46,7 @@ export function computeLocalEstimate(
     requiresReview: needsDesign,
     reviewReasons: needsDesign ? ["design_fee_requires_review"] : [],
     designMessage: needsDesign
-      ? `Design work starts from GH₵${Math.round(material.designMinimumPesewas / 100)}. Final fee is confirmed upon artwork brief review.`
+      ? `Design work starts from GH₵${(roundUpToTenth(material.designMinimumPesewas) / 100).toFixed(1)}. Final fee is confirmed upon artwork brief review.`
       : null,
   };
 }

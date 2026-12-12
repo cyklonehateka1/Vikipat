@@ -1,15 +1,8 @@
 import { site } from '../site';
 
-/**
- * Print job prices are whole cedis and show without decimals (GH₵85). Product
- * prices set by staff may have pence and show exactly 2 decimals (GH₵85.50).
- */
-export const amount = (value: number) => {
-  const pesewas = Math.round(value * 100);
-  return (pesewas / 100).toLocaleString('en-GH', pesewas % 100 === 0
-    ? { maximumFractionDigits: 0 }
-    : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
+/** Amounts always show one decimal place (GH₵ 8.8, GH₵ 22.0). */
+export const amount = (value: number) =>
+  value.toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export const money = (value: number) => `GH₵ ${amount(value)}`;
 

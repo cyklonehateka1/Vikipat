@@ -475,7 +475,7 @@ export function PrintFlow() {
             artwork={artwork}
             setArtwork={setArtwork}
             onUploading={setUploading}
-            designFromPesewas={material ? Math.round(material.designMinimumPesewas / 100) * 100 : null}
+            designFromPesewas={material ? material.designMinimumPesewas : null}
             summary={summary}
             onEditSize={() => navigate(-1)}
             linkError={artwork.option === 'link' && artwork.link.trim() !== '' && !isLink(artwork.link)}

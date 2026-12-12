@@ -6,7 +6,7 @@ import type {QueuedCommand} from './offline/queue';
 import {SyncStatusBadge} from './offline/SyncStatusBadge';
 import OrderForm from './OrderForm';
 import OrderDetails from './OrderDetails';
-const money=(p:number)=>'GH₵ '+(p/100).toLocaleString('en-GH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=(p:number)=>'GH₵ '+(p/100).toLocaleString('en-GH',{minimumFractionDigits:1,maximumFractionDigits:1});
 type Product={id:string;name:string;price:number;stock:number;status:string};
 type Order={id:string;orderNumber:string;customerName:string;customerEmail:string;customerPhone:string;source:string;status:string;paymentStatus:string;totalPesewas:number;requiresReview:boolean;createdAt:string};
 export default function OrdersWorkspace({orders,products,rules,onChanged,canRecordPayment,isAdmin=false,notify}:{orders:Order[];products:Product[];rules:PricingRule[];onChanged:()=>void;canRecordPayment:boolean;isAdmin?:boolean;notify?:(text:string)=>void}){

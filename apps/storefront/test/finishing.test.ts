@@ -25,8 +25,8 @@ test('an order with no finishing costs nothing extra', () => {
 test('lamination and cutting are charged by area', () => {
   const quote = price(1, { lamination: true, cutting: true });
   assert.equal(quote.breakdown.lamination?.pesewas, 2700);
-  assert.equal(quote.breakdown.cutting?.pesewas, 2200);
-  assert.equal(quote.pesewas, 2700 + 2200);
+  assert.equal(quote.breakdown.cutting?.pesewas, 2160);
+  assert.equal(quote.pesewas, 2700 + 2160);
 });
 
 test('only eyelets over the free number for the size are charged, per piece', () => {

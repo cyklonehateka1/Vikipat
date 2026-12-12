@@ -35,7 +35,7 @@ export class RecordPaymentDto {
 }
 /** Paying by mobile money adds 1% to the order itself. It is spread over the order's lines, so it reads as part of the price. */
 export const MOMO_FEE_RATE = 0.01;
-export const momoFee = (amountPesewas: number) => Math.round(amountPesewas * MOMO_FEE_RATE);
+export const momoFee = (amountPesewas: number) => Math.ceil(Number((amountPesewas * MOMO_FEE_RATE / 10).toFixed(6))) * 10;
 
 /** The new line totals once `uplift` has been spread in proportion to each line, the last line taking any rounding. */
 export function spreadUplift(lines: { totalPesewas: number; quantity: number }[], uplift: number) {

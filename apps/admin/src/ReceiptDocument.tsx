@@ -16,7 +16,7 @@ export type ReceiptData = {
 };
 
 const STATUS = { paid: 'Paid', part_paid: 'Part paid', unpaid: 'Unpaid', refunded: 'Refunded', part_refunded: 'Part refunded' } as const;
-const money = (pesewas: number) => `GH₵ ${(pesewas / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (pesewas: number) => `GH₵ ${(pesewas / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
 const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Accra' }).format(new Date(iso));
 
 /** The same document the customer gets, laid out like the PDF. */

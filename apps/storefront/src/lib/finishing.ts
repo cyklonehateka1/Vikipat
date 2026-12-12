@@ -6,7 +6,8 @@ export function freeEyelets(rules: FinishingRules, areaPerPieceSqFt: number): nu
   return (bands.find((band) => areaPerPieceSqFt <= band.upToSqFt) ?? bands[bands.length - 1])?.free ?? 0;
 }
 
-const toCedi = (pesewas: number) => Math.round(pesewas / 100) * 100;
+/** Always rounds up to one decimal place of a cedi; float noise must not tip an exact amount over. */
+export const roundUpToTenth = (pesewas: number) => Math.ceil(Number((pesewas / 10).toFixed(6))) * 10;
 
 /** Same arithmetic as the server's pricing engine; the server's figure is the one charged. */
 export function priceFinishing(
@@ -20,19 +21,19 @@ export function priceFinishing(
   const breakdown: FinishingBreakdown = {};
   let pesewas = 0;
   if (selection?.lamination && rules.lamination) {
-    const price = toCedi(totalAreaSqFt * rules.lamination.ratePesewasPerSqFt);
+    const price = roundUpToTenth(totalAreaSqFt * rules.lamination.ratePesewasPerSqFt);
     breakdown.lamination = { pesewas: price };
     pesewas += price;
   }
   if (selection?.cutting && rules.cutting) {
-    const price = toCedi(totalAreaSqFt * rules.cutting.ratePesewasPerSqFt);
+    const price = roundUpToTenth(totalAreaSqFt * rules.cutting.ratePesewasPerSqFt);
     breakdown.cutting = { pesewas: price };
     pesewas += price;
   }
   if (selection?.eyelets && rules.eyelets) {
     const free = freeEyelets(rules, areaPerPieceSqFt);
     const extra = Math.max(0, selection.eyelets - free);
-    const price = toCedi(extra * quantity * rules.eyelets.extraPesewasEach);
+    const price = roundUpToTenth(extra * quantity * rules.eyelets.extraPesewasEach);
     breakdown.eyelets = { requested: selection.eyelets, free, extra, pesewas: price };
     pesewas += price;
   }

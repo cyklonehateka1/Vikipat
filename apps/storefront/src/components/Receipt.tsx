@@ -26,7 +26,7 @@ const STATUS = {
 } as const;
 
 const money = (pesewas: number) =>
-  `GH₵ ${(pesewas / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `GH₵ ${(pesewas / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
 const day = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Accra' }).format(new Date(iso));
 

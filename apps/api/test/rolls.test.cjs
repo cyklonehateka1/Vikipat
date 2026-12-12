@@ -13,12 +13,12 @@ const rule = (overrides = {}) => ({
 const quote = (current, width = 3, height = 3, unit = 'ft') => new OrderService({ findOneBy: async () => current })
   .estimate({ serviceCode: 'sav-sticker', quantity: 1, width, height, unit });
 
-test('a 3 ft job on sticker stock is cut from the 40 in roll and charged as 40 in wide', async () => {
+test('a 3 ft job on sticker stock is cut from the 40 in roll but charged at the size entered', async () => {
   const q = await quote(rule());
   assert.equal(q.rollWidthInches, 40);
-  assert.equal(q.billedWidthInches, 40);
+  assert.equal(q.billedWidthInches, 36);
   assert.equal(q.billedHeightInches, 36);
-  assert.equal(q.basePesewas, 2600);
+  assert.equal(q.basePesewas, 2340);
 });
 
 test('a 3.01 ft job moves up to the 4 ft roll', async () => {
@@ -33,7 +33,7 @@ test('a job wider than the widest roll is a bad request that names the limit', a
 test('a material with no rolls is charged as entered', async () => {
   const q = await quote(rule({ rolls: '[]' }));
   assert.equal(q.rollWidthInches, null);
-  assert.equal(q.basePesewas, 2300);
+  assert.equal(q.basePesewas, 2340);
 });
 
 test('roll widths are listed narrowest first and cannot repeat', () => {

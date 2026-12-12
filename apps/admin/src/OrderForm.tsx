@@ -7,7 +7,7 @@ import type { FinishingOptionRow, FinishingPick, PullUpPriceRow } from './Finish
 import { toast } from './toast';
 import { FileDrop } from './FileDrop';
 
-const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
 const key = () => crypto.randomUUID();
 
@@ -151,7 +151,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
   }
 
   const baseTotal = validEstimate ? estimate!.totalPesewas : 0;
-  const total = baseTotal + (pay.method === 'momo' ? Math.round(baseTotal * 0.01) : 0);
+  const total = baseTotal + (pay.method === 'momo' ? Math.ceil(Number((baseTotal * 0.01 / 10).toFixed(6))) * 10 : 0);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
