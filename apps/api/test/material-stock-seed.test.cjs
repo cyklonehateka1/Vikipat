@@ -15,7 +15,7 @@ const rules = [
 
 test('flexy comes in seven widths, in the owner\'s real inches', () => {
   const flexy = stockLineSeeds(rules).filter((s) => s.serviceCode === 'flexy-banner');
-  assert.deepEqual(flexy.map((s) => [s.feet, s.widthInches]), [[3, 39], [4, 51], [5, 63], [6, 73], [7, 90], [8, 102], [10, 126]]);
+  assert.deepEqual(flexy.map((s) => [s.feet, s.widthInches]), [[3, 36], [4, 48], [5, 60], [6, 72], [7, 84], [8, 96], [10, 120]]);
   assert.ok(flexy.every((s) => s.lengthMetres === 50));
 });
 

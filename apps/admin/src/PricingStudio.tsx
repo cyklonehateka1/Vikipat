@@ -24,7 +24,7 @@ function RollEditor({rows,length,onRows,onLength}:{rows:RollRow[];length:string;
   const update=(index:number,patch:Partial<RollRow>)=>onRows(rows.map((row,i)=>i===index?{...row,...patch}:row));
   return <div className="pricing-rolls">
     <h4>Roll widths</h4>
-    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. Each roll is charged on the size entered, or on the roll's real width: for a job entered in feet (so a 9 ft job on the 10 ft roll pays for 126 in), where a job entered in inches pays for the roll only when it is as wide as the roll (36 in on the 3 ft sticker roll = 40 in).</p>
+    <p className="muted">The widths this material comes in. A job is cut from the narrowest roll that fits its width. Each roll is charged on the size entered, or on the roll's real width: for a job entered in feet (so a 9 ft job on the 10 ft roll pays for 120 in), where a job entered in inches pays for the roll only when it is as wide as the roll (36 in on the 3 ft sticker roll = 40 in).</p>
     {rows.map((row,index)=><div className="pricing-roll-row" key={index}>
       <label>Sold as (ft)<input type="number" min="0.5" step="0.5" value={row.feet} onChange={e=>update(index,{feet:e.target.value})}/></label>
       <label>Real width (in)<input type="number" min="1" step="0.5" value={row.inches} onChange={e=>update(index,{inches:e.target.value})}/></label>

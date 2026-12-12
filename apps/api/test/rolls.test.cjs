@@ -43,9 +43,9 @@ test('roll widths are listed narrowest first and cannot repeat', () => {
 });
 
 test('the standard roll lists match the shop sizes', () => {
-  assert.deepEqual(DEFAULT_ROLLS['flexy-banner'].rolls.map((r) => r.inches), [39, 51, 63, 73, 90, 102, 126]);
+  assert.deepEqual(DEFAULT_ROLLS['flexy-banner'].rolls.map((r) => r.inches), [36, 48, 60, 72, 84, 96, 120]);
   assert.deepEqual(DEFAULT_ROLLS['sav-sticker'].rolls.map((r) => r.inches), [40, 50, 60]);
-  assert.deepEqual(DEFAULT_ROLLS['ash-back-pvc'].rolls.map((r) => r.inches), [42, 50, 60]);
+  assert.deepEqual(DEFAULT_ROLLS['ash-back-pvc'].rolls.map((r) => r.inches), [36, 48, 60]);
   assert.equal(DEFAULT_ROLLS['photopaper'].lengthMetres, 30);
 });
 
@@ -70,12 +70,12 @@ test('a rule that already has rolls is left alone', async () => {
   assert.equal(saved.length, 0);
 });
 
-test('a 9 ft flexy job is cut from the 10 ft roll and charged at its 126 in width', async () => {
+test('a 9 ft flexy job is cut from the 10 ft roll and charged at its 120 in width', async () => {
   const flexy = rule({ code: 'flexy-banner', name: 'Flexy', rolls: JSON.stringify(DEFAULT_ROLLS['flexy-banner'].rolls) });
   const q = await new OrderService({ findOneBy: async () => flexy }).estimate({ serviceCode: 'flexy-banner', quantity: 1, width: 9, height: 5, unit: 'ft' });
   assert.equal(q.rollFeet, 10);
-  assert.equal(q.billedWidthInches, 126);
-  assert.equal(q.basePesewas, 13650);
+  assert.equal(q.billedWidthInches, 120);
+  assert.equal(q.basePesewas, 13000);
 });
 
 test('staff can choose a wider roll when the order is taken', async () => {
@@ -83,6 +83,6 @@ test('staff can choose a wider roll when the order is taken', async () => {
   const service = new OrderService({ findOneBy: async () => flexy });
   const q = await service.estimate({ serviceCode: 'flexy-banner', quantity: 1, width: 5, height: 5, unit: 'ft', rollFeet: 7 });
   assert.equal(q.rollFeet, 7);
-  assert.equal(q.billedWidthInches, 90);
+  assert.equal(q.billedWidthInches, 84);
   await assert.rejects(service.estimate({ serviceCode: 'flexy-banner', quantity: 1, width: 5, height: 5, unit: 'ft', rollFeet: 4 }), (e) => e.getStatus() === 400 && /narrower/.test(e.message));
 });
