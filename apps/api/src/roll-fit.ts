@@ -10,6 +10,7 @@ const TOLERANCE_INCHES = 0.5;
 function widthInches(width: number, unit: string) {
   if (unit === 'in') return width;
   if (unit === 'cm') return width / 2.54;
+  if (unit === 'mm') return width / 25.4;
   if (unit === 'm') return width / 0.0254;
   return width * 12;
 }

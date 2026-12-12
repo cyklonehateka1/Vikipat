@@ -145,17 +145,17 @@ test('rejects roll widths that are not positive numbers', () => {
   assert.throws(() => calc(rule({ rolls: [{ feet: 3, inches: 0 }] }), 3), RangeError);
 });
 
-test('a roll set to charge at its width still bills the size entered', () => {
+test('a roll set to charge at its width bills a full 3 ft job as 40 in wide', () => {
   const rolls = [{ feet: 3, inches: 40, billAtRoll: true }, { feet: 4, inches: 50 }];
   const r = rule({ rolls, ratesPesewasPerSqFt: { online: 240, walk_in: 240, marketer: 220, affiliate: 220, employee: 210 } });
   const three = calculateLargeFormat(r, { width: 36, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
-  assert.equal(three.billedWidthInches, 36);
-  assert.equal(three.basePesewas, 2160);
+  assert.equal(three.billedWidthInches, 40);
+  assert.equal(three.basePesewas, 2400);
   const wider = calculateLargeFormat(r, { width: 42, height: 36, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
   assert.equal(wider.billedWidthInches, 42);
 });
 
-test('a 16 x 12 in sticker at 6.60 is 8.8, not billed at the roll width', () => {
+test('a 16 x 12 in sticker at 6.60 is 8.8, only a full 3 ft job is billed at 40 in', () => {
   const rolls = [{ feet: 3, inches: 40, billAtRoll: true }, { feet: 4, inches: 50 }];
   const r = rule({ rolls, ratesPesewasPerSqFt: { online: 660, walk_in: 660, marketer: 660, affiliate: 660, employee: 660 } });
   const result = calculateLargeFormat(r, { width: 16, height: 12, unit: 'in', quantity: 1, priceBook: 'walk_in', needsDesign: false });
@@ -168,9 +168,17 @@ test('any fraction of a tenth of a cedi rounds up', () => {
   assert.equal(result.basePesewas, 300);
 });
 
+test('every unit is charged on its real area', () => {
+  const price = (width, height, unit) => calculateLargeFormat(rule({ ratesPesewasPerSqFt: { online: 1000, walk_in: 1000, marketer: 1000, affiliate: 1000, employee: 1000 } }), { ...normalizeSize(width, height, unit), quantity: 1, priceBook: 'walk_in', needsDesign: false }).totalAreaSqFt;
+  const sqFt = 10.7639;
+  for (const [w, h, unit] of [[100, 100, 'cm'], [1000, 1000, 'mm'], [1, 1, 'm'], [39.3701, 39.3701, 'in'], [3.28084, 3.28084, 'ft']]) {
+    assert.ok(Math.abs(price(w, h, unit) - sqFt) < 0.001, `${w} x ${h} ${unit} gave ${price(w, h, unit)}`);
+  }
+});
+
 test('metric sizes convert to inches for small jobs and feet for large ones', () => {
   assert.deepEqual(normalizeSize(254, 127, 'mm'), { width: 10, height: 5, unit: 'in' });
   assert.deepEqual(normalizeSize(91.44, 152.4, 'cm'), { width: 3, height: 5, unit: 'ft' });
-  assert.deepEqual(normalizeSize(2, 1, 'm'), { width: 6.5617, height: 3.2808, unit: 'ft' });
+  assert.deepEqual(normalizeSize(2, 1, 'm'), { width: 6.56167979003, height: 3.28083989501, unit: 'ft' });
   assert.deepEqual(normalizeSize(3, 4, 'ft'), { width: 3, height: 4, unit: 'ft' });
 });

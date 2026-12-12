@@ -6,6 +6,7 @@ import { FinishingFields, PullUpFields, finishingBody, noFinishing, offeredFinis
 import type { FinishingOptionRow, FinishingPick, PullUpPriceRow } from './FinishingFields';
 import { toast } from './toast';
 import { FileDrop } from './FileDrop';
+import { priceOrder, type OrderBody, type PricedOrder } from './localPricing';
 
 const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
@@ -84,16 +85,18 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
   const [lines, setLines] = useState<Line[]>([]);
   const [activeKey, setActiveKey] = useState('');
   const [pay, setPay] = useState({ method: '' as PaymentChoice, reference: '', proofUrl: '', proofName: '' });
-  const [estimate, setEstimate] = useState<{ totalPesewas: number; requiresReview: boolean; lines: { name: string; totalPesewas: number }[] } | null>(null);
-  const [estimateInput, setEstimateInput] = useState('');
-  const [offlinePrice, setOfflinePrice] = useState(false);
-  const [busy, setBusy] = useState(false); const [uploading, setUploading] = useState(false); const [reviewing, setReviewing] = useState(false);
+  const [busy, setBusy] = useState(false); const [uploading, setUploading] = useState(false);
   const [requestKey] = useState(key); const [paymentKey] = useState(key);
   const [finishingRows, setFinishingRows] = useState<FinishingOptionRow[]>([]); const [pullups, setPullups] = useState<PullUpPriceRow[]>([]); const [dtf, setDtf] = useState<DtfRow[]>([]);
+  // The price lists load in the background and are kept on the device, so pricing works at once and offline.
   useEffect(() => {
-    api.finishingOptions<FinishingOptionRow[]>().then(setFinishingRows).catch(() => setFinishingRows([]));
-    api.pullupPrices<PullUpPriceRow[]>().then(setPullups).catch(() => setPullups([]));
-    api.dtfPrices<DtfRow[]>().then(setDtf).catch(() => setDtf([]));
+    const load = <T,>(name: string, fetch: () => Promise<T[]>, set: (rows: T[]) => void) => {
+      try { const saved = localStorage.getItem(`prices:${name}`); if (saved) set(JSON.parse(saved)); } catch { /* no saved copy */ }
+      fetch().then((rows) => { set(rows); try { localStorage.setItem(`prices:${name}`, JSON.stringify(rows)); } catch { /* storage full */ } }).catch(() => undefined);
+    };
+    load('finishing', () => api.finishingOptions<FinishingOptionRow[]>(), setFinishingRows);
+    load('pullups', () => api.pullupPrices<PullUpPriceRow[]>(), setPullups);
+    load('dtf', () => api.dtfPrices<DtfRow[]>(), setDtf);
   }, []);
 
   const printRules = useMemo(() => rules.filter((r) => !SERVICE_ONLY.includes(r.code)), [rules]);
@@ -131,18 +134,20 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
   };
   const allReady = lines.length > 0 && lines.every(lineReady);
   const currentInput = JSON.stringify(body());
-  const validEstimate = estimate && estimateInput === currentInput;
-
-  // Price the order as the details are filled in, once the form is complete.
+  // Priced here from the rates already loaded; the server prices it again when the order is saved.
+  const local = useMemo<{ estimate: PricedOrder | null; error: string }>(() => {
+    if (!allReady) return { estimate: null, error: '' };
+    try { return { estimate: priceOrder(body() as unknown as OrderBody, { rules, finishing: finishingRows, pullups, dtf, products }), error: '' }; }
+    catch (e) { return { estimate: null, error: errorText(e) }; }
+  }, [currentInput, rules, finishingRows, pullups, dtf, products]);
+  const estimate = local.estimate;
+  // A problem with the size or material shows as a toast once typing pauses.
   useEffect(() => {
-    const t = window.setTimeout(async () => {
-      if (!allReady) { setEstimate(null); return; }
-      setReviewing(true);
-      try { const result = await api.staffEstimate<NonNullable<typeof estimate>>(body()); setEstimate(result); setEstimateInput(currentInput); setOfflinePrice(false); }
-      catch (e) { setEstimate(null); setOfflinePrice(e instanceof TypeError); } finally { setReviewing(false); }
-    }, 700);
+    if (!local.error) return;
+    const t = window.setTimeout(() => toast(local.error), 600);
     return () => window.clearTimeout(t);
-  }, [currentInput]);
+  }, [local.error]);
+  const validEstimate = estimate !== null;
 
   async function upload(file: File | undefined, done: (url: string, name: string) => void) {
     if (!file) return;
@@ -163,7 +168,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
       window.requestAnimationFrame(() => formRef.current?.reportValidity());
       return;
     }
-    if (!validEstimate && !offlinePrice) { toast('Wait a moment for the price to appear, then create the order'); return; }
+    if (!validEstimate) { toast(local.error || 'Complete the items to see the price, then create the order'); return; }
     if (form.customerName.trim().length < 2) { toast('Enter the customer name'); return; }
     if (!form.customerPhone.trim() && !form.customerEmail.trim()) { toast('Enter the customer phone number or email'); return; }
     if (form.source === 'salesperson' && !form.salesperson.trim()) { toast('Enter the marketer name'); return; }
@@ -395,8 +400,8 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
         </section>
           <div className="ord-total">
             <div>
-              <span>{reviewing ? 'Working out the price…' : validEstimate ? 'Order total' : offlinePrice && allReady ? 'Offline: the price is worked out when this order syncs' : 'Add and complete an item to see the price'}</span>
-              <strong>{validEstimate ? money(total) : offlinePrice && allReady ? 'Priced on sync' : '-'}</strong>
+              <span>{validEstimate ? 'Order total' : local.error || 'Add and complete an item to see the price'}</span>
+              <strong>{validEstimate ? money(total) : '-'}</strong>
                             {validEstimate && estimate!.requiresReview && <span>Provisional: custom pricing needs confirming before payment.</span>}
             </div>
             <div className="btn-row"><button className="button primary" type="submit" disabled={busy || uploading}>{busy ? 'Saving…' : 'Create order'}</button></div>

@@ -48,7 +48,6 @@ async function mutateOrQueue<T>(type:string,payload:Record<string,unknown>,idFie
 export const api={
   editOrder:<T>(id:string,data:unknown)=>request<T>(`/admin/orders/${id}/edit`,{method:'PATCH',body:JSON.stringify(data)}),
   orderDetail:<T>(id:string)=>request<T>(`/admin/commerce/orders/${id}`),
-  staffEstimate:<T>(data:unknown)=>request<T>('/admin/orders/estimate',{method:'POST',body:JSON.stringify(data)}),
   recordPayment:<T>(id:string,data:unknown)=>mutateOrQueue<T>('payment.record',{...(data as Record<string,unknown>),orderId:id},'requestKey'),
   recordRefund:<T>(id:string,data:unknown)=>mutateOrQueue<T>('refund.record',{...(data as Record<string,unknown>),orderId:id},'requestKey'),
   confirmQuote:<T>(id:string,data:unknown)=>request<T>(`/admin/commerce/orders/${id}/quote`,{method:'PATCH',body:JSON.stringify(data)}),

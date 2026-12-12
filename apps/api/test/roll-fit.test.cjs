@@ -7,6 +7,12 @@ const { MaterialItem, ProductionJob, MaterialStockActivity, MaterialConsumption,
 
 const widths = [39, 51, 63];
 
+test('millimetres and centimetres are read as such, not as feet', () => {
+  assert.equal(rollFit({ width: 900, unit: 'mm' }, 39, widths), '');
+  assert.equal(rollFit({ width: 90, unit: 'cm' }, 39, widths), '');
+  assert.equal(rollFit({ width: 1500, unit: 'mm' }, 39, widths), 'too_small');
+});
+
 test('a job wider than the roll does not fit', () => {
   assert.equal(rollFit({ width: 5, unit: 'ft' }, 51, widths), 'too_small');
 });

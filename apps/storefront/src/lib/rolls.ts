@@ -18,7 +18,11 @@ export function isTooWide(material: PrintMaterial | undefined, width: number | n
   return width !== null && Boolean(material?.rolls?.length) && rollFor(material, width, unit) === null;
 }
 
-/** Width charged for a job: always the size entered; the roll only decides the stock used. */
-export function billedWidth(_material: PrintMaterial | undefined, width: number, _unit: DimensionUnit) {
-  return width;
+/** Width charged for a job: the size entered, except a full-width job on a roll set to charge at its width (3 ft = 40 in). */
+export function billedWidth(material: PrintMaterial | undefined, width: number, unit: DimensionUnit) {
+  const roll = rollFor(material, width, unit);
+  if (!roll?.billAtRoll) return width;
+  const widthInches = unit === 'in' ? width : width * 12;
+  if (widthInches < roll.feet * 12 - 1e-6) return width;
+  return unit === 'in' ? Math.max(width, roll.inches) : Math.max(width, roll.inches / 12);
 }
