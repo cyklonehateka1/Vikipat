@@ -314,8 +314,6 @@ export class OrderService implements OnApplicationBootstrap {
         if(dto.stage!==undefined&&dto.stage!==job.stage)throw new BadRequestException('An approval decision cannot also change the stage');
         const gateStage=dto.approvalGate==='internal'?'internal_review':'client_review';
         if(job.stage!==gateStage)throw new BadRequestException(`This job is not at ${gateStage}`);
-        const gatePermission=dto.approvalGate==='internal'?'jobs.review_internal':'jobs.review_client';
-        if(actor.role!=='admin'&&!hasPermission(actor.role,gatePermission))throw new ForbiddenException('Your role cannot resolve this approval gate');
         if(dto.approved){
           if(dto.approvalGate==='internal')job.internalApprovalStatus='approved';else job.clientApprovalStatus='approved';
           const forward=allowedProductionStages(departmentCode,job.stage,parsePlan(job.stagePlan)).find(stage=>stage!==job.stage&&stage!=='design'&&stage!=='blocked'&&stage!=='cancelled');
@@ -330,7 +328,6 @@ export class OrderService implements OnApplicationBootstrap {
         if(!allowedProductionStages(departmentCode,previousStage,parsePlan(job.stagePlan)).includes(targetStage))throw new BadRequestException(`Cannot move production job from ${previousStage} to ${targetStage}. Refresh the job and choose an allowed stage.`);
         if(!permittedProductionStages(departmentCode,previousStage,actor.role,parsePlan(job.stagePlan)).includes(targetStage))throw new ForbiddenException('Your role cannot make this stage change');
         if(dto.technique!==undefined||dto.checklist!==undefined){
-          if(!hasPermission(actor.role,'jobs.produce'))throw new ForbiddenException('Job production permission required');
           const spec=JSON.parse(job.specification||'{}') as {checklist?:Record<string,boolean>;[key:string]:unknown};
           if(dto.technique!==undefined)job.technique=dto.technique;
           if(dto.checklist!==undefined)spec.checklist={...spec.checklist,...dto.checklist};

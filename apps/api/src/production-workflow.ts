@@ -66,41 +66,9 @@ export function allowedProductionStages(department: DepartmentCode, stage: Produ
   return [stage, ...out];
 }
 
-// internal_review and client_review are approval gates: whoever resolves one
-// (approve forward, or reject back to design) is the same person regardless
-// of direction — the designer for internal_review, the secretary for
-// client_review. Every other stage is gated by whoever enters it next.
-const APPROVAL_GATES = new Set<ProductionStage>(['internal_review', 'client_review']);
-
-const STAGE_ENTRY_PERMISSION: Partial<Record<ProductionStage, Parameters<typeof hasPermission>[1]>> = {
-  design: 'jobs.design',
-  internal_review: 'jobs.review_internal',
-  client_review: 'jobs.review_client',
-  convert: 'jobs.produce',
-  print: 'jobs.produce',
-  finishing: 'jobs.finish',
-  produce: 'jobs.produce',
-  in_progress: 'orders.manage',
-  deliver: 'jobs.deliver',
-};
-
-function resolverStage(stage: ProductionStage, next: ProductionStage): ProductionStage {
-  if (APPROVAL_GATES.has(stage)) return stage;
-  if (APPROVAL_GATES.has(next)) return next;
-  return next;
-}
-
 export function permittedProductionStages(department: DepartmentCode, stage: ProductionStage, role: string, plan?: readonly ProductionStage[]): ProductionStage[] {
   if (!hasPermission(role, 'operations.read')) return [];
-  return allowedProductionStages(department, stage, plan).filter(next => {
-    if (next === stage) return true;
-    if (role === 'admin') return true;
-    if (stage === 'blocked' && hasPermission(role, 'jobs.assign')) return true;
-    if (next === 'blocked') return hasPermission(role, 'jobs.block') || hasPermission(role, 'jobs.assign');
-    if (next === 'cancelled') return hasPermission(role, 'jobs.assign');
-    const permission = STAGE_ENTRY_PERMISSION[resolverStage(stage, next)];
-    return permission ? hasPermission(role, permission) : false;
-  });
+  return allowedProductionStages(department, stage, plan).filter(next => next !== 'cancelled' || role === 'admin' || hasPermission(role, 'jobs.assign'));
 }
 
 // Simplified per-technique templates (no conditional branching on who presses

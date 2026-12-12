@@ -13,21 +13,13 @@ test('customization and secretarial have their own shorter machines', () => {
   assert.ok(!allowedProductionStages('secretarial', 'intake').includes('blocked'), 'secretarial jobs have no blocked state');
 });
 
-test('a designer may move design into internal_review', () => {
-  assert.ok(permittedProductionStages('large_format', 'design', 'designer').includes('internal_review'));
-});
-
-test('a secretary may resolve client_review but not internal_review', () => {
-  assert.ok(permittedProductionStages('large_format', 'client_review', 'secretary').includes('convert'));
-  assert.ok(!permittedProductionStages('large_format', 'design', 'secretary').includes('internal_review'));
-});
-
-test('a secretary cannot push a job out of internal_review into client_review, bypassing the designer\'s own review', () => {
-  assert.ok(!permittedProductionStages('large_format', 'internal_review', 'secretary').includes('client_review'));
-});
-
-test('a designer may resolve internal_review forward into client_review themselves', () => {
-  assert.ok(permittedProductionStages('large_format', 'internal_review', 'designer').includes('client_review'));
+test('any role can move a job through the stages and resolve both reviews', () => {
+  for (const role of ['designer', 'secretary', 'production_operator', 'office_assistant']) {
+    assert.ok(permittedProductionStages('large_format', 'design', role).includes('internal_review'), role);
+    assert.ok(permittedProductionStages('large_format', 'internal_review', role).includes('client_review'), role);
+    assert.ok(permittedProductionStages('large_format', 'client_review', role).includes('convert'), role);
+    assert.ok(permittedProductionStages('large_format', 'blocked', role).includes('design'), role);
+  }
 });
 
 test('admin may always move to any next stage', () => {
@@ -67,10 +59,8 @@ test('a blocked job returns to the first stage of its own plan', () => {
   assert.deepEqual(allowedProductionStages('large_format', 'blocked', plan), ['blocked', 'convert', 'cancelled']);
 });
 
-test('operators and designers can block a job but not cancel or unblock it, the secretary can do all three', () => {
+test('only admin and job managers can cancel a job', () => {
   assert.ok(permittedProductionStages('large_format', 'print', 'production_operator').includes('blocked'));
   assert.ok(!permittedProductionStages('large_format', 'print', 'production_operator').includes('cancelled'));
-  assert.deepEqual(permittedProductionStages('large_format', 'blocked', 'production_operator'), ['blocked']);
-  assert.ok(permittedProductionStages('large_format', 'blocked', 'secretary').includes('design'));
   assert.ok(permittedProductionStages('large_format', 'print', 'secretary').includes('cancelled'));
 });

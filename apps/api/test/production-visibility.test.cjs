@@ -131,14 +131,12 @@ for (const dto of [{stage:'design',assignedTo:'Other'}, {stage:'design',dueDate:
   });
 }
 
-test('specialist stage permission rejection rolls back every edit',async()=>{
-  const {service,state,messages}=fixture();
+test('an operator may move a job out of client review',async()=>{
+  const {service,state}=fixture();
   state.job.stage='client_review';
   const operator = { email: 'operator', role: 'production_operator', departmentId: state.job.departmentId, strict: true };
-  const before=structuredClone(state);
-  await assert.rejects(service.updateProductionJob('job',{stage:'design',internalNote:'Private'},operator),/Your role cannot/);
-  assert.deepEqual(state,before);
-  assert.equal(messages.length,0);
+  await service.updateProductionJob('job',{stage:'design'},operator);
+  assert.equal(state.job.stage,'design');
 });
 
 test('designer may move artwork and retain unchanged assignment metadata',async()=>{
@@ -194,11 +192,12 @@ test('a non-strict production operator from another department may still change 
   assert.equal(state.job.stage, 'finishing');
 });
 
-test('a non-strict designer working outside their department still cannot do production-operator work there', async () => {
+test('a non-strict designer outside their department can move a job on', async () => {
   const { service, state } = fixture();
   state.job.stage = 'print';
   const outsider = { email: 'loose-designer@vikipat.test', role: 'designer', departmentId: 'dept-other', strict: false };
-  await assert.rejects(service.updateProductionJob('job', { stage: 'finishing' }, outsider), /Your role cannot/);
+  await service.updateProductionJob('job', { stage: 'finishing' }, outsider);
+  assert.equal(state.job.stage, 'finishing');
 });
 
 test('customization produce cannot advance to deliver with an empty checklist', async () => {
