@@ -20,3 +20,7 @@ video-demos/
 .wrangler/
 .playwright-mcp/
 .claude/worktrees/
+
+apps/desktop/app/
+apps/desktop/release/
+apps/desktop/builder.json

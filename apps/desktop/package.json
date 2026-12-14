@@ -1,0 +1,16 @@
+{
+  "name": "@vikipat/desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Vikipat admin for Windows",
+  "author": "Vikipat Media Solutions",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "node scripts/build.cjs"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8"
+  }
+}
