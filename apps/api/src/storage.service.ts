@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
-import { dirname, join } from 'path';
+import { dirname, join, resolve, sep } from 'path';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
@@ -117,7 +117,9 @@ export class StorageService {
 
   async delete(key: string): Promise<void> {
     if (!this.configured) {
-      await unlink(join(this.uploadDirectory, key)).catch(() => undefined);
+      const root = resolve(this.uploadDirectory);
+      const target = resolve(root, key);
+      if (target.startsWith(root + sep)) await unlink(target).catch(() => undefined);
       return;
     }
     try {

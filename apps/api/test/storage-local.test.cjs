@@ -18,5 +18,9 @@ test('without object storage keys a file is saved on disk and served from /uploa
     assert.equal(fs.readFileSync(path.join(dir, result.key)).toString(), 'png');
     await storage.delete(result.key);
     assert.equal(fs.existsSync(path.join(dir, result.key)), false);
+    const outside = path.join(path.dirname(dir), `${path.basename(dir)}-keep.txt`);
+    fs.writeFileSync(outside, 'keep');
+    await storage.delete(`../${path.basename(outside)}`);
+    assert.equal(fs.existsSync(outside), true, 'a key that climbs out of the uploads folder is ignored');
   } finally { process.env = saved; }
 });
