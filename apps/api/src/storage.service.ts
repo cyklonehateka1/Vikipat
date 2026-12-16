@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto';
+import { mkdir, unlink, writeFile } from 'fs/promises';
+import { dirname, join } from 'path';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
@@ -34,6 +36,10 @@ export class StorageService {
 
   get configured(): boolean {
     return Boolean(process.env.S3_ENDPOINT && process.env.S3_ACCESS_KEY_ID && process.env.S3_SECRET_ACCESS_KEY);
+  }
+
+  private get uploadDirectory(): string {
+    return process.env.UPLOAD_DIRECTORY || 'uploads';
   }
 
   private get bucket(): string {
@@ -85,6 +91,14 @@ export class StorageService {
     const extension = options.kind === 'staff' ? ext : EXTENSIONS[file.mimetype] || '';
     const key = `${options.prefix}/${randomUUID()}${extension}`;
 
+    // Without object storage keys, files stay on this server's disk and are served from /uploads.
+    if (!this.configured) {
+      const target = join(this.uploadDirectory, key);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, file.buffer);
+      return { url: `${(process.env.API_PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '')}/uploads/${key}`, key, name: file.originalname };
+    }
+
     await this.s3().send(
       new PutObjectCommand({
         Bucket: this.bucket,
@@ -102,6 +116,10 @@ export class StorageService {
   }
 
   async delete(key: string): Promise<void> {
+    if (!this.configured) {
+      await unlink(join(this.uploadDirectory, key)).catch(() => undefined);
+      return;
+    }
     try {
       await this.s3().send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
     } catch (error) {
