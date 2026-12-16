@@ -11,6 +11,8 @@ type Report = {
   production: { openJobs: number; blocked: number; overdue: number; unassigned: number };
   quotes: { open: number; won: number; winRatePercent: number };
   inventory: { outOfStock: number; lowStock: number };
+  owed?: { count: number; totalPesewas: number; payLaterPesewas: number; partPaidPesewas: number; newInWindowPesewas: number; byVoucher: { name: string; pesewas: number }[] };
+  receivables?: { id: string; orderNumber: string; customerName: string; customerPhone: string; totalPesewas: number; collectedPesewas: number; payLater: boolean; voucherName: string; takenBy: string; ageDays: number; outstandingPesewas: number }[];
   revenueByDay: { date: string; revenuePesewas: number; orders: number }[];
   topMaterials: { code: string; name: string; revenuePesewas: number; jobs: number; areaSqFt: number }[];
   bySource: { source: string; orders: number; revenuePesewas: number; averagePesewas: number }[];
@@ -21,7 +23,7 @@ type MaterialRow = { id: string; name: string; unit: string; stockQuantity: numb
 type LoggedLine = { materialName: string; totalQuantity: number; unit: string };
 type FlagCounts = { customPriced: number; lateCancellations: number; unattended: number; shortfalls: number };
 
-const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (p: number) => 'GH₵ ' + Math.ceil(p / 100).toLocaleString('en-GH');
 const SEVERITY_ICON = { critical: <AlertTriangle />, warning: <AlertTriangle />, opportunity: <Lightbulb />, good: <CheckCircle2 /> };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const today = () => iso(new Date());
@@ -131,7 +133,17 @@ export default function Analytics({ notify, go }: { notify: (t: string) => void;
         <div><span>Orders</span><strong>{report.orders.total}<small>{report.orders.paid} paid · {report.orders.conversionPercent}% conversion</small></strong></div>
         <div><span>Average order</span><strong>{money(report.revenue.averageOrderPesewas)}<small>{report.revenue.refundedPesewas ? `${money(report.revenue.refundedPesewas)} refunded` : 'no refunds'}</small></strong></div>
         <div><span>Repeat customers</span><strong>{report.customers.repeatRatePercent}%<small>{report.customers.repeat} of {report.customers.total} · {report.customers.newInWindow} new</small></strong></div>
+        {report.owed && <div><span>Still owed by customers</span><strong style={report.owed.totalPesewas ? { color: '#B42318' } : undefined}>{money(report.owed.totalPesewas)}<small>{report.owed.count} order{report.owed.count === 1 ? '' : 's'} · {money(report.owed.payLaterPesewas)} pay later</small></strong></div>}
       </div>
+
+      {report.owed && report.owed.count > 0 && <section className="surface">
+        <div className="section-title"><div><h2>Money owed</h2><p>{money(report.owed.totalPesewas)} is still to be paid: {money(report.owed.payLaterPesewas)} on pay-later orders and {money(report.owed.partPaidPesewas)} on part-paid orders. {money(report.owed.newInWindowPesewas)} of it is from orders placed in this period.</p></div></div>
+        {report.owed.byVoucher.length > 0 && <p className="muted" style={{ padding: '0 20px' }}>Answerable by the employee who vouched: {report.owed.byVoucher.map((v) => `${v.name} ${money(v.pesewas)}`).join(' · ')}</p>}
+        <div className="grid-table" style={{ padding: '0 20px 16px' }}>
+          <div className="grid-row grid-head"><span>Order</span><span>Customer</span><span>Vouched by</span><span className="num">Age</span><span className="num">Paid</span><span className="num">Owes</span></div>
+          {report.receivables!.map((o) => <div className="grid-row" key={o.id}><span><strong>{o.orderNumber}</strong>{o.payLater ? <small style={{ display: 'block' }}>Pay later</small> : <small style={{ display: 'block' }}>Part paid</small>}</span><span>{o.customerName}<small style={{ display: 'block' }}>{o.customerPhone}</small></span><span>{o.payLater ? o.voucherName || '-' : '-'}{o.takenBy && <small style={{ display: 'block' }}>Taken by {o.takenBy}</small>}</span><span className="num">{o.ageDays}d</span><span className="num">{money(o.collectedPesewas)}</span><span className="num"><strong>{money(o.outstandingPesewas)}</strong></span></div>)}
+        </div>
+      </section>}
 
       {Boolean(report.revenue.byMethod?.length) && <section className="surface">
         <div className="section-title"><div><h2>How customers paid</h2><p>Payments received by each method.</p></div></div>

@@ -5,7 +5,7 @@ import { Type } from 'class-transformer';
 import { Request, Response } from 'express';
 import { AuditLog, BusinessPolicy, NotificationOutbox, Order, OrderItem, OrderRefund, OrderRevision, OrderStatusHistory, PaymentTransaction, ProductionJob, ProductionJobActivity, QuoteRequest } from './entities';
 import { lockedFindOne } from './db';
-import { balances, collectedFor, paymentState, ghs } from './finance';
+import { balances, collectedFor, paymentState, ghs, minimumDeposit, wholeCedi } from './finance';
 import { NotificationService } from './notification.service';
 import { ReceiptService } from './receipt.service';
 import { AdminOnlyGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
@@ -35,7 +35,7 @@ export class RecordPaymentDto {
 }
 /** Paying by mobile money adds 1% to the order itself. It is spread over the order's lines, so it reads as part of the price. */
 export const MOMO_FEE_RATE = 0.01;
-export const momoFee = (amountPesewas: number) => Math.ceil(Number((amountPesewas * MOMO_FEE_RATE / 10).toFixed(6))) * 10;
+export const momoFee = (amountPesewas: number) => wholeCedi(amountPesewas * MOMO_FEE_RATE);
 
 /** The new line totals once `uplift` has been spread in proportion to each line, the last line taking any rounding. */
 export function spreadUplift(lines: { totalPesewas: number; quantity: number }[], uplift: number) {
@@ -96,7 +96,7 @@ export class CommerceService {
     return isAdmin?view:{...view,refunds:[],refundedPesewas:0,refundReason:'',refundedAt:null,refundedBy:'',refundablePesewas:0,netCollectedPesewas:view.collectedPesewas,history:history.filter(h=>!/refund/i.test(h.note||''))};
   }
   private when(value:string) {const date=new Date(value);if(!Number.isFinite(date.getTime())||date.getTime()>Date.now()+60000)throw new BadRequestException('Payment date must be valid and cannot be in the future');return date;}
-  async payment(id:string,dto:RecordPaymentDto,actor:string) {
+  async payment(id:string,dto:RecordPaymentDto,actor:string,opts:{skipMinimum?:boolean}={}) {
     const occurredAt=this.when(dto.occurredAt);
     const queued:string[]=[];
     const recorded=await this.db.transaction(async m=>{
@@ -121,8 +121,9 @@ export class CommerceService {
         amount=order.totalPesewas;
       }
       if(amount>order.totalPesewas-collected)throw new BadRequestException('Payment exceeds the outstanding balance');
+      if(amount%100!==0&&amount!==order.totalPesewas-collected)throw new BadRequestException('Enter a whole-cedi amount');
       const after=collected+amount;
-      if(after<order.totalPesewas&&after<order.totalPesewas*0.7)throw new BadRequestException('Partial payments must bring the order to at least 70% paid');
+      if(!order.payLater&&!opts.skipMinimum&&after<minimumDeposit(order.totalPesewas))throw new BadRequestException(`Partial payments must bring the order to at least 70% paid (${ghs(minimumDeposit(order.totalPesewas))})`);
       const payment=await m.getRepository(PaymentTransaction).save({orderId:id,orderNumber:order.orderNumber,reference,amountPesewas:amount,provider:dto.method,currency:'GHS',status:'paid',paidAt:occurredAt,recordedBy:actor,externalReference:proof,proofUrl:dto.proofUrl||'',feePesewas:0});
       order.paymentStatus=paymentState(order.totalPesewas,collected+amount,order.refundedPesewas);
       if(order.paymentStatus==='paid'&&order.status==='awaiting_payment')order.status='paid';

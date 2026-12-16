@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 require('reflect-metadata');
 const { OrderService } = require('../dist/order.service');
-const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, MaterialConsumption, User } = require('../dist/entities');
+const { ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, MaterialConsumption, PaymentTransaction, User } = require('../dist/entities');
 
 const admin = { email: 'staff', role: 'admin', departmentId: null, strict: true };
 
@@ -18,6 +18,7 @@ function fixture({ failAudit = false, departmentCode = 'large_format' } = {}) {
       [ProductionJobActivity, { save: async activity => { if (failAudit) throw new Error('audit failed'); draft.activity.push(activity); } }],
       [OrderStatusHistory, { save: async history => draft.history.push(history) }],
       [Department, { findOne: async () => ({ id: draft.job.departmentId, code: departmentCode }) }],
+      [PaymentTransaction, { findBy: async () => [] }],
       [MaterialConsumption, { existsBy: async () => true }],
       [User, { existsBy: async () => true }],
     ]);
@@ -106,6 +107,8 @@ test('job list exposes allowed stages from the server policy', async () => {
   const { service } = fixture();
   service.jobs.find = async () => [{ id: 'done', stage: 'deliver', departmentId: 'dept-lf' }, { id: 'printing', stage: 'print', departmentId: 'dept-lf' }];
   service.departments = { find: async () => [{ id: 'dept-lf', code: 'large_format' }] };
+  service.orders = { findBy: async () => [] };
+  service.payments = { paidFor: async () => [] };
   const jobs = await service.listProductionJobs(admin);
   assert.deepEqual(jobs[0].allowedStages, ['deliver']);
   assert.deepEqual(jobs[1].allowedStages, ['print', 'finishing', 'deliver', 'blocked', 'cancelled']);
@@ -115,6 +118,8 @@ test('a job whose department cannot be resolved does not crash the whole list', 
   const { service } = fixture();
   service.jobs.find = async () => [{ id: 'orphan', stage: 'print', departmentId: 'dept-missing' }, { id: 'done', stage: 'deliver', departmentId: 'dept-lf' }];
   service.departments = { find: async () => [{ id: 'dept-lf', code: 'large_format' }] };
+  service.orders = { findBy: async () => [] };
+  service.payments = { paidFor: async () => [] };
   const jobs = await service.listProductionJobs(admin);
   assert.deepEqual(jobs[0].allowedStages, []);
   assert.deepEqual(jobs[1].allowedStages, ['deliver']);

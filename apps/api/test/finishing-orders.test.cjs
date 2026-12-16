@@ -44,7 +44,7 @@ const order = (items, extra = {}) => ({ customerName: 'Ama', customerEmail: 'a@b
 test('finishing is added to the order total and kept on the line', async () => {
   const { service, state } = fixture();
   await service.createGuest(order([banner({ finishing: { lamination: true, eyelets: 8 } })]), 'walk_in');
-  assert.equal(state.order.totalPesewas, 4680 + 2700 + 200);
+  assert.equal(state.order.totalPesewas, 4700 + 2700 + 200);
   const spec = JSON.parse(state.items[0].specification);
   assert.equal(spec.finishing.lamination.pesewas, 2700);
   assert.equal(spec.finishing.eyelets.extra, 2);
@@ -70,14 +70,14 @@ test('an affiliate order is priced at the affiliate rate', async () => {
   const { service, state } = fixture();
   await service.createGuest(order([banner()]), 'affiliate');
   assert.equal(state.order.source, 'affiliate');
-  assert.equal(state.order.totalPesewas, 4230);
+  assert.equal(state.order.totalPesewas, 4300);
 });
 
 test('an affiliate rate that was never set falls back to the marketer rate', async () => {
   const { service, state } = fixture();
   rule.affiliateRatePesewas = 0;
   try { await service.createGuest(order([banner()]), 'affiliate'); } finally { rule.affiliateRatePesewas = 235; }
-  assert.equal(state.order.totalPesewas, 4320);
+  assert.equal(state.order.totalPesewas, 4400);
 });
 
 test('a pull-up banner is priced from the price list and complete service starts at design', async () => {
@@ -96,5 +96,5 @@ test('a pull-up size that has no price is refused', async () => {
 test('the staff estimate prices an affiliate order at the affiliate rate', async () => {
   const { service } = fixture();
   const quote = await service.estimateStaff(order([banner()], { source: 'affiliate' }));
-  assert.equal(quote.totalPesewas, 4230);
+  assert.equal(quote.totalPesewas, 4300);
 });

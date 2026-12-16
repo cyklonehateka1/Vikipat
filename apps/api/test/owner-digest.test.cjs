@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 require('reflect-metadata');
 const { OwnerDigestService } = require('../dist/owner-digest.service');
 
-function fixture({ ordersCreated, collectedPesewas, customPriced, lateCancellations, unattendedJobs, lowStockMaterials }) {
+function fixture({ owedCount = 0, ordersCreated, collectedPesewas, customPriced, lateCancellations, unattendedJobs, lowStockMaterials }) {
   const orders = {
+    owedSummary: async () => ({ count: owedCount, totalPesewas: owedCount * 5000, payLaterPesewas: owedCount * 3000 }),
     ordersCreatedOn: async () => ({ count: ordersCreated, bySource: { online: 0, walk_in: 0, salesperson: 0 } }),
     flagCustomPricedItems: async () => Array(customPriced).fill({}),
     flagLateCancellations: async () => Array(lateCancellations).fill({}),
@@ -18,10 +19,11 @@ function fixture({ ordersCreated, collectedPesewas, customPriced, lateCancellati
 }
 
 test('the digest names the date, totals, and every flag category that fired', async () => {
-  const { service } = fixture({ ordersCreated: 3, collectedPesewas: 94000, customPriced: 1, lateCancellations: 0, unattendedJobs: 2, lowStockMaterials: ['Flexy banner roll'] });
+  const { service } = fixture({ owedCount: 2, ordersCreated: 3, collectedPesewas: 94000, customPriced: 1, lateCancellations: 0, unattendedJobs: 2, lowStockMaterials: ['Flexy banner roll'] });
   const digest = await service.buildDigest('2026-10-30');
   assert.match(digest.subject, /2026-10-30/);
   assert.match(digest.text, /3 orders/);
+  assert.match(digest.text, /Still owed by customers: GHS 100 on 2 orders \(GHS 60 pay later\)/);
   assert.match(digest.text, /1 custom-priced/);
   assert.match(digest.text, /2 unattended/);
   assert.match(digest.text, /Flexy banner roll/);

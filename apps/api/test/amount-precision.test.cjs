@@ -11,7 +11,7 @@ const { ghs } = require('../dist/finance');
 
 const errorsFor = (Dto, body) => validateSync(plainToInstance(Dto, body)).map((error) => error.property);
 
-test('staff can enter amounts with pesewas', () => {
+test('staff can enter amounts with pesewas on a refund', () => {
   const payment = { requestKey: '7b0b6c1e-6d8f-4d55-9a7a-3c1f1d1f2a10', method: 'cash', externalReference: 'R1', occurredAt: '2026-10-13T10:00:00Z' };
   assert.deepEqual(errorsFor(RecordPaymentDto, { ...payment, amountPesewas: 12550 }), []);
   assert.deepEqual(errorsFor(RefundOrderDto, { amountPesewas: 99, reason: 'Damaged' }), []);
@@ -23,7 +23,7 @@ test('product prices allow pesewas, at most 2 decimal places', () => {
   assert.ok(errorsFor(CreateProductDto, { ...product, price: 55.555 }).includes('price'));
 });
 
-test('a customer print job is priced to one decimal, rounded up, including the starting design fee', async () => {
+test('a customer print job is priced to a whole cedi, rounded up, including the starting design fee', async () => {
   const rule = {
     code: 'flexy-banner', name: 'Flexy', version: 1, active: true, allowCustomSize: true, fixedSizes: '',
     onlineRatePesewas: 260, walkInRatePesewas: 260, marketerRatePesewas: 240, employeeRatePesewas: 230,
@@ -31,10 +31,10 @@ test('a customer print job is priced to one decimal, rounded up, including the s
   };
   const service = new OrderService({ findOneBy: async () => rule });
   const quote = await service.estimate({ serviceCode: 'flexy-banner', width: 7.3, height: 2.9, unit: 'ft', quantity: 3, needsDesign: true });
-  for (const amount of [quote.basePesewas, quote.designFeePesewas, quote.totalPesewas]) assert.equal(amount % 10, 0);
+  for (const amount of [quote.basePesewas, quote.designFeePesewas, quote.totalPesewas]) assert.equal(amount % 100, 0);
 });
 
-test('amounts in messages read with 2 decimal places', () => {
-  assert.equal(ghs(125000), 'GHS 1,250.00');
-  assert.equal(ghs(8350), 'GHS 83.50');
+test('amounts in messages are whole cedis, rounded up', () => {
+  assert.equal(ghs(125000), 'GHS 1,250');
+  assert.equal(ghs(8350), 'GHS 84');
 });

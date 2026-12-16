@@ -5,11 +5,12 @@ import type { PricingRule } from './PricingStudio';
 import { FinishingFields, PullUpFields, finishingBody, noFinishing, offeredFinishing } from './FinishingFields';
 import type { FinishingOptionRow, FinishingPick, PullUpPriceRow } from './FinishingFields';
 import { toast } from './toast';
+import { SecretarialFields, useSecretarial } from './secretarial';
 import { FileDrop } from './FileDrop';
 import { priceOrder, type OrderBody, type PricedOrder } from './localPricing';
 import { normalizeSize, pickRoll } from '@vikipat/pricing-engine/core';
 
-const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const money = (p: number) => 'GH₵ ' + Math.ceil(p / 100).toLocaleString('en-GH');
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
 const key = () => crypto.randomUUID();
 
@@ -20,7 +21,7 @@ type Line = {
   key: string; kind: Kind; finishing: FinishingPick; serviceCode: string; productId: string; name: string;
   width: string; height: string; unit: Unit; quantity: number | string; needsDesign: boolean; designFee: string;
   unitPrice: string; description: string; artworkUrl: string; artworkName: string;
-  pullupMaterial: string; pullupLevel: string; pullupSize: string; dtfSize: string; rollFeet: string;
+  pullupMaterial: string; pullupLevel: string; pullupSize: string; dtfSize: string; rollFeet: string; secretarialCode: string;
 };
 type DtfRow = { size: string; label: string; pricePesewas: number; active: boolean };
 
@@ -33,7 +34,7 @@ const KINDS: { kind: Kind; label: string; hint: string }[] = [
   { kind: 'pullup', label: 'Pull-up banner', hint: 'Fixed price by material, service and size' },
   { kind: 'product', label: 'Shop product', hint: 'Something from the shop shelf' },
   { kind: 'customization', label: 'Customization and branding', hint: 'Branded items, apparel, gifts' },
-  { kind: 'secretarial', label: 'Secretarial service', hint: 'Typing, printing, binding and similar' },
+  { kind: 'secretarial', label: 'Secretarial service', hint: 'Copying, printing, typing, binding. Fixed price list' },
   { kind: 'custom', label: 'Other job', hint: 'Anything else, priced by hand' },
 ];
 const PRINT_CUT_MATERIALS = ['sav-sticker', 'transparent-sav'];
@@ -41,11 +42,11 @@ const SERVICE_ONLY = ['lamination', 'cutting-only', 'cutting-sav', 'cutting-tsav
 const LAMINATION = 'lamination';
 const CUTTING = 'cutting-only';
 const priced = (k: Kind) => ['print', 'print_cut', 'lamination', 'cutting'].includes(k);
-const handPriced = (k: Kind) => ['customization', 'secretarial', 'custom'].includes(k);
+const handPriced = (k: Kind) => ['customization', 'custom'].includes(k);
 
 const blank = (): Line => ({
   key: key(), kind: 'print', finishing: noFinishing, serviceCode: '', productId: '', name: '', width: '', height: '', unit: 'ft', quantity: 1,
-  needsDesign: false, designFee: '100', unitPrice: '', description: '', artworkUrl: '', artworkName: '', pullupMaterial: '', pullupLevel: '', pullupSize: '', dtfSize: '', rollFeet: '',
+  needsDesign: false, designFee: '100', unitPrice: '', description: '', artworkUrl: '', artworkName: '', pullupMaterial: '', pullupLevel: '', pullupSize: '', dtfSize: '', rollFeet: '', secretarialCode: '',
 });
 
 /** The rolls a job can be cut from: the narrowest that fits (chosen automatically) and any wider one. */
@@ -92,15 +93,29 @@ function CustomerLookup({ onPick }: { onPick: (c: CustomerMatch) => void }) {
 }
 
 export type PaymentChoice = '' | 'later' | 'cash' | 'momo' | 'bank_transfer' | 'cheque';
+type Method = 'cash' | 'momo' | 'bank_transfer' | 'cheque';
+type PayRow = { key: string; method: Method; amount: string; reference: string; proofUrl: string; proofName: string };
+const METHODS: [Method, string][] = [['cash', 'Cash'], ['momo', 'Mobile money'], ['bank_transfer', 'Bank transfer'], ['cheque', 'Cheque']];
+const wholeCedi = (p: number) => Math.ceil(Number((p / 100).toFixed(6))) * 100;
+const deposit = (total: number) => Math.min(total, wholeCedi(total * 0.7));
+const newRow = (pesewas: number): PayRow => ({ key: key(), method: 'cash', amount: pesewas > 0 ? String(pesewas / 100) : '', reference: '', proofUrl: '', proofName: '' });
 
-export default function OrderForm({ rules, products, onCreated, onQueued, onCancel }: { rules: PricingRule[]; products: Product[]; onCreated: (id: string) => void; onQueued: () => void; onCancel: () => void }) {
+export default function OrderForm({ rules, products, canChangePower = false, onCreated, onQueued, onCancel }: { rules: PricingRule[]; products: Product[]; canChangePower?: boolean; onCreated: (id: string) => void; onQueued: () => void; onCancel: () => void }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState({ customerName: '', customerEmail: '', customerPhone: '', source: 'walk_in', salesperson: '', fulfilmentMethod: 'pickup', deliveryAddress: '', deliveryLandmark: '', requestedDate: '', customerNote: '' });
   const [lines, setLines] = useState<Line[]>([]);
   const [activeKey, setActiveKey] = useState('');
-  const [pay, setPay] = useState({ method: '' as PaymentChoice, reference: '', proofUrl: '', proofName: '' });
+  const [mode, setMode] = useState<'' | 'now' | 'later'>('');
+  const [rows, setRows] = useState<PayRow[]>([]);
+  const [voucher, setVoucher] = useState('');
+  const [staff, setStaff] = useState<{ email: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false); const [uploading, setUploading] = useState(false);
-  const [requestKey] = useState(key); const [paymentKey] = useState(key);
+  const [requestKey] = useState(key);
+  const secretarial = useSecretarial();
+  useEffect(() => {
+    try { const saved = localStorage.getItem('staff:vouchers'); if (saved) setStaff(JSON.parse(saved)); } catch { /* no saved copy */ }
+    api.productionAssignees<{ email: string; name: string }[]>().then((list) => { setStaff(list); try { localStorage.setItem('staff:vouchers', JSON.stringify(list)); } catch { /* storage full */ } }).catch(() => undefined);
+  }, []);
   const [finishingRows, setFinishingRows] = useState<FinishingOptionRow[]>([]); const [pullups, setPullups] = useState<PullUpPriceRow[]>([]); const [dtf, setDtf] = useState<DtfRow[]>([]);
   // The price lists load in the background and are kept on the device, so pricing works at once and offline.
   useEffect(() => {
@@ -136,6 +151,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
       if (l.kind === 'dtf') return { type: 'dtf', ...base, dtfSize: l.dtfSize };
       if (l.kind === 'pullup') return { type: 'pullup', ...base, pullupMaterial: l.pullupMaterial, pullupLevel: l.pullupLevel, pullupSizeCm: Number(l.pullupSize) };
       if (l.kind === 'product') return { type: 'product', ...base, productId: l.productId };
+      if (l.kind === 'secretarial') return { type: 'secretarial', ...base, secretarialCode: l.secretarialCode, description: l.description };
       return { type: l.kind, ...base, name: l.name, unitPricePesewas: l.unitPrice ? Math.round(Number(l.unitPrice) * 100) : undefined, description: l.description };
     }),
   });
@@ -145,6 +161,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
     if (l.kind === 'dtf') return Boolean(l.dtfSize);
     if (l.kind === 'pullup') return Boolean(l.pullupMaterial && l.pullupLevel && l.pullupSize);
     if (l.kind === 'product') return Boolean(l.productId);
+    if (l.kind === 'secretarial') return Boolean(l.secretarialCode);
     return l.name.trim().length >= 2;
   };
   const allReady = lines.length > 0 && lines.every(lineReady);
@@ -152,9 +169,9 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
   // Priced here from the rates already loaded; the server prices it again when the order is saved.
   const local = useMemo<{ estimate: PricedOrder | null; error: string }>(() => {
     if (!allReady) return { estimate: null, error: '' };
-    try { return { estimate: priceOrder(body() as unknown as OrderBody, { rules, finishing: finishingRows, pullups, dtf, products }), error: '' }; }
+    try { return { estimate: priceOrder(body() as unknown as OrderBody, { rules, finishing: finishingRows, pullups, dtf, products, secretarial: secretarial.data }), error: '' }; }
     catch (e) { return { estimate: null, error: errorText(e) }; }
-  }, [currentInput, rules, finishingRows, pullups, dtf, products]);
+  }, [currentInput, rules, finishingRows, pullups, dtf, products, secretarial.data]);
   const estimate = local.estimate;
   // A problem with the size or material shows as a toast once typing pauses.
   useEffect(() => {
@@ -171,7 +188,23 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
   }
 
   const baseTotal = validEstimate ? estimate!.totalPesewas : 0;
-  const total = baseTotal + (pay.method === 'momo' ? Math.ceil(Number((baseTotal * 0.01 / 10).toFixed(6))) * 10 : 0);
+  const paidNow = rows.reduce((sum, r) => sum + Math.round((Number(r.amount) || 0) * 100), 0);
+  const momoSolo = mode === 'now' && rows.length === 1 && rows[0].method === 'momo' && paidNow === baseTotal && baseTotal > 0;
+  const total = baseTotal + (momoSolo ? wholeCedi(baseTotal * 0.01) : 0);
+  const minimum = deposit(baseTotal);
+  const balance = Math.max(0, baseTotal - paidNow);
+  const lastTotal = useRef(0);
+  useEffect(() => {
+    const before = lastTotal.current; lastTotal.current = baseTotal;
+    // A single full payment follows the order total as items change.
+    setRows((list) => (mode === 'now' && list.length === 1 && Math.round(Number(list[0].amount) * 100) === before ? [{ ...list[0], amount: baseTotal > 0 ? String(baseTotal / 100) : '' }] : list));
+  }, [baseTotal, mode]);
+  const setRow = (k: string, patch: Partial<PayRow>) => setRows((list) => list.map((r) => (r.key === k ? { ...r, ...patch } : r)));
+  function chooseMode(next: 'now' | 'later') {
+    const wrap = formRef.current?.querySelector('.ord-pay-method'); wrap?.removeAttribute('data-invalid'); wrap?.removeAttribute('data-error');
+    setMode(next);
+    setRows(next === 'now' ? [newRow(baseTotal)] : []);
+  }
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -188,13 +221,18 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
     if (!form.customerPhone.trim() && !form.customerEmail.trim()) { toast('Enter the customer phone number or email'); return; }
     if (form.source === 'salesperson' && !form.salesperson.trim()) { toast('Enter the marketer name'); return; }
     if (form.fulfilmentMethod === 'delivery' && !form.deliveryAddress.trim()) { toast('Enter the delivery address'); return; }
-    if (pay.method && pay.method !== 'later' && pay.method !== 'cash' && !pay.reference.trim() && !pay.proofUrl) { toast('Enter the transaction ID or upload a screenshot of the payment'); return; }
+    if (mode === 'later' && !voucher) { toast('Choose the employee who is vouching for this customer'); return; }
+    for (const r of rows) {
+      const amount = Number(r.amount);
+      if (!Number.isInteger(amount) || amount < 1) { toast('Enter each payment as a whole-cedi amount'); return; }
+      if (r.method !== 'cash' && !r.reference.trim() && !r.proofUrl) { toast('Enter the transaction ID or upload a screenshot of the payment'); return; }
+    }
+    if (paidNow > baseTotal) { toast('The payments add up to more than the order total'); return; }
+    if (mode === 'now' && paidNow < minimum) { toast(`At least ${money(minimum)} (70%) must be paid now`); return; }
     setBusy(true);
     try {
-      const payment = pay.method && pay.method !== 'later'
-        ? { requestKey: paymentKey, method: pay.method, externalReference: pay.reference.trim() || undefined, proofUrl: pay.proofUrl || undefined, occurredAt: new Date().toISOString() }
-        : undefined;
-      const r = await api.createOrder<{ id: string; paymentError?: string }>({ ...body(), payment });
+      const payments = rows.map((r) => ({ requestKey: r.key, method: r.method, amountPesewas: Math.round(Number(r.amount) * 100), externalReference: r.reference.trim() || undefined, proofUrl: r.proofUrl || undefined, occurredAt: new Date().toISOString() }));
+      const r = await api.createOrder<{ id: string; paymentError?: string }>({ ...body(), payLater: mode === 'later' || undefined, voucherEmail: mode === 'later' ? voucher : undefined, payments: payments.length ? payments : undefined });
       if (isQueued(r)) { onQueued(); return; }
       if (r.paymentError) toast(`Order created, but the payment was not recorded: ${r.paymentError}`);
       onCreated(r.id);
@@ -207,6 +245,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
     if (priced(l.kind)) return { title: material || kind, sub: [l.width && l.height ? `${l.width} × ${l.height} ${l.unit}` : '', `qty ${l.quantity}`].filter(Boolean).join(' · ') };
     if (l.kind === 'dtf') return { title: `DTF ${l.dtfSize || ''}`.trim(), sub: `qty ${l.quantity}` };
     if (l.kind === 'pullup') return { title: 'Pull-up banner', sub: [l.pullupSize && `${l.pullupSize} cm`, `qty ${l.quantity}`].filter(Boolean).join(' · ') };
+    if (l.kind === 'secretarial') return { title: secretarial.data?.services.find((s) => s.code === l.secretarialCode)?.name || kind, sub: `qty ${l.quantity}` };
     if (l.kind === 'product') return { title: products.find((p) => p.id === l.productId)?.name || 'Shop product', sub: `qty ${l.quantity}` };
     return { title: l.name || kind, sub: `qty ${l.quantity}` };
   };
@@ -315,6 +354,7 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
                     </select>
                   </label>
                 )}
+                {l.kind === 'secretarial' && <SecretarialFields data={secretarial.data} code={l.secretarialCode} quantity={l.quantity} description={l.description} canChangePower={canChangePower} onChange={(patch) => update(l.key, patch)} onReload={secretarial.reload} />}
                 {handPriced(l.kind) && (
                   <div style={{ display: 'grid', gap: 12 }}>
                     <label>Job name<input required minLength={2} value={l.name} onChange={(e) => update(l.key, { name: e.target.value })} /></label>
@@ -404,27 +444,45 @@ export default function OrderForm({ rules, products, onCreated, onQueued, onCanc
           <h3>Payment</h3>
           <div style={{ display: 'grid', gap: 12 }}>
             <div className="ord-pay-method" data-field>
-              <input className="ord-proxy" tabIndex={-1} aria-hidden required data-msg="Choose how the customer is paying" value={pay.method} onChange={() => {}} />
+              <input className="ord-proxy" tabIndex={-1} aria-hidden required data-msg="Choose how the customer is paying" value={mode} onChange={() => {}} />
               <div className="ord-choice">
-                {([['later', 'Not paid yet'], ['cash', 'Cash'], ['momo', 'Mobile money'], ['bank_transfer', 'Bank transfer'], ['cheque', 'Cheque']] as [PaymentChoice, string][]).map(([m, label]) => (
-                  <button type="button" key={m} className={pay.method === m ? 'on' : ''} onClick={(e) => {
-                    const wrap = e.currentTarget.closest('[data-field]'); wrap?.removeAttribute('data-invalid'); wrap?.removeAttribute('data-error');
-                    setPay({ ...pay, method: m });
-                  }}>{label}</button>
-                ))}
+                <button type="button" className={mode === 'now' ? 'on' : ''} onClick={() => chooseMode('now')}>Paying now</button>
+                <button type="button" className={mode === 'later' ? 'on' : ''} onClick={() => chooseMode('later')}>Pay later</button>
               </div>
             </div>
-            {pay.method && pay.method !== 'later' && (
+            {mode === 'later' && (
               <>
-                {pay.method !== 'cash' && (
-                  <>
-                    <label>Transaction ID<input required={!pay.proofUrl} data-msg="Enter the transaction ID or upload a screenshot" placeholder="Or upload a screenshot below" value={pay.reference} maxLength={150} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
-                    <FileDrop label="Screenshot of the payment" hint="Image or PDF" accept="image/*,.pdf" maxMB={10} uploading={uploading} value={pay.proofUrl ? { url: pay.proofUrl, name: pay.proofName } : null}
-                      onFile={(file) => upload(file, (url, name) => setPay((p) => ({ ...p, proofUrl: url, proofName: name })))} onClear={() => setPay((p) => ({ ...p, proofUrl: '', proofName: '' }))} />
-                  </>
-                )}
-                <p className="ord-hint">Full payment of {money(total)} is recorded with the order.</p>
+                <label>Employee vouching for this customer
+                  <select required value={voucher} onChange={(e) => setVoucher(e.target.value)}>
+                    <option value="">Choose an employee</option>
+                    {staff.map((u) => <option key={u.email} value={u.email}>{u.name || u.email}</option>)}
+                  </select>
+                </label>
+                <p className="ord-hint">The vouching employee answers for the balance if the customer does not pay. Work can start now, but nothing is delivered until the order is paid in full.</p>
               </>
+            )}
+            {mode === 'now' && <p className="ord-hint">At least {money(minimum)} (70%) is paid now. The rest can be paid when the order is done. The customer can split it across several methods.</p>}
+            {mode && rows.map((r, i) => (
+              <div key={r.key} className="ord-pay-row" style={{ display: 'grid', gap: 10, padding: 12, border: '1px solid var(--color-line)', borderRadius: 12 }}>
+                <div className="ord-choice">
+                  {METHODS.map(([m, label]) => <button type="button" key={m} className={r.method === m ? 'on' : ''} onClick={() => setRow(r.key, { method: m })}>{label}</button>)}
+                </div>
+                <div className="ord-grid">
+                  <label>Amount (GH₵)<input required type="number" min="1" step="1" inputMode="numeric" value={r.amount} onChange={(e) => setRow(r.key, { amount: e.target.value })} /></label>
+                  {r.method !== 'cash' && <label>Transaction ID<input required={!r.proofUrl} data-msg="Enter the transaction ID or upload a screenshot" placeholder="Or upload a screenshot below" value={r.reference} maxLength={150} onChange={(e) => setRow(r.key, { reference: e.target.value })} /></label>}
+                </div>
+                {r.method !== 'cash' && (
+                  <FileDrop label="Screenshot of the payment" hint="Image or PDF" accept="image/*,.pdf" maxMB={10} uploading={uploading} value={r.proofUrl ? { url: r.proofUrl, name: r.proofName } : null}
+                    onFile={(file) => upload(file, (url, name) => setRow(r.key, { proofUrl: url, proofName: name }))} onClear={() => setRow(r.key, { proofUrl: '', proofName: '' })} />
+                )}
+                {(rows.length > 1 || mode === 'later') && <div className="btn-row"><button type="button" className="button" onClick={() => setRows((list) => list.filter((x) => x.key !== r.key))}><Trash2 size={14} />Remove payment {i + 1}</button></div>}
+              </div>
+            ))}
+            {mode && rows.length < 4 && baseTotal > 0 && (mode === 'later' || balance > 0) && (
+              <div className="btn-row"><button type="button" className="button" onClick={() => setRows((list) => [...list, newRow(mode === 'now' ? balance : 0)])}><Plus size={14} />{rows.length ? 'Add another payment method' : 'Take a deposit now'}</button></div>
+            )}
+            {mode && baseTotal > 0 && (
+              <p className="ord-hint">Paid now {money(paidNow)} · Balance after this order {money(Math.max(0, baseTotal - paidNow))}{momoSolo ? ` · Customer pays ${money(total)} with the mobile money fee` : ''}</p>
             )}
           </div>
         </section>

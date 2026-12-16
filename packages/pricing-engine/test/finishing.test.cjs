@@ -17,22 +17,22 @@ const job = (overrides = {}) => ({ width: 3, height: 6, unit: 'ft', quantity: 1,
 
 test('a job with no finishing is priced as before', () => {
   const result = calculateLargeFormat(rule(), job());
-  assert.equal(result.basePesewas, 4680);
+  assert.equal(result.basePesewas, 4700);
   assert.equal(result.finishingPesewas, 0);
-  assert.equal(result.totalPesewas, 4680);
+  assert.equal(result.totalPesewas, 4700);
 });
 
 test('lamination is charged by the area printed', () => {
   const result = calculateLargeFormat(rule(), job({ finishing: { lamination: true } }));
   assert.equal(result.finishingPesewas, 2700);
-  assert.equal(result.totalPesewas, 4680 + 2700);
+  assert.equal(result.totalPesewas, 4700 + 2700);
   assert.equal(result.finishing.lamination.pesewas, 2700);
 });
 
 test('cutting is charged by the area and carries no method for the customer', () => {
   const result = calculateLargeFormat(rule(), job({ finishing: { cutting: true } }));
-  assert.equal(result.finishingPesewas, 2160);
-  assert.equal(result.finishing.cutting.pesewas, 2160);
+  assert.equal(result.finishingPesewas, 2200);
+  assert.equal(result.finishing.cutting.pesewas, 2200);
 });
 
 test('eyelets up to the free number for the size cost nothing', () => {
@@ -88,5 +88,5 @@ test('finishing changes the fingerprint', () => {
 test('the affiliate price book has its own rate', () => {
   const result = calculateLargeFormat(rule(), job({ priceBook: 'affiliate' }));
   assert.equal(result.ratePesewasPerSqFt, 235);
-  assert.equal(result.basePesewas, 4230);
+  assert.equal(result.basePesewas, 4300);
 });

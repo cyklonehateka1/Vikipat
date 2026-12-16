@@ -1,12 +1,14 @@
 import './env';
+import { telemetryEnabled } from './telemetry';
 import { ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { mkdirSync } from 'fs';
 import { AppModule } from './app.module';
+import { AtlasExceptionFilter, AtlasInterceptor, AtlasLogger } from './observability';
 
 async function bootstrap() {
   if (process.env.NODE_ENV === 'production' && (
@@ -17,7 +19,11 @@ async function bootstrap() {
 
   const uploadDirectory = process.env.UPLOAD_DIRECTORY || 'uploads';
   mkdirSync(uploadDirectory, { recursive: true });
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true, ...(telemetryEnabled ? { logger: new AtlasLogger() } : {}) });
+  if (telemetryEnabled) {
+    app.useGlobalFilters(new AtlasExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
+    app.useGlobalInterceptors(new AtlasInterceptor());
+  }
   app.disable('x-powered-by');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(compression());

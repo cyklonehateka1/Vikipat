@@ -134,7 +134,10 @@ const normalizeNumber = (value: number): number => Number(value.toFixed(6));
 /** Amounts always round up to the next 10 pesewas (one decimal place); float noise must not tip an exact amount over. */
 export const roundUpToTenth = (rawPesewas: number): number => Math.ceil(Number((rawPesewas / 10).toFixed(6))) * 10;
 
-const roundMoney = (rawPesewas: number, _mode: RoundingMode): number => roundUpToTenth(rawPesewas);
+/** Every amount is a whole cedi, always rounded up. */
+export const roundUpToCedi = (rawPesewas: number): number => Math.ceil(Number((rawPesewas / 100).toFixed(6))) * 100;
+
+const roundMoney = (rawPesewas: number, _mode: RoundingMode): number => roundUpToCedi(rawPesewas);
 
 const validate = (rule: LargeFormatRule, input: LargeFormatInput): void => {
   if (!rule.serviceCode || !rule.serviceName) throw new RangeError('A service code and name are required');
@@ -225,7 +228,7 @@ export const priceLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput)
   // A fee staff confirm is used as entered (pesewas, so 2 decimal places).
   // The starting fee a customer sees is rounded to whole cedis like the print.
   const designFeePesewas = input.needsDesign
-    ? input.confirmedDesignFeePesewas ?? roundMoney(rule.designMinimumPesewas, rule.roundingMode)
+    ? roundMoney(input.confirmedDesignFeePesewas ?? rule.designMinimumPesewas, rule.roundingMode)
     : 0;
   const reviewReasons = requiresDesignReview ? ['design_fee_requires_review'] : [];
   const normalized = {
@@ -275,4 +278,26 @@ export const priceLargeFormat = (rule: LargeFormatRule, input: LargeFormatInput)
     roundingStage: rule.roundingStage,
   };
   return { estimate, normalized };
+};
+
+export type SecretarialPower = 'light' | 'generator';
+export interface SecretarialDiscount { active: boolean; minQuantity: number; type: 'percent' | 'amount_per_unit'; value: number }
+export interface SecretarialQuote { unitPricePesewas: number; discountPesewas: number; totalPesewas: number; discounted: boolean }
+
+/** A fixed-price secretarial line: the price for the power source, less the quantity discount when it applies. */
+export const priceSecretarial = (
+  service: { lightPesewas: number; generatorPesewas: number | null },
+  power: SecretarialPower,
+  quantity: number,
+  discount?: SecretarialDiscount | null,
+): SecretarialQuote => {
+  const unitPricePesewas = power === 'generator' && service.generatorPesewas != null ? service.generatorPesewas : service.lightPesewas;
+  const gross = unitPricePesewas * quantity;
+  let discountPesewas = 0;
+  if (discount?.active && quantity >= discount.minQuantity && discount.value > 0) {
+    discountPesewas = discount.type === 'percent'
+      ? Math.round((gross * Math.min(discount.value, 100)) / 100)
+      : Math.min(Math.round(discount.value) * quantity, gross);
+  }
+  return { unitPricePesewas, discountPesewas, totalPesewas: roundUpToCedi(gross - discountPesewas), discounted: discountPesewas > 0 };
 };

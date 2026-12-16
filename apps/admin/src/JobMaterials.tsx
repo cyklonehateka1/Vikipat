@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api } from './api';
 
 type Roll = { id: string; label: string; remainingMetres: number };
-type Material = { id: string; name: string; unit: string; kind: 'roll' | 'count'; serviceCode?: string | null; rollWidthInches?: number | null; stockQuantity: number; rolls?: Roll[] };
+type Material = { id: string; name: string; unit: string; kind: 'roll' | 'count'; category?: string; serviceCode?: string | null; rollWidthInches?: number | null; stockQuantity: number; rolls?: Roll[] };
 type Line = { id: string; materialName: string; quantity: number; wastedQuantity: number; wasteReason: string; wasteNote: string; unit: string; recordedBy: string; createdAt: string; fitWarning?: string; fitBypassed?: boolean };
 
 export const WASTE_LABELS: Record<string, string> = { misprint: 'Misprint', cutting_error: 'Cutting error', machine_fault: 'Machine fault', damaged_roll: 'Damaged roll', other: 'Other' };
@@ -66,7 +66,7 @@ export function JobMaterials({ jobId, serviceCode, jobTitle, materials, canRecor
     {canRecord && <form onSubmit={(e) => { e.preventDefault(); save(false); }}>
       {rolled
         ? <label>Roll<select required data-msg="Choose the roll used" value={form.rollId} onChange={(e) => { setForm({ ...form, rollId: e.target.value }); setFitIssue(''); }}><option value="">Choose roll</option>{rollChoices.map((r) => <option key={r.id} value={r.id}>{r.material.rollWidthInches} in wide · {r.label} · {r.remainingMetres} m left</option>)}</select></label>
-        : <label>Material<select required data-msg="Choose the material used" value={form.materialId} onChange={(e) => setForm({ ...blank, materialId: e.target.value })}><option value="">Choose material</option>{materials.filter((m) => m.kind === 'count').map((m) => <option key={m.id} value={m.id}>{m.name} ({m.stockQuantity} {m.unit} left)</option>)}</select></label>}
+        : <label>Material<select required data-msg="Choose the material used" value={form.materialId} onChange={(e) => setForm({ ...blank, materialId: e.target.value })}><option value="">Choose material</option>{materials.filter((m) => m.kind === 'count' && m.category !== 'ink' && m.category !== 'machine').map((m) => <option key={m.id} value={m.id}>{m.name} ({m.stockQuantity} {m.unit} left)</option>)}</select></label>}
       <label>Quantity used{material ? ` (${material.unit})` : ''}<input required type="number" min="0.01" step="0.01" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></label>
       <label>Quantity wasted<input type="number" min="0" step="0.01" placeholder="0" value={form.wasted} onChange={(e) => setForm({ ...form, wasted: e.target.value })} /></label>
       {wasted > 0 && <>

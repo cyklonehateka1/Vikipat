@@ -146,6 +146,10 @@ export class Order {
   @Column({default: ''}) salesperson!: string;
   /** The staff member who took the order; empty for online orders. */
   @Column({default: ''}) takenBy!: string;
+  /** The customer pays after the work is done; an employee vouches and answers for the balance. */
+  @Column({default: false}) payLater!: boolean;
+  @Column({default: ''}) voucherEmail!: string;
+  @Column({default: ''}) voucherName!: string;
   @Column('integer', {default: 0}) deliveryFeePesewas!: number;
   /** Internal marker that the order total already includes the mobile money 1%, so it is never added twice. */
   @Column('integer', {default: 0}) momoUpliftPesewas!: number;
@@ -448,6 +452,9 @@ export class ReleaseOverride {
   @CreateDateColumn() createdAt!: Date;
 }
 
+export const MATERIAL_CATEGORIES = ['media', 'ink', 'supplies', 'hardware', 'machine'] as const;
+export type MaterialCategory = (typeof MATERIAL_CATEGORIES)[number];
+
 /** A raw consumable (vinyl, ink, paper) tracked separately from finished-goods Product stock. */
 @Entity('material_items')
 export class MaterialItem {
@@ -457,6 +464,7 @@ export class MaterialItem {
   @Column('decimal',{precision:12,scale:2,transformer:{to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) stockQuantity!: number;
   @Column('decimal',{precision:12,scale:2,transformer:{to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) lowStockThreshold!: number;
   @Column({default:'count'}) kind!: 'roll' | 'count';
+  @Column({default:'media'}) category!: MaterialCategory;
   @Column('decimal',{precision:12,scale:4,nullable:true,transformer:{to:(v:number|null)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) rollWidthMetres!: number | null;
   @Column({type:'varchar',nullable:true}) serviceCode!: string | null;
   @Column('decimal',{precision:5,scale:2,default:90,transformer:{to:(v:number)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) tolerancePercent!: number;
@@ -629,4 +637,22 @@ export class ExpenseRevision {
   @Column() changedBy!: string;
   @Column() reason!: string;
   @CreateDateColumn() createdAt!: Date;
+}
+
+/** One fixed-price secretarial service. Light and generator are the two columns of the printed price list. */
+@Entity('secretarial_services')
+export class SecretarialService {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ unique: true }) code!: string;
+  @Column() category!: string;
+  @Column() name!: string;
+  @Column() unit!: string;
+  @Column('integer') lightPesewas!: number;
+  @Column({ type: 'integer', nullable: true }) generatorPesewas!: number | null;
+  @Column({ default: true }) active!: boolean;
+  @Column('integer', { default: 0 }) sortOrder!: number;
+  @Column({ default: '' }) note!: string;
+  @Column('integer', { default: 1 }) version!: number;
+  @CreateDateColumn() createdAt!: Date;
+  @UpdateDateColumn() updatedAt!: Date;
 }

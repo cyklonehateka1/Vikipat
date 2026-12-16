@@ -127,3 +127,35 @@ label[data-invalid]::after{content:attr(data-error);flex:1 0 100%;order:99;font-
 .ord-pay-method[data-invalid]::after{content:attr(data-error);font-size:.75rem;font-weight:500;color:#B42318}
 .ord-total .ord-fee{display:block;margin-top:2px;font-size:.8rem;color:var(--color-on-dark-muted)}
 .ord-hint{margin:0;font-size:.8rem;color:var(--color-muted)}
+
+/* Secretarial services: power source and the price list quote */
+.sec-fields{display:grid;gap:14px}
+.sec-power{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--color-line);border-radius:12px;background:#fff;flex-wrap:wrap}
+.sec-power-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--color-stone);color:var(--color-ink);flex:none}
+.sec-power-icon.generator{background:#FBE9DD;color:#9A4A12}
+.sec-power-icon svg{width:17px;height:17px}
+.sec-power-text{display:grid;gap:1px;min-width:0;flex:1 1 180px}
+.sec-power-text strong{font-size:.875rem}
+.sec-power-text small,.sec-power-note{font-size:.75rem;color:var(--color-subtle)}
+.sec-power-toggle button:disabled{opacity:.6;cursor:progress}
+.sec-quote{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--color-line);border-radius:12px;background:#fff;font-size:.875rem}
+.sec-quote>div{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.sec-quote small{color:var(--color-subtle)}
+.sec-discount{color:var(--color-green)}
+.sec-quote-total{padding-top:8px;border-top:1px solid var(--color-line)}
+.sec-quote-total strong{font-size:1rem}
+
+/* Secretarial studio (admin pricing) */
+.sec-discount-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end}
+.sec-discount-form>.sandbox-check{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.sec-discount-form>.button{grid-column:5;grid-row:2}
+@media (max-width:900px){.sec-discount-form{grid-template-columns:1fr 1fr}.sec-discount-form>.button{grid-column:1/-1;grid-row:auto}}
+.sec-history{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:1px solid var(--color-line)}
+.sec-history li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--color-line);font-size:.8125rem}
+.sec-groups{display:grid;gap:8px}
+.sec-group{border:1px solid var(--color-line);border-radius:12px;overflow:hidden;background:#fff}
+.sec-group-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border:0;background:var(--color-paper);font:inherit;cursor:pointer;text-align:left}
+.sec-group-head[aria-expanded=true]{border-bottom:1px solid var(--color-line)}
+.sec-grid .grid-row{grid-template-columns:minmax(220px,3fr) 1fr 1fr 80px;align-items:center;padding-left:16px;padding-right:16px}
+.sec-grid input[type=number]{width:100%;max-width:110px;text-align:right}
+.sec-note{display:block;color:#9A4A12;margin-top:2px}

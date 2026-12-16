@@ -1,8 +1,9 @@
-import { ForbiddenException, Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AddProductionJobNoteDto, CreateGuestOrderDto, StaffOrderDto, CreateOnlineOrderDto, LargeFormatEstimateDto, LogMaterialConsumptionDto, ReleaseOrderDto, RequestTrackingOtpDto, UpdateOrderStatusDto, UpdateProductionJobDto, VerifyTrackingOtpDto } from './dto';
 import { CommerceService, EditOrderDto, RecordRefundDto } from './commerce.service';
+import { ghs, minimumDeposit } from './finance';
 import { MaterialService } from './material.service';
 import { OrderService } from './order.service';
 import { ReceiptService } from './receipt.service';
@@ -39,14 +40,23 @@ export class AdminOrderController {
   @Get('production/assignees') assignees(){return this.orders.assignableStaff()}
   @Get('production/jobs') jobs(@Req() request:Request){return this.orders.listProductionJobs(request.user!)}
   @Post('estimate') estimate(@Req() request:Request,@Body() dto:CreateGuestOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.orders.estimateStaff(dto)}
+  @Get('owing') find(@Req() request:Request,@Query('q') q:string){if(!request.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');return this.orders.findOwing(q||'')}
   @Post() async create(@Req() request:Request,@Body() dto:StaffOrderDto){
     if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');
-    const {payment,...order}=dto;
-    if(payment&&!request.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');
+    const {payment,payments,...order}=dto;
+    const parts=payments?.length?payments:payment?[payment]:[];
+    if(parts.length&&!request.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');
     const created=await this.orders.createGuest(order,staffSource(dto.source),request.user!.email);
-    if(!payment)return created;
-    try{await this.commerce.payment(String(created.id),{...payment,amountPesewas:created.totalPesewas as number},request.user!.email);return created}
-    catch(e){return {...created,paymentError:e instanceof Error?e.message:'The payment was not recorded'}}
+    if(!parts.length)return created;
+    const total=created.totalPesewas as number;
+    const amounts=parts.map(p=>p.amountPesewas??total);
+    try{
+      const paying=amounts.reduce((a,b)=>a+b,0);
+      if(paying>total)throw new BadRequestException('The payments add up to more than the order total');
+      if(!order.payLater&&paying<minimumDeposit(total))throw new BadRequestException(`Payments must bring the order to at least 70% paid (${ghs(minimumDeposit(total))})`);
+      for(const [i,part] of parts.entries())await this.commerce.payment(String(created.id),{...part,amountPesewas:amounts[i]},request.user!.email,{skipMinimum:true});
+      return created;
+    }catch(e){return {...created,paymentError:e instanceof Error?e.message:'The payment was not recorded'}}
   }
   @Post(':id/release') release(@Req() request:Request,@Param('id') id:string,@Body() dto:ReleaseOrderDto){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');if(dto.overrideReason&&!request.user!.permissions.includes('jobs.release_unpaid'))throw new ForbiddenException('Permission to release an unpaid order is required');return this.orders.releaseOrderToProduction(id,request.user!.email,dto.overrideReason?{reason:dto.overrideReason}:undefined,{commandId:dto.commandId,deviceId:dto.deviceId,expectedVersion:dto.expectedVersion})}
   @Patch(':id/edit') edit(@Req() request:Request,@Param('id') id:string,@Body() dto:EditOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.editOrder(id,dto,request.user!.email,`${request.ip||''} · ${String(request.headers['user-agent']||'').slice(0,120)}`)}

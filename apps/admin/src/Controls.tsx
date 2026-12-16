@@ -14,7 +14,7 @@ type Tab = 'flags' | 'reconciliation';
 
 const TAB_LABEL: Record<Tab, string> = { flags: 'Flags', reconciliation: 'Reconciliation' };
 
-type MaterialItem = { version?: number;
+type MaterialItem = { version?: number; category: 'media' | 'ink' | 'supplies' | 'hardware' | 'machine';
   id: string; name: string; unit: string; stockQuantity: number; lowStockThreshold: number; lowStock: boolean;
   kind: 'roll' | 'count'; rollWidthMetres: number | null; rollWidthInches: number | null; serviceCode: string | null;
   rolls: RollRecord[]; usedUpRolls: number;
@@ -176,15 +176,18 @@ function FlagsTab() {
   );
 }
 
+type MaterialCategory = MaterialItem['category'];
+const CATEGORY_LABELS: Record<MaterialCategory, string> = { media: 'Print media', ink: 'Inks', supplies: 'Supplies', hardware: 'Hardware', machine: 'Machines' };
+
 export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50', paid: '', supplier: '' });
+  const [form, setForm] = useState({ name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', category: 'supplies' as MaterialCategory, rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50', paid: '', supplier: '' });
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState<PricingRule[]>([]);
-  const [filter, setFilter] = useState<'all' | 'low' | 'roll' | 'count'>('all');
+  const [filter, setFilter] = useState<'all' | 'low' | MaterialCategory>('all');
   const [tab, setTab] = useState<'stock' | 'usage' | 'purchases'>('stock');
   const [page, setPage] = useState(0);
   const [query, setQuery] = useState('');
@@ -200,7 +203,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
   useEffect(() => { load(); api.pricingRules<PricingRule[]>().then(setRules).catch(() => {}); }, []);
   useEffect(() => { if (addSignal) setAdding(true); }, [addSignal]);
 
-  const emptyForm = { name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50', paid: '', supplier: '' };
+  const emptyForm = { name: '', unit: '', stockQuantity: '', lowStockThreshold: '', kind: 'count' as 'roll' | 'count', category: 'supplies' as MaterialCategory, rollWidthValue: '', rollWidthUnit: 'ft' as 'ft'|'in'|'cm', serviceCode: '', tolerancePercent: '', rollInches: '', rollCount: '1', rollLength: '50', paid: '', supplier: '' };
 
   async function addMaterial(e: React.FormEvent) {
     e.preventDefault();
@@ -226,6 +229,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
         stockQuantity: Number(form.stockQuantity) || 0,
         lowStockThreshold: Number(form.lowStockThreshold) || 0,
         kind: 'count',
+        category: form.category,
         ...(Number(form.stockQuantity) > 0 ? { costPesewas: Math.round(Number(form.paid) * 100), supplier: form.supplier } : {}),
         ...(form.tolerancePercent ? { tolerancePercent: Number(form.tolerancePercent) } : {}),
       });
@@ -279,9 +283,9 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
 
   if (loading) return <p className="muted" role="status">Loading materials…</p>;
 
-  const counts = { all: materials.length, low: materials.filter((m) => m.lowStock).length, roll: materials.filter((m) => m.kind === 'roll').length, count: materials.filter((m) => m.kind === 'count').length };
+  const counts = { all: materials.length, low: materials.filter((m) => m.lowStock).length, ...Object.fromEntries((Object.keys(CATEGORY_LABELS) as MaterialCategory[]).map((c) => [c, materials.filter((m) => m.category === c).length])) as Record<MaterialCategory, number> };
   const needle = query.trim().toLowerCase();
-  const shown = materials.filter((m) => (filter === 'all' || (filter === 'low' ? m.lowStock : m.kind === filter)) && (!needle || m.name.toLowerCase().includes(needle)));
+  const shown = materials.filter((m) => (filter === 'all' || (filter === 'low' ? m.lowStock : m.category === filter)) && (!needle || m.name.toLowerCase().includes(needle)));
   const PAGE_SIZE = 10;
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const safePage = Math.min(page, pages - 1);
@@ -307,7 +311,8 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
             <header><div><h2>Add a material</h2></div><button type="button" onClick={() => setAdding(false)} aria-label="Close"><X /></button></header>
         <form className="material-add-form" onSubmit={addMaterial}>
                     <div className="staff-add-grid">
-            <label>Kind<select value={form.kind} onChange={(e) => setForm({ ...emptyForm, kind: e.target.value as 'roll' | 'count' })}><option value="count">Count</option><option value="roll">Roll</option></select></label>
+            <label>Kind<select value={form.kind} onChange={(e) => setForm({ ...emptyForm, kind: e.target.value as 'roll' | 'count' })}><option value="count">Count</option><option value="roll">Roll of print media</option></select></label>
+            {form.kind === 'count' && <label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as MaterialCategory })}>{(Object.keys(CATEGORY_LABELS) as MaterialCategory[]).map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}</select></label>}
             {form.kind === 'count' ? <>
               <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
               <label>Unit<input required placeholder="sq ft, litre, sheet" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} /></label>
@@ -336,8 +341,7 @@ export function Materials({ addSignal = 0 }: { addSignal?: number }) {
           <div className="pills">
           <button className={filter === 'all' ? 'active' : ''} onClick={() => { setFilter('all'); setPage(0); }}>All · {counts.all}</button>
           <button className={(filter === 'low' ? 'active ' : '') + 'tone-bad'} onClick={() => { setFilter('low'); setPage(0); }}>Low stock · {counts.low}</button>
-          <button className={filter === 'roll' ? 'active' : ''} onClick={() => { setFilter('roll'); setPage(0); }}>Roll · {counts.roll}</button>
-          <button className={filter === 'count' ? 'active' : ''} onClick={() => { setFilter('count'); setPage(0); }}>Count · {counts.count}</button>
+          {(Object.keys(CATEGORY_LABELS) as MaterialCategory[]).filter((c) => counts[c] > 0).map((c) => <button key={c} className={filter === c ? 'active' : ''} onClick={() => { setFilter(c); setPage(0); }}>{CATEGORY_LABELS[c]} · {counts[c]}</button>)}
           </div>
         </div>
         <div className="grid-table materials-grid">

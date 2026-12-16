@@ -5,7 +5,7 @@ import { NotificationService } from './notification.service';
 import { receiptToken } from './receipt.token';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { lockedFindOne } from './db';
 import { NotificationOutbox, Order, OrderStatusHistory, PaymentTransaction } from './entities';
 
@@ -88,6 +88,10 @@ export class PaymentService {
     }));
 
     return { reference, authorizationUrl, accessCode, providerConfigured: Boolean(authorizationUrl) };
+  }
+
+  async paidFor(orderIds: string[]) {
+    return orderIds.length ? this.payments.find({ where: { orderId: In(orderIds) } }) : [];
   }
 
   async listAdminPayments() {

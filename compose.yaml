@@ -31,6 +31,10 @@ services:
       HOST: 0.0.0.0
       PORT: 3000
       UPLOAD_DIRECTORY: /app/uploads
+      ATLAS_URL: ${ATLAS_URL:-}
+      ATLAS_KEY: ${ATLAS_KEY:-}
+      ATLAS_SERVICE: vikipat-api
+      ATLAS_HOST_NAME: vikipat-vps
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}

@@ -1,4 +1,5 @@
 import FinishingStudio from './FinishingStudio';
+import SecretarialStudio from './SecretarialStudio';
 import { useEffect, useRef, useState } from 'react';
 import { Calculator, Check, FlaskConical, History, Plus, Ruler, Save, Trash2 } from 'lucide-react';
 import { api } from './api';
@@ -157,6 +158,7 @@ export default function PricingStudio({rules,onReload,notify}:Props){
         </div>
       </section>
       <FinishingStudio rules={rules.map(r=>({code:r.code,name:r.name}))} notify={notify}/>
+      <SecretarialStudio notify={notify}/>
     </div>
     <aside className="pricing-panel side-panel">
       <div className="panel-head"><span className="muted">Try it</span><strong>{selected.name}</strong></div>

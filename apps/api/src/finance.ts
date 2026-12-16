@@ -1,6 +1,10 @@
 import { Order, PaymentTransaction } from './entities';
-/** An amount for people to read, always with 2 decimal places: "GHS 1,250.00". */
-export const ghs = (pesewas: number) => `GHS ${(Math.round(pesewas) / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Amounts are whole cedis, always rounded up. */
+export const wholeCedi = (pesewas: number) => Math.ceil(Number((pesewas / 100).toFixed(6))) * 100;
+/** An amount for people to read, a whole number: "GHS 1,250". */
+export const ghs = (pesewas: number) => `GHS ${(wholeCedi(pesewas) / 100).toLocaleString('en-GH', { maximumFractionDigits: 0 })}`;
+/** What must be in before work starts: 70% of the order, rounded up, never more than the order. */
+export const minimumDeposit = (totalPesewas: number) => Math.min(totalPesewas, wholeCedi(totalPesewas * 0.7));
 export const successfulPayment = (p: PaymentTransaction) => ['paid', 'refunded'].includes(p.status);
 export function collectedFor(order: Order, payments: PaymentTransaction[]) {
   return payments.filter(p => p.orderId === order.id && successfulPayment(p)).reduce((s,p) => s+p.amountPesewas,0);

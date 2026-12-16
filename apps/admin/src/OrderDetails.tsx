@@ -10,7 +10,7 @@ import { describeFinishing } from './FinishingFields';
 import { toast } from './toast';
 import { FileDrop } from './FileDrop';
 
-const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const money = (p: number) => 'GH₵ ' + Math.ceil(p / 100).toLocaleString('en-GH');
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action');
 const key = () => crypto.randomUUID();
 const stamp = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' }).format(new Date(iso));
@@ -20,7 +20,7 @@ const METHODS: Record<string, string> = { cash: 'Cash', momo: 'Mobile money', ba
 type Item = { id: string; name: string; kind: string; quantity: number; unitPricePesewas: number; totalPesewas: number; specification: string };
 type Detail = {
   id: string; orderNumber: string; customerName: string; customerEmail: string; customerPhone: string; source: string; status: string; paymentStatus: string;
-  totalPesewas: number; requiresReview: boolean; createdAt: string; takenBy: string; salesperson: string; promisedDate: string; customerNote: string;
+  totalPesewas: number; requiresReview: boolean; createdAt: string; takenBy: string; payLater: boolean; voucherName: string; voucherEmail: string; salesperson: string; promisedDate: string; customerNote: string;
   collectedPesewas: number; refundedPesewas: number; refundablePesewas: number; outstandingPesewas: number;
   items: Item[];
   payments: { id: string; amountPesewas: number; feePesewas: number; provider: string; externalReference: string; proofUrl: string; status: string; paidAt: string; createdAt: string; recordedBy: string }[];
@@ -143,6 +143,8 @@ export default function OrderDetails({ id, onBack, onChanged, canRecordPayment, 
           </div>
           <span className="ord-pill">{words(order.status)}</span>
           <span className={'ord-pill ' + paymentTone}>{words(order.paymentStatus)}</span>
+          {order.payLater && <span className="ord-pill warn">Pay later</span>}
+          {order.outstandingPesewas > 0 && order.status !== 'cancelled' && <span className="ord-pill bad">Owes {money(order.outstandingPesewas)}</span>}
           <SyncStatusBadge status={subjectSyncStatus(commands, 'orderId', order.id)} />
         </div>
         <div className="action-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -213,6 +215,8 @@ export default function OrderDetails({ id, onBack, onChanged, canRecordPayment, 
 
           <section className="ord-card">
             <h3>Money</h3>
+            {order.payLater && <p className="ord-hint" style={{ marginBottom: 10 }}>Pay later. {order.voucherName || order.voucherEmail} vouched for this customer and answers for the balance if it is not paid. Taken by {order.takenBy || 'not recorded'}.</p>}
+            {order.outstandingPesewas > 0 && order.status !== 'cancelled' && <p className="ord-hint" style={{ marginBottom: 10 }}>Work can go ahead, but delivery stays blocked until the {money(order.outstandingPesewas)} balance is paid.</p>}
             <div className="ord-kv">
               <div><span>Order total</span><span>{money(order.totalPesewas)}</span></div>
               <div><span>Paid</span><span>{money(order.collectedPesewas)}</span></div>
@@ -272,15 +276,16 @@ export default function OrderDetails({ id, onBack, onChanged, canRecordPayment, 
                 {mode === 'refund' && policy && <details><summary>Refund policy</summary><p style={{ fontSize: '.85rem' }}>{policy}</p></details>}
                 <div className="ord-choice">{Object.entries(METHODS).filter(([m]) => m !== 'paystack' || mode === 'refund').map(([m, label]) => <button type="button" key={m} className={pay.method === m ? 'on' : ''} onClick={() => setPay({ ...pay, method: m })}>{label}</button>)}</div>
                 <div className="ord-grid">
-                  <label>Amount (GH₵)<input autoFocus required type="number" min="0.01" step="0.01" max={(mode === 'refund' ? order.refundablePesewas : order.outstandingPesewas) / 100} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
+                  <label>Amount (GH₵)<input autoFocus required type="number" min="1" step={(mode === 'refund' ? order.refundablePesewas : order.outstandingPesewas) % 100 ? 'any' : '1'} max={(mode === 'refund' ? order.refundablePesewas : order.outstandingPesewas) / 100} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
                   <label>Date and time<input required type="datetime-local" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
                 </div>
+                {mode === 'payment' && !order.payLater && order.collectedPesewas === 0 && <p className="ord-hint">At least 70% ({money(Math.min(order.totalPesewas, Math.ceil(order.totalPesewas * 0.7 / 100) * 100))}) must be paid first. Several payments by different methods are fine.</p>}
                 {(pay.method !== 'cash' || mode === 'refund') && <label>Transaction ID{mode === 'payment' ? <small> or upload a screenshot</small> : null}<input maxLength={150} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>}
                 {mode === 'payment' && pay.method !== 'cash' && (
                   <FileDrop label="Screenshot of the payment" hint="Image or PDF, up to 10 MB" accept="image/*,.pdf" maxMB={10} value={pay.proofUrl ? { url: pay.proofUrl, name: pay.proofName } : null}
                     onFile={(file) => uploadProof(file)} onClear={() => setPay((p) => ({ ...p, proofUrl: '', proofName: '' }))} />
                 )}
-                {momoPending && Math.round(Number(pay.amount) * 100) === order.outstandingPesewas && order.collectedPesewas === 0 && <div className="ord-momo">Customer pays <strong>{money(order.outstandingPesewas + Math.round(order.outstandingPesewas * 0.01))}</strong></div>}
+                {momoPending && Math.round(Number(pay.amount) * 100) === order.outstandingPesewas && order.collectedPesewas === 0 && <div className="ord-momo">Customer pays <strong>{money(order.outstandingPesewas + Math.ceil(order.outstandingPesewas * 0.01 / 100) * 100)}</strong></div>}
                 {mode === 'refund' && <>
                   <label>Reason the customer will see<textarea required minLength={3} value={refund.reason} onChange={(e) => setRefund({ ...refund, reason: e.target.value })} /></label>
                   <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={refund.cancel} onChange={(e) => setRefund({ ...refund, cancel: e.target.checked })} />Cancel the remaining work</label>

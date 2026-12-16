@@ -55,7 +55,8 @@ export class LargeFormatEstimateDto {
 export class OrderLineItemDto {
   @IsIn(['large_format','product','custom','customization','secretarial','pullup','dtf']) type!: 'large_format'|'product'|'custom'|'customization'|'secretarial'|'pullup'|'dtf';
   @ValidateIf(o=>o.type==='dtf') @IsIn(['A1','A2','A3','A4']) dtfSize?:string;
-  @ValidateIf(o=>['custom','customization','secretarial'].includes(o.type)) @IsString() @Length(2,160) name?:string;
+  @ValidateIf(o=>o.type==='secretarial') @IsString() @Length(2,80) secretarialCode?:string;
+  @ValidateIf(o=>['custom','customization'].includes(o.type)) @IsString() @Length(2,160) name?:string;
   @IsOptional() @IsInt() @Min(1) @Max(100000000) unitPricePesewas?:number;
   @IsOptional() @StripTags() @IsString() @Length(0,2000) description?:string;
   @IsOptional() @IsUrl({require_protocol:true}) artworkUrl?:string;
@@ -109,11 +110,16 @@ export class CreateGuestOrderDto {
   @IsOptional() @IsString() @Length(0,500) artworkLink?: string;
   @IsOptional() @IsIn(['upload','link','design_service','later']) artworkOption?: 'upload'|'link'|'design_service'|'later';
   @IsOptional() @IsString() @Length(0,0) website?: string;
+  /** Staff orders only: the customer pays later and the employee named in voucherEmail answers for it. */
+  @IsOptional() @IsBoolean() payLater?: boolean;
+  @IsOptional() @IsString() @Length(0,254) voucherEmail?: string;
 }
 
 /** Payment taken at the counter, recorded together with the order so it also survives an offline queue. */
 export class OrderPaymentDto {
   @IsUUID() requestKey!: string;
+  /** Left out, it means the whole order total (older queued orders). */
+  @IsOptional() @IsInt() @Min(1) @Max(100000000) amountPesewas?: number;
   @IsIn(['cash','momo','bank_transfer','cheque']) method!: 'cash'|'momo'|'bank_transfer'|'cheque';
   @IsOptional() @IsString() @Length(0,150) externalReference?: string;
   @IsOptional() @IsUrl({require_protocol:true}) proofUrl?: string;
@@ -121,6 +127,8 @@ export class OrderPaymentDto {
 }
 export class StaffOrderDto extends CreateGuestOrderDto {
   @IsOptional() @ValidateNested() @Type(() => OrderPaymentDto) payment?: OrderPaymentDto;
+  /** One entry per method when a customer splits the payment, e.g. part cash and part mobile money. */
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => OrderPaymentDto) @ArrayMaxSize(4) payments?: OrderPaymentDto[];
 }
 
 /** Public checkout requires an explicit choice; staff orders use their own payment workflow. */
@@ -179,6 +187,7 @@ export class CreateMaterialItemDto {
   @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000000) stockQuantity!:number;
   @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000000) lowStockThreshold!:number;
   @IsOptional() @IsIn(['roll','count']) kind?:'roll'|'count';
+  @IsOptional() @IsIn(['media','ink','supplies','hardware','machine']) category?:'media'|'ink'|'supplies'|'hardware'|'machine';
   @ValidateIf(o=>o.kind==='roll') @IsNumber() @Min(0.01) @Max(10000) rollWidthValue?:number;
   @ValidateIf(o=>o.kind==='roll') @IsIn(['ft','in','cm']) rollWidthUnit?:'ft'|'in'|'cm';
   @ValidateIf(o=>o.kind==='roll') @IsString() @Length(2,80) serviceCode?:string;
@@ -194,6 +203,7 @@ export class UpdateMaterialItemDto {
   @IsOptional() @IsString() @Length(1,40) unit?:string;
   @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000000) stockQuantity?:number;
   @IsOptional() @IsNumber({maxDecimalPlaces:2}) @Min(0) @Max(1000000) lowStockThreshold?:number;
+  @IsOptional() @IsIn(['media','ink','supplies','hardware','machine']) category?:'media'|'ink'|'supplies'|'hardware'|'machine';
   @IsOptional() @IsIn(['roll','count']) kind?:'roll'|'count';
   @ValidateIf(o=>o.kind==='roll') @IsNumber() @Min(0.01) @Max(10000) rollWidthValue?:number;
   @ValidateIf(o=>o.kind==='roll') @IsIn(['ft','in','cm']) rollWidthUnit?:'ft'|'in'|'cm';
@@ -328,6 +338,24 @@ export class DtfPriceDto {
   @IsIn(['A1','A2','A3','A4']) size!: string;
   @IsInt() @Min(1) @Max(100000000) pricePesewas!: number;
   @IsBoolean() active!: boolean;
+}
+export class SecretarialPriceDto {
+  @IsString() @Length(2,80) code!:string;
+  @IsInt() @Min(1) @Max(10000000) lightPesewas!:number;
+  @IsOptional() @IsInt() @Min(1) @Max(10000000) generatorPesewas?:number|null;
+  @IsBoolean() active!:boolean;
+}
+export class SaveSecretarialPricesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => SecretarialPriceDto) prices!:SecretarialPriceDto[];
+}
+export class SaveSecretarialDiscountDto {
+  @IsBoolean() active!:boolean;
+  @IsInt() @Min(2) @Max(100000) minQuantity!:number;
+  @IsIn(['percent','amount_per_unit']) type!:'percent'|'amount_per_unit';
+  @IsInt() @Min(1) @Max(10000000) value!:number;
+}
+export class SetSecretarialPowerDto {
+  @IsIn(['light','generator']) power!:'light'|'generator';
 }
 export class SaveDtfPricesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @ValidateNested({ each: true }) @Type(() => DtfPriceDto) prices!: DtfPriceDto[];

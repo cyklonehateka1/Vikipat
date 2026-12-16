@@ -4,7 +4,7 @@ require('reflect-metadata');
 const { computeRollConsumption, stockLineWidthMatches } = require('../dist/roll-consumption');
 const { OrderService } = require('../dist/order.service');
 const { STICKER_ROLLS } = require('../dist/roll-sizes');
-const { MaterialItem, MaterialRoll, MaterialConsumption, MaterialStockActivity, ServicePriceRule, ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department } = require('../dist/entities');
+const { MaterialItem, MaterialRoll, MaterialConsumption, MaterialStockActivity, ServicePriceRule, ProductionJob, ProductionJobActivity, Order, OrderStatusHistory, Department, PaymentTransaction } = require('../dist/entities');
 
 const INCHES = 0.0254;
 const line = (id, inches, stockQuantity, name = `Sticker ${inches}in`) => ({ id, kind: 'roll', serviceCode: 'sav-sticker', name, rollWidthMetres: inches * INCHES, stockQuantity, version: 1 });
@@ -127,6 +127,7 @@ function jobFixture({ existingConsumption = false, lines = [], rolls = [] } = {}
     repos.set(ProductionJobActivity, { save: async (a) => { state.activity.push(a); } });
     repos.set(OrderStatusHistory, { save: async (h) => { state.history.push(h); } });
     repos.set(Department, { findOne: async () => ({ id: 'dept-lf', code: 'large_format' }) });
+    repos.set(PaymentTransaction, { findBy: async () => [] });
     return fn({ connection: { options: { type: 'sqlite' } }, getRepository: (entity) => repos.get(entity) });
   } } };
   const notify = async () => {};

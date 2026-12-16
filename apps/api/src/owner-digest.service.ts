@@ -27,18 +27,20 @@ export class OwnerDigestService {
 
   async buildDigest(forDate: string) {
     const start = new Date(`${forDate}T00:00:00.000Z`), end = new Date(`${forDate}T23:59:59.999Z`);
-    const [created, customPriced, lateCancellations, unattendedJobs, materials, payments] = await Promise.all([
+    const [created, customPriced, lateCancellations, unattendedJobs, materials, payments, owed] = await Promise.all([
       this.orders.ordersCreatedOn(forDate),
       this.orders.flagCustomPricedItems(forDate, forDate),
       this.orders.flagLateCancellations(forDate, forDate),
       this.orders.flagUnattendedJobs(forDate),
       this.materials.list(),
       this.payments.find({ where: { status: 'paid', paidAt: Between(start, end) } }),
+      this.orders.owedSummary(),
     ]);
     const collectedPesewas = payments.reduce((sum, p) => sum + p.amountPesewas, 0);
     const lowStock = materials.filter((m) => m.lowStock);
     const lines = [
       `${plural(created.count, 'order')}, ${ghs(collectedPesewas)} collected.`,
+      owed.count ? `Still owed by customers: ${ghs(owed.totalPesewas)} on ${plural(owed.count, 'order')} (${ghs(owed.payLaterPesewas)} pay later).` : 'No customer balances outstanding.',
       `${plural(customPriced.length, 'custom-priced item')} to review.`,
       `${plural(lateCancellations.length, 'late cancellation or refund', 'late cancellations or refunds')}.`,
       `${plural(unattendedJobs.length, 'unattended production stage change')}.`,

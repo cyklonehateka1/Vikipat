@@ -15,7 +15,7 @@ type CustomerDetail = Customer & {
   orders: { id: string; orderNumber: string; source: string; status: string; paymentStatus: string; totalPesewas: number; refundedPesewas: number; createdAt: string }[];
 };
 
-const money = (p: number) => 'GH₵ ' + (p / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (p: number) => 'GH₵ ' + Math.ceil(p / 100).toLocaleString('en-GH');
 const when = (v: string | null) => (v ? new Intl.DateTimeFormat('en-GH', { dateStyle: 'medium' }).format(new Date(v)) : 'Never');
 
 type AuditEntry = { id: string; action: string; actorEmail: string; createdAt: string; details: { before?: Record<string, string>; after?: Record<string, string>; [key: string]: unknown } };

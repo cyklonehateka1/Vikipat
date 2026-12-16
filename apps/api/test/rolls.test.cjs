@@ -33,7 +33,7 @@ test('a job wider than the widest roll is a bad request that names the limit', a
 test('a material with no rolls is charged as entered', async () => {
   const q = await quote(rule({ rolls: '[]' }));
   assert.equal(q.rollWidthInches, null);
-  assert.equal(q.basePesewas, 2340);
+  assert.equal(q.basePesewas, 2400);
 });
 
 test('roll widths are listed narrowest first and cannot repeat', () => {

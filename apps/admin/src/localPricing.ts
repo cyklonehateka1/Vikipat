@@ -1,13 +1,14 @@
-import { priceLargeFormat, normalizeSize, type FinishingRules, type LargeFormatRule } from '@vikipat/pricing-engine/core';
+import { priceLargeFormat, priceSecretarial, normalizeSize, roundUpToCedi, type FinishingRules, type LargeFormatRule } from '@vikipat/pricing-engine/core';
 import { priceBookForSource, type OrderSource } from '@vikipat/domain';
 import type { PricingRule } from './PricingStudio';
 import type { FinishingOptionRow, PullUpPriceRow } from './FinishingFields';
 import { PULLUP_LEVELS, PULLUP_MATERIALS } from './FinishingFields';
+import type { SecretarialData } from './secretarial';
 
 type DtfRow = { size: string; label: string; pricePesewas: number; active: boolean };
 type Product = { id: string; name: string; price: number; stock: number; status: string };
 
-export type PricingData = { rules: PricingRule[]; finishing: FinishingOptionRow[]; pullups: PullUpPriceRow[]; dtf: DtfRow[]; products: Product[] };
+export type PricingData = { rules: PricingRule[]; finishing: FinishingOptionRow[]; pullups: PullUpPriceRow[]; dtf: DtfRow[]; products: Product[]; secretarial?: SecretarialData | null };
 export type PricedOrder = { lines: { name: string; totalPesewas: number }[]; requiresReview: boolean; totalPesewas: number };
 
 // Same service codes the server takes lamination and cutting rates from.
@@ -21,7 +22,7 @@ type Item = {
   type: string; quantity: number; serviceCode?: string; width?: number; height?: number; unit?: 'ft' | 'in' | 'cm' | 'mm' | 'm';
   needsDesign?: boolean; designFeePesewas?: number; finishing?: { lamination?: boolean; cutting?: boolean; eyelets?: number };
   pullupMaterial?: PullUpPriceRow['material']; pullupLevel?: PullUpPriceRow['level']; pullupSizeCm?: number; dtfSize?: string;
-  productId?: string; name?: string; unitPricePesewas?: number; rollFeet?: number;
+  productId?: string; secretarialCode?: string; name?: string; unitPricePesewas?: number; rollFeet?: number;
 };
 export type OrderBody = { source: string; deliveryFeePesewas?: number; items: Item[] };
 
@@ -96,6 +97,11 @@ export function priceOrder(order: OrderBody, data: PricingData): PricedOrder {
       const row = data.dtf.find((s) => s.size === item.dtfSize && s.active);
       if (!row) throw new Error(`DTF ${item.dtfSize} is not priced yet.`);
       lines.push({ name: `DTF print ${row.label}`, totalPesewas: row.pricePesewas * item.quantity });
+    } else if (item.type === 'secretarial') {
+      const row = data.secretarial?.services.find((s) => s.code === item.secretarialCode && s.active);
+      if (!data.secretarial || !row) throw new Error('That secretarial service is not available.');
+      const quote = priceSecretarial(row, data.secretarial.settings.power, item.quantity, data.secretarial.settings.discount);
+      lines.push({ name: row.name, totalPesewas: quote.totalPesewas });
     } else if (item.type === 'product') {
       const product = data.products.find((p) => p.id === item.productId && p.status === 'Active');
       if (!product) throw new Error('Product is unavailable');
@@ -106,5 +112,5 @@ export function priceOrder(order: OrderBody, data: PricingData): PricedOrder {
       lines.push({ name: item.name ?? '', totalPesewas: (item.unitPricePesewas || 0) * item.quantity });
     }
   }
-  return { lines, requiresReview, totalPesewas: lines.reduce((sum, l) => sum + l.totalPesewas, 0) + (order.deliveryFeePesewas || 0) };
+  return { lines, requiresReview, totalPesewas: roundUpToCedi(lines.reduce((sum, l) => sum + l.totalPesewas, 0) + (order.deliveryFeePesewas || 0)) };
 }

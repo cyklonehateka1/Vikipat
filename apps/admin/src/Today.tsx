@@ -2,7 +2,7 @@ import { AlertTriangle, CalendarClock, CircleDollarSign, Hourglass, Inbox, UserX
 import { money } from './main';
 
 type Job = { id: string; jobNumber: string; customerName: string; title: string; stage: string; assignedTo: string; dueDate: string };
-type Order = { id: string; status: string; paymentStatus: string; totalPesewas: number };
+type Order = { id: string; status: string; paymentStatus: string; totalPesewas: number; outstandingPesewas?: number; payLater?: boolean; requiresReview?: boolean };
 type Props = { jobs: Job[]; orders: Order[]; newQuotes: number; go: (view: 'operations' | 'orders' | 'quotes') => void };
 
 const OPEN = (job: Job) => !['deliver', 'cancelled'].includes(job.stage);
@@ -17,15 +17,16 @@ export default function Today({ jobs, orders, newQuotes, go }: Props) {
   const waiting = open.filter(job => job.stage === 'client_review');
   const blocked = open.filter(job => job.stage === 'blocked');
   const unassigned = open.filter(job => !job.assignedTo);
-  const unpaid = orders.filter(order => order.paymentStatus !== 'paid' && !['completed', 'cancelled'].includes(order.status));
-  const unpaidTotal = unpaid.reduce((sum, order) => sum + order.totalPesewas, 0);
+  const unpaid = orders.filter(order => (order.outstandingPesewas ?? (order.paymentStatus === 'paid' ? 0 : order.totalPesewas)) > 0 && order.status !== 'cancelled' && !order.requiresReview);
+  const unpaidTotal = unpaid.reduce((sum, order) => sum + (order.outstandingPesewas ?? order.totalPesewas), 0);
+  const laterCount = unpaid.filter(order => order.payLater).length;
   const tiles = [
     { icon: <AlertTriangle />, label: 'Overdue jobs', value: overdue.length, tone: overdue.length ? 'bad' : '', to: 'operations' as const },
     { icon: <CalendarClock />, label: 'Due today', value: dueToday.length, tone: '', to: 'operations' as const },
     { icon: <Hourglass />, label: 'Waiting on the client', value: waiting.length, tone: '', to: 'operations' as const },
     { icon: <AlertTriangle />, label: 'Blocked jobs', value: blocked.length, tone: blocked.length ? 'bad' : '', to: 'operations' as const },
     { icon: <UserX />, label: 'Not assigned yet', value: unassigned.length, tone: '', to: 'operations' as const },
-    { icon: <CircleDollarSign />, label: 'Orders not fully paid', value: unpaid.length, note: unpaid.length ? money(unpaidTotal) + ' in total' : '', tone: '', to: 'orders' as const },
+    { icon: <CircleDollarSign />, label: 'Orders not fully paid', value: unpaid.length, note: unpaid.length ? money(unpaidTotal) + ' still owed' + (laterCount ? ` · ${laterCount} pay later` : '') : '', tone: '', to: 'orders' as const },
     { icon: <Inbox />, label: 'New quote requests', value: newQuotes, tone: '', to: 'quotes' as const },
   ];
   const urgent = [...overdue, ...dueToday].slice(0, 12);

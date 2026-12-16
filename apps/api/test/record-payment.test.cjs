@@ -59,7 +59,7 @@ test('a payment that settles the order in full is accepted', async () => {
 
 test('a partial payment leaving the order under 70% paid is rejected', async () => {
   const { service, state } = fixture({ totalPesewas: 100000 });
-  await assert.rejects(service.payment('order-1', dto(69999), 'admin@vikipat.com'), /at least 70% paid/);
+  await assert.rejects(service.payment('order-1', dto(69900), 'admin@vikipat.com'), /at least 70% paid/);
   assert.equal(state.payments.length, 0);
 });
 

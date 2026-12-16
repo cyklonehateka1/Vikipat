@@ -26,9 +26,11 @@ export async function releaseProductionJobs(manager: EntityManager, orderId: str
   }
   if (['cancelled', 'completed', 'on_hold'].includes(order.status)) throw new BadRequestException('This order cannot be released in its current status');
   if (order.requiresReview) throw new BadRequestException('Order pricing must be reviewed before production release');
-  if (order.paymentStatus !== 'paid') {
-    if (!override?.reason) throw new BadRequestException('Payment must be recorded before production release');
-    await manager.getRepository(ReleaseOverride).save(manager.getRepository(ReleaseOverride).create({orderId, orderNumber: order.orderNumber, reason: override.reason, actorEmail: actor}));
+  // Paid, deposit paid, or a pay-later order with an employee vouching: work may start.
+  if (!['paid', 'part_paid'].includes(order.paymentStatus)) {
+    const reason = override?.reason || (order.payLater ? `Pay later, vouched by ${order.voucherName || order.voucherEmail}` : '');
+    if (!reason) throw new BadRequestException('Payment must be recorded before production release');
+    await manager.getRepository(ReleaseOverride).save(manager.getRepository(ReleaseOverride).create({orderId, orderNumber: order.orderNumber, reason, actorEmail: actor}));
   }
   if (!items.length) throw new BadRequestException('An order must contain items before production release');
 
