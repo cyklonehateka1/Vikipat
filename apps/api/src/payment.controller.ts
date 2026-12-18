@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { PaymentService } from './payment.service';
@@ -30,17 +30,24 @@ export class PaymentController {
 
 @Controller('admin/payments')
 @UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AccessGuard)
-@Needs('finance', 'edit')
+@Needs('finance')
 export class AdminPaymentController {
   constructor(private readonly payments: PaymentService) {}
 
+  // Secretaries see the windowed department summary instead of every payment.
+  private fullBooks(request: Request) {
+    if (request.user!.role === 'secretary') throw new ForbiddenException('Use the department finance summary');
+  }
+
   @Get()
-  list() {
+  list(@Req() request: Request) {
+    this.fullBooks(request);
     return this.payments.listAdminPayments();
   }
 
   @Get('summary')
-  summary() {
+  summary(@Req() request: Request) {
+    this.fullBooks(request);
     return this.payments.adminPaymentSummary();
   }
 }

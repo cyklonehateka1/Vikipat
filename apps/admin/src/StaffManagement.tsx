@@ -4,8 +4,15 @@ import { api } from './api';
 import { PasswordInput } from './PasswordInput';
 
 type Level = 'none'|'view'|'create'|'edit';
-const LEVELS: {value:Level;label:string}[] = [{value:'none',label:'No access'},{value:'view',label:'View only'},{value:'create',label:'View and create'},{value:'edit',label:'View, create and edit'}];
-const MENU_LABELS: [string,string][] = [['today','Today'],['overview','Overview'],['analytics','Analytics'],['orders','Orders'],['operations','Operations'],['finance','Finance'],['expenses','Expenses'],['pricing','Pricing studio'],['products','Catalogue'],['materials','Materials'],['quotes','Quote requests'],['customers','Customers'],['people','People and payroll'],['activity','Audit trail'],['settings','Settings'],['communications','Communications']];
+const LEVELS: {value:Level;label:string;hint:string}[] = [{value:'none',label:'None',hint:'Cannot open this menu'},{value:'view',label:'View',hint:'Can look, not change'},{value:'create',label:'Create',hint:'Can view and add new records'},{value:'edit',label:'Edit',hint:'Can view, add and change'}];
+const MENU_GROUPS: {title:string;menus:[string,string][]}[] = [
+  {title:'Front desk',menus:[['orders','Orders'],['customers','Customers'],['quotes','Quote requests'],['products','Catalogue'],['today','Today']]},
+  {title:'Production',menus:[['operations','Operations'],['materials','Materials']]},
+  {title:'Money',menus:[['finance','Finance'],['expenses','Expenses'],['pricing','Pricing studio']]},
+  {title:'Business',menus:[['overview','Overview'],['analytics','Analytics'],['people','People and payroll'],['activity','Audit trail'],['settings','Settings'],['communications','Communications']]},
+];
+const MENU_LABELS: [string,string][] = MENU_GROUPS.flatMap(g=>g.menus);
+const levelLabel = (level?:Level) => LEVELS.find(l=>l.value===(level??'none'))?.label ?? 'None';
 type Department = {id:string; code:string; name:string};
 type Staff = {id:string; name:string; email:string; role:string; isActive:boolean; mustChangePassword:boolean; departmentId:string|null; strict:boolean; financeWindowDays:number|null; access:Record<string,Level>; roleAccess:Record<string,Level>};
 const labels: Record<string,string> = {admin:'Administrator', manager:'Manager', designer:'Designer', office_assistant:'Office assistant', secretary:'Secretary', production_operator:'Production operator'};
@@ -45,6 +52,7 @@ function StaffEditor({person,roles,departments,onUpdate,onClose}:{person:Staff;r
   const roleDefaults = role === person.role ? person.roleAccess : null;
   const levelOf = (menu:string):Level => access[menu] ?? 'none';
   function chooseRole(next:string) { setRole(next); if (next !== person.role) setAccess(Object.fromEntries(MENU_LABELS.map(([m])=>[m,'none'])) as Record<string,Level>); }
+  const differs = MENU_LABELS.some(([m])=>levelOf(m)!==(person.roleAccess[m]??'none'));
   const accessChanged = JSON.stringify(MENU_LABELS.map(([m])=>levelOf(m))) !== JSON.stringify(MENU_LABELS.map(([m])=>person.access[m] ?? 'none'));
   const changed = accessChanged || role !== person.role || active !== person.isActive || departmentId !== initialDepartmentId || strict !== person.strict || financeWindowDays !== person.financeWindowDays;
   async function save() {
@@ -67,12 +75,19 @@ function StaffEditor({person,roles,departments,onUpdate,onClose}:{person:Staff;r
     <label>Coupling<select value={strict?'strict':'loose'} disabled={busy} onChange={e=>setStrict(e.target.value==='strict')}><option value="strict">Strict, own department only</option><option value="loose">Loose, can work across departments</option></select></label>
     {role==='secretary'&&<label>Finance window<select value={financeWindowDays ?? ''} disabled={busy} onChange={e=>setFinanceWindowDays(e.target.value?Number(e.target.value):null)}><option value="">None</option><option value={7}>7 days</option><option value={30}>30 days</option></select></label>}
     <label>Access<select value={active?'active':'inactive'} disabled={busy} onChange={e=>setActive(e.target.value==='active')}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
-    <div className="access-matrix">
-      <h4>What this person can open and do</h4>
-      <p className="muted">{role===person.role?'Starts from the role. Change any menu below.':'Role changed. Save to apply this role\'s default access, then adjust per menu.'}</p>
-      {MENU_LABELS.map(([menu,label])=><label key={menu} className="access-row"><span>{label}{roleDefaults&&roleDefaults[menu]!==levelOf(menu)?<small> (role default: {LEVELS.find(l=>l.value===(roleDefaults[menu]??'none'))?.label})</small>:null}</span><select value={levelOf(menu)} disabled={busy||role!==person.role} onChange={e=>setAccess({...access,[menu]:e.target.value as Level})}>{LEVELS.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label>)}
-      {role!==person.role&&<p className="muted">Menu access is set after the role change is saved.</p>}
-    </div>
+    {role===person.role?<div className="access-matrix">
+      <div className="access-head">
+        <div><h4>Menu access</h4><p>Starts from the {labels[role]||role} role. Each level includes the one before it.</p></div>
+        {differs&&<button type="button" className="button ghost" disabled={busy} onClick={()=>setAccess({...person.roleAccess})}>Reset to role default</button>}
+      </div>
+      {MENU_GROUPS.map(group=><section key={group.title} className="access-group">
+        <h5>{group.title}</h5>
+        {group.menus.map(([menu,label])=>{const current=levelOf(menu);const base=person.roleAccess[menu]??'none';return <div key={menu} className="access-row" role="radiogroup" aria-label={label}>
+          <span className="access-name">{label}{current!==base&&<small title={`Role default: ${levelLabel(base)}`}>Changed</small>}</span>
+          <div className="level-picker">{LEVELS.map(l=><button type="button" key={l.value} role="radio" aria-checked={current===l.value} title={l.hint} disabled={busy} className={(current===l.value?'on ':'')+'lv-'+l.value} onClick={()=>setAccess({...access,[menu]:l.value})}>{l.label}</button>)}</div>
+        </div>})}
+      </section>)}
+    </div>:<div className="access-matrix"><div className="access-head"><div><h4>Menu access</h4><p>Save the new role first. You can then fine-tune each menu for this person.</p></div></div></div>}
     {person.mustChangePassword&&<div className="staff-reset">
       <label>New temporary password<PasswordInput autoComplete="new-password" minLength={12} maxLength={72} value={newPassword} disabled={busy} onChange={e=>{setNewPassword(e.target.value);setResetDone(false);}}/><small>{resetDone?'Password replaced. Share it directly; they must change it at first sign-in.':'Only available until they sign in for the first time. 12 to 72 characters.'}</small></label>
       <button className="button ghost" disabled={busy||newPassword.length<12} onClick={resetPassword}>Set new password</button>

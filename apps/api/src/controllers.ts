@@ -10,6 +10,7 @@ import { PricingAdminService } from './pricing-admin.service';
 import { PullUpService } from './pullup.service';
 import { StorageService } from './storage.service';
 import { RecordMaterialPurchaseDto,AddMaterialRollsDto,AdjustMaterialStockDto,CountRollDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
+import { atLeast } from '@vikipat/domain';
 import { AccessGuard, AdminOnlyGuard, Needs, AuthGuard, CsrfGuard, OperationsGuard, PasswordChangedGuard } from './security';
 const cookieSecure=process.env.COOKIE_SECURE==='true';
 const cookieOptions={httpOnly:true,sameSite:(cookieSecure?'none':'strict') as 'none'|'strict',secure:cookieSecure,maxAge:8*60*60*1000,path:'/'};
@@ -42,7 +43,7 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   @Get('stock-activity') @UseGuards(AccessGuard) @Needs('products') stock(){return this.admin.stockActivity()}
   @Get('dashboard') @UseGuards(AccessGuard) @Needs('overview') dashboard(){return this.admin.summary()}
   @Get('insights') @UseGuards(AccessGuard) @Needs('overview') insights(){return this.admin.insights()}
-  @Get('activity') activity(@Req() req:Request,@Query('entity') entity?:string,@Query('entityId') entityId?:string){const user=req.user!;if(user.role!=='admin'&&!(entity==='customer'&&entityId&&user.permissions.includes('customers.read')))throw new ForbiddenException('Administrator access required');return this.admin.activity({entity,entityId})}
+  @Get('activity') activity(@Req() req:Request,@Query('entity') entity?:string,@Query('entityId') entityId?:string){const user=req.user!;if(!atLeast(user.access?.activity,'view')&&!(entity==='customer'&&entityId&&user.permissions.includes('customers.read')))throw new ForbiddenException('Audit trail access required');return this.admin.activity({entity,entityId})}
   @Get('settings') @UseGuards(AccessGuard) @Needs('settings') async settings(){return {...await this.admin.getSettings(),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
   @Patch('settings') @UseGuards(AccessGuard) @Needs('settings') async updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return {...await this.admin.updateSettings(dto,req.user!.email),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
   @Get('quotes') quotes(@Req() req:Request){if(!req.user!.permissions.includes('quotes.read'))throw new ForbiddenException('Quote access required');return this.admin.listQuotes()}
