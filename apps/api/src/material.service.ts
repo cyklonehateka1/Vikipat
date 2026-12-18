@@ -9,7 +9,7 @@ import { stockLineSeeds } from './material-stock-seed';
 import { DTF_ROLL_WIDTHS_METRES } from './dtf-film';
 import { Expense, OrderItem, ServicePriceRule, WASTE_REASONS, MaterialConsumption, MaterialPurchase, MaterialItem, MaterialRoll, MaterialPhysicalCount, MaterialStockActivity, Product, ProductionJob, ProductionJobActivity, StockActivity } from './entities';
 import { AuthService } from './auth.service';
-import { canActOnJob } from '@vikipat/domain';
+import { canActOnJob, convertQuantity, sameUnit } from '@vikipat/domain';
 
 // Same try/catch-to-BadRequestException shape already used by AnalyticsService/PeopleService for dateOnly().
 function validDate(value: string): string {
@@ -331,9 +331,17 @@ export class MaterialService implements OnApplicationBootstrap {
       const job = await lockedFindOne(manager, ProductionJob, { id: jobId });
       if (!job) throw new NotFoundException('Production job not found');
       if (actor.role !== 'admin' && !canActOnJob(actor, job)) throw new ForbiddenException('This job belongs to another department');
-      const wasted = dto.wastedQuantity ?? 0;
-      if (wasted > 0 && !(WASTE_REASONS as readonly string[]).includes(dto.wasteReason ?? '')) throw new BadRequestException('Choose the reason for the wastage');
-      const total = Math.round((dto.quantity + wasted) * 100) / 100;
+      const enteredWasted = dto.wastedQuantity ?? 0;
+      if (enteredWasted > 0 && !(WASTE_REASONS as readonly string[]).includes(dto.wasteReason ?? '')) throw new BadRequestException('Choose the reason for the wastage');
+      // Staff may enter the amount in another unit of the same kind; stock, cost and reports stay in the stock unit.
+      const converted = (value: number) => convertQuantity(value, dto.unit, item.unit);
+      const used = converted(dto.quantity);
+      if (used == null) throw new BadRequestException(`"${item.name}" is counted in ${item.unit}, so ${dto.unit} cannot be used for it`);
+      const quantity = Math.round(used * 100) / 100;
+      const wasted = Math.round((converted(enteredWasted) ?? 0) * 100) / 100;
+      if (quantity <= 0) throw new BadRequestException(`That is less than 0.01 ${item.unit}. Enter a larger amount.`);
+      const changed = !sameUnit(dto.unit, item.unit);
+      const total = Math.round((quantity + wasted) * 100) / 100;
       if (total > item.stockQuantity) throw new BadRequestException(`Only ${item.stockQuantity} ${item.unit} of "${item.name}" left in stock`);
       let rollId: string | null = null;
       let unitCost = 0;
@@ -375,7 +383,7 @@ export class MaterialService implements OnApplicationBootstrap {
       const stocks = manager.getRepository(MaterialStockActivity);
       await stocks.save(stocks.create({ materialItemId: item.id, materialName: item.name, previousQuantity: previous, newQuantity: item.stockQuantity, reason: `Job ${job.jobNumber}`, actorEmail: actor.email }));
       const consumption = manager.getRepository(MaterialConsumption);
-      return consumption.save(consumption.create({ jobId, materialItemId: item.id, rollId, materialName: item.name, quantity: dto.quantity, unit: dto.unit, wastedQuantity: wasted, wasteReason: wasted > 0 ? dto.wasteReason! : '', wasteNote: wasted > 0 ? dto.wasteNote || '' : '', unitCostPesewas: unitCost, costPesewas: Math.round(total * unitCost), fitWarning, fitBypassed: Boolean(fitWarning), recordedBy: actor.email }));
+      return consumption.save(consumption.create({ jobId, materialItemId: item.id, rollId, materialName: item.name, quantity, unit: item.unit, enteredUnit: changed ? dto.unit : null, enteredQuantity: changed ? dto.quantity : null, enteredWastedQuantity: changed && enteredWasted > 0 ? enteredWasted : null, wastedQuantity: wasted, wasteReason: wasted > 0 ? dto.wasteReason! : '', wasteNote: wasted > 0 ? dto.wasteNote || '' : '', unitCostPesewas: unitCost, costPesewas: Math.round(total * unitCost), fitWarning, fitBypassed: Boolean(fitWarning), recordedBy: actor.email }));
     });
   }
 

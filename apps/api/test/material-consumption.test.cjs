@@ -107,3 +107,50 @@ test('removing a recorded line puts the stock back and logs it on the job', asyn
   state.job.stage = 'deliver';
   await assert.rejects(service2.removeConsumption('job1', 'c1', admin), /finished job/);
 });
+
+test('a quantity entered in another unit of the same kind is converted before it leaves stock', async () => {
+  const { service, state } = fixture({ materialStock: 50 });
+  state.material.unit = 'm';
+  await service.logConsumption('job1', { materialItemId: 'm1', quantity: 250, wastedQuantity: 50, wasteReason: 'misprint', unit: 'cm' }, admin);
+  assert.equal(state.material.stockQuantity, 47);
+  const row = state.consumption[0];
+  assert.equal(row.quantity, 2.5);
+  assert.equal(row.wastedQuantity, 0.5);
+  assert.equal(row.unit, 'm');
+  assert.equal(row.enteredUnit, 'cm');
+  assert.equal(row.enteredQuantity, 250);
+  assert.equal(row.costPesewas, 600);
+});
+
+test('feet convert to metres and the entered amount is kept for the record', async () => {
+  const { service, state } = fixture({ materialStock: 50 });
+  state.material.unit = 'metres';
+  await service.logConsumption('job1', { materialItemId: 'm1', quantity: 10, unit: 'ft' }, admin);
+  assert.equal(state.consumption[0].quantity, 3.05);
+  assert.equal(state.material.stockQuantity, 46.95);
+});
+
+test('a unit of another kind is refused and nothing is written', async () => {
+  const { service, state } = fixture({ materialStock: 50 });
+  state.material.unit = 'sheet';
+  await assert.rejects(service.logConsumption('job1', { materialItemId: 'm1', quantity: 2, unit: 'kg' }, admin), /cannot be used/);
+  state.material.unit = 'sq ft';
+  await assert.rejects(service.logConsumption('job1', { materialItemId: 'm1', quantity: 2, unit: 'm' }, admin), /cannot be used/);
+  assert.equal(state.consumption.length, 0);
+  assert.equal(state.material.stockQuantity, 50);
+});
+
+test('the stock check uses the converted amount', async () => {
+  const { service, state } = fixture({ materialStock: 5 });
+  state.material.unit = 'm';
+  await assert.rejects(service.logConsumption('job1', { materialItemId: 'm1', quantity: 600, unit: 'cm' }, admin), /stock/i);
+  await service.logConsumption('job1', { materialItemId: 'm1', quantity: 500, unit: 'cm' }, admin);
+  assert.equal(state.material.stockQuantity, 0);
+});
+
+test('an amount that rounds to nothing in the stock unit is refused', async () => {
+  const { service, state } = fixture({ materialStock: 50 });
+  state.material.unit = 'm';
+  await assert.rejects(service.logConsumption('job1', { materialItemId: 'm1', quantity: 2, unit: 'mm' }, admin), /less than/);
+  assert.equal(state.consumption.length, 0);
+});

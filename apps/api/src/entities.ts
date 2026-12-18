@@ -543,6 +543,10 @@ export class MaterialConsumption {
   @Column('integer',{default:0}) costPesewas!: number;
   @Column({default:''}) fitWarning!: string;
   @Column({default:false}) fitBypassed!: boolean;
+  /** What staff typed when it differs from the stock unit; quantity above is already converted. */
+  @Column({type:'varchar',nullable:true}) enteredUnit!: string | null;
+  @Column('decimal',{precision:12,scale:2,nullable:true,transformer:{to:(v:number|null)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) enteredQuantity!: number | null;
+  @Column('decimal',{precision:12,scale:2,nullable:true,transformer:{to:(v:number|null)=>v,from:(v:string|number|null)=>v==null?v:Number(v)}}) enteredWastedQuantity!: number | null;
   @Column() recordedBy!: string;
   @CreateDateColumn() createdAt!: Date;
 }
