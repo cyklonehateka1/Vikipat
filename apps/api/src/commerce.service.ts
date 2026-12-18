@@ -8,7 +8,7 @@ import { lockedFindOne } from './db';
 import { balances, collectedFor, paymentState, ghs, minimumDeposit, wholeCedi } from './finance';
 import { NotificationService } from './notification.service';
 import { ReceiptService } from './receipt.service';
-import { AdminOnlyGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
+import { AccessGuard, Needs, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
 export const DEFAULT_POLICIES = {
   refundPolicy: 'Refunds are reviewed by an administrator. Before production, unused amounts may be refunded after accounting for agreed work already completed. Design or production already performed is reviewed individually. For defective or incorrect work, contact us with the order number and evidence so we can assess a correction, reprint or refund. Approved refunds are paid outside this app and recorded with a reference. No automatic refund deadlines or cancellation fees apply.',
@@ -245,17 +245,17 @@ export class CommerceController {
   // Read-only: the order detail screen always fetches this for its refund-policy
   // blurb, so any orders.manage holder needs it too, not just admin.
   @Get('policies') policies(@Req() r:Request){if(r.user!.role!=='admin'&&!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.policies();}
-  @Patch('policies') @UseGuards(AdminOnlyGuard) save(@Body() dto:PolicyDto,@Req() r:Request){return this.commerce.savePolicies(dto,r.user!.email);}
+  @Patch('policies') @UseGuards(AccessGuard) @Needs('settings') save(@Body() dto:PolicyDto,@Req() r:Request){return this.commerce.savePolicies(dto,r.user!.email);}
   @Get('orders/:id') detail(@Param('id') id:string,@Req() r:Request){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.detail(id,r.user!.role==='admin');}
   @Get('orders/:id/receipt') async receipt(@Param('id') id:string,@Req() r:Request){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.receipts.modelById(id)}
   @Get('orders/:id/receipt.pdf') async receiptPdf(@Param('id') id:string,@Req() r:Request,@Res() res:Response){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');const model=await this.receipts.modelById(id);const pdf=await this.receipts.pdf(model);res.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${model.number}.pdf"`,'Cache-Control':'private, no-store'});res.send(pdf)}
   @Post('orders/:id/receipt/email') async emailReceipt(@Param('id') id:string,@Req() r:Request){if(!r.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.emailReceipt(id,r.user!.email)}
   @Post('orders/:id/payments') payment(@Param('id') id:string,@Body() dto:RecordPaymentDto,@Req() r:Request){if(!r.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');return this.commerce.payment(id,dto,r.user!.email);}
-  @Post('orders/:id/refunds') @UseGuards(AdminOnlyGuard) refund(@Param('id') id:string,@Body() dto:RecordRefundDto,@Req() r:Request){return this.commerce.refund(id,dto,r.user!.email);}
+  @Post('orders/:id/refunds') @UseGuards(AccessGuard) @Needs('finance','edit') refund(@Param('id') id:string,@Body() dto:RecordRefundDto,@Req() r:Request){return this.commerce.refund(id,dto,r.user!.email);}
   // Setting an order's price is a financial decision, same tier as recording
   // a payment — not every orders.manage holder, only admin + operations_supervisor.
   @Patch('orders/:id/quote') confirmQuote(@Param('id') id:string,@Body() dto:ConfirmQuoteDto,@Req() r:Request){if(!r.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');return this.commerce.confirmQuote(id,dto,r.user!.email);}
-  @Post('quotes/:id/email') @UseGuards(AdminOnlyGuard) email(@Param('id') id:string,@Body() dto:EmailDto,@Req() r:Request){return this.commerce.emailQuote(id,dto,r.user!.email);}
-  @Get('notifications') @UseGuards(AdminOnlyGuard) messages(){return this.notifications.list();}
-  @Post('notifications/:id/retry') @UseGuards(AdminOnlyGuard) retry(@Param('id') id:string){return this.notifications.retry(id);}
+  @Post('quotes/:id/email') @UseGuards(AccessGuard) @Needs('quotes') email(@Param('id') id:string,@Body() dto:EmailDto,@Req() r:Request){return this.commerce.emailQuote(id,dto,r.user!.email);}
+  @Get('notifications') @UseGuards(AccessGuard) @Needs('communications') messages(){return this.notifications.list();}
+  @Post('notifications/:id/retry') @UseGuards(AccessGuard) @Needs('communications') retry(@Param('id') id:string){return this.notifications.retry(id);}
 }

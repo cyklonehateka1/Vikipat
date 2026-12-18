@@ -117,7 +117,7 @@ export class OrderService implements OnApplicationBootstrap {
     if(dto.requestedDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(dto.requestedDate)||!Number.isFinite(Date.parse(dto.requestedDate))||new Date(dto.requestedDate).toISOString().slice(0,10)!==dto.requestedDate))throw new BadRequestException('Enter a valid required date');
     if(dto.website)return{success:true};
     if(source==='online'&&(dto.payLater||dto.voucherEmail))throw new BadRequestException('Staff-only order fields are not accepted online');
-    const voucher=dto.payLater?await this.voucher(dto.voucherEmail,takenBy):null;
+    const voucher=dto.payLater?await this.voucher(dto.voucherEmail):null;
     const priceBook=priceBookForSource(source); const allowConfirmedDesignFee=source!=='online';
     const orderNumber=await this.uniqueNumber();
     const order=await this.orders.manager.transaction(async manager=>{
@@ -182,11 +182,10 @@ export class OrderService implements OnApplicationBootstrap {
     await this.notifications.queueSms(order,'order_created',receipt);
     return{id:order.id,orderNumber:order.orderNumber,receiptToken:receiptToken(order.id),status:PUBLIC_STATUS[order.status],paymentStatus:order.paymentStatus,totalPesewas:order.totalPesewas,requiresReview:order.requiresReview,payment:payment?{provider:'paystack',reference:payment.reference,authorizationUrl:payment.authorizationUrl,accessCode:payment.accessCode,providerConfigured:payment.providerConfigured}:null};
   }
-  /** The employee answering for a pay-later order: an active staff member, and not the person taking the order. */
-  private async voucher(email:string|undefined,takenBy:string){
+  /** The employee answering for a pay-later order: an active staff member, who may be the person taking the order. */
+  private async voucher(email:string|undefined){
     const wanted=(email||'').trim().toLowerCase();
     if(!wanted)throw new BadRequestException('Choose the employee who is vouching for this customer');
-    if(wanted===takenBy.toLowerCase())throw new BadRequestException('The employee vouching must be someone other than the person taking the order');
     const user=await this.users.findOneBy({email:wanted,isActive:true});
     if(!user)throw new BadRequestException('The employee vouching must be an active staff member');
     return{email:user.email,name:user.name};

@@ -10,7 +10,7 @@ import { PricingAdminService } from './pricing-admin.service';
 import { PullUpService } from './pullup.service';
 import { StorageService } from './storage.service';
 import { RecordMaterialPurchaseDto,AddMaterialRollsDto,AdjustMaterialStockDto,CountRollDto, AdjustStockDto, ChangePasswordDto, CreateMaterialItemDto, CreateProductDto, CreateQuoteDto, LoginDto, RecordPhysicalCountDto, RequestPasswordResetDto, ResetPasswordDto, UpdateMaterialItemDto, UpdateProductDto, UpdateQuoteStatusDto, UpdateSettingsDto } from './dto';
-import { AdminOnlyGuard, AuthGuard, CsrfGuard, OperationsGuard, PasswordChangedGuard } from './security';
+import { AccessGuard, AdminOnlyGuard, Needs, AuthGuard, CsrfGuard, OperationsGuard, PasswordChangedGuard } from './security';
 const cookieSecure=process.env.COOKIE_SECURE==='true';
 const cookieOptions={httpOnly:true,sameSite:(cookieSecure?'none':'strict') as 'none'|'strict',secure:cookieSecure,maxAge:8*60*60*1000,path:'/'};
 // Files are held in memory only long enough to forward them to R2; nothing
@@ -22,7 +22,7 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
 @Controller('auth') export class AuthController {
   constructor(private auth:AuthService){}
   @Post('login') @Throttle({default:{limit:5,ttl:60000}}) async login(@Body() dto:LoginDto,@Res({passthrough:true}) response:Response){const result=await this.auth.login(dto.email,dto.password);response.cookie('admin_session',result.token,cookieOptions);return{csrfToken:result.csrf,user:result.user}}
-  @Get('me') @UseGuards(AuthGuard) me(@Req() request:Request){const user=request.user!;return{csrfToken:user.csrf,user:{email:user.email,role:user.role,mustChangePassword:user.mustChangePassword,name:user.name,permissions:user.permissions}}}
+  @Get('me') @UseGuards(AuthGuard) me(@Req() request:Request){const user=request.user!;return{csrfToken:user.csrf,user:{email:user.email,role:user.role,mustChangePassword:user.mustChangePassword,name:user.name,permissions:user.permissions,access:user.access}}}
   @Post('logout') @UseGuards(AuthGuard,CsrfGuard) logout(@Res({passthrough:true}) response:Response){response.clearCookie('admin_session',{...cookieOptions,maxAge:0});return{success:true}}
   @Post('forgot-password') @Throttle({default:{limit:5,ttl:15*60000}}) forgotPassword(@Body() dto:RequestPasswordResetDto,@Req() request:Request){return this.auth.requestPasswordReset(dto.email,request.ip||'')}
   @Post('reset-password') @Throttle({default:{limit:5,ttl:15*60000}}) resetPassword(@Body() dto:ResetPasswordDto){return this.auth.resetPassword(dto.token,dto.newPassword)}
@@ -34,21 +34,21 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
   // Read-only: also used by staff picking shop-product line items for a counter order.
   @Get('products') products(@Req() req:Request,@Query('q') q?:string){if(req.user!.role!=='admin'&&!req.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.admin.list(q)}
   @Get('products/:id') product(@Req() req:Request,@Param('id') id:string){if(req.user!.role!=='admin'&&!req.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.admin.one(id)}
-  @Post('products') @UseGuards(AdminOnlyGuard) create(@Req() req:Request,@Body() dto:CreateProductDto){return this.admin.create(dto,req.user!.email)}
-  @Patch('products/:id') @UseGuards(AdminOnlyGuard) update(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateProductDto){return this.admin.update(id,dto,req.user!.email)}
-  @Delete('products/:id') @UseGuards(AdminOnlyGuard) remove(@Req() req:Request,@Param('id') id:string){return this.admin.remove(id,req.user!.email)}
-  @Post('products/:id/stock') @UseGuards(AdminOnlyGuard) adjust(@Req() req:Request,@Param('id') id:string,@Body() dto:AdjustStockDto){return this.admin.adjust(id,dto,req.user!.email)}
-  @Post('products/:id/count') @UseGuards(AdminOnlyGuard) recordProductCount(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordPhysicalCountDto){return this.materials.recordPhysicalCount('product',id,dto.measuredQuantity,req.user!.email,dto.note,{commandId:dto.commandId!,deviceId:dto.deviceId!,expectedVersion:dto.expectedVersion})}
-  @Get('stock-activity') @UseGuards(AdminOnlyGuard) stock(){return this.admin.stockActivity()}
-  @Get('dashboard') @UseGuards(AdminOnlyGuard) dashboard(){return this.admin.summary()}
-  @Get('insights') @UseGuards(AdminOnlyGuard) insights(){return this.admin.insights()}
+  @Post('products') @UseGuards(AccessGuard) @Needs('products') create(@Req() req:Request,@Body() dto:CreateProductDto){return this.admin.create(dto,req.user!.email)}
+  @Patch('products/:id') @UseGuards(AccessGuard) @Needs('products') update(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateProductDto){return this.admin.update(id,dto,req.user!.email)}
+  @Delete('products/:id') @UseGuards(AccessGuard) @Needs('products') remove(@Req() req:Request,@Param('id') id:string){return this.admin.remove(id,req.user!.email)}
+  @Post('products/:id/stock') @UseGuards(AccessGuard) @Needs('products') adjust(@Req() req:Request,@Param('id') id:string,@Body() dto:AdjustStockDto){return this.admin.adjust(id,dto,req.user!.email)}
+  @Post('products/:id/count') @UseGuards(AccessGuard) @Needs('products') recordProductCount(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordPhysicalCountDto){return this.materials.recordPhysicalCount('product',id,dto.measuredQuantity,req.user!.email,dto.note,{commandId:dto.commandId!,deviceId:dto.deviceId!,expectedVersion:dto.expectedVersion})}
+  @Get('stock-activity') @UseGuards(AccessGuard) @Needs('products') stock(){return this.admin.stockActivity()}
+  @Get('dashboard') @UseGuards(AccessGuard) @Needs('overview') dashboard(){return this.admin.summary()}
+  @Get('insights') @UseGuards(AccessGuard) @Needs('overview') insights(){return this.admin.insights()}
   @Get('activity') activity(@Req() req:Request,@Query('entity') entity?:string,@Query('entityId') entityId?:string){const user=req.user!;if(user.role!=='admin'&&!(entity==='customer'&&entityId&&user.permissions.includes('customers.read')))throw new ForbiddenException('Administrator access required');return this.admin.activity({entity,entityId})}
-  @Get('settings') @UseGuards(AdminOnlyGuard) async settings(){return {...await this.admin.getSettings(),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
-  @Patch('settings') @UseGuards(AdminOnlyGuard) async updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return {...await this.admin.updateSettings(dto,req.user!.email),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
+  @Get('settings') @UseGuards(AccessGuard) @Needs('settings') async settings(){return {...await this.admin.getSettings(),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
+  @Patch('settings') @UseGuards(AccessGuard) @Needs('settings') async updateSettings(@Req() req:Request,@Body() dto:UpdateSettingsDto){return {...await this.admin.updateSettings(dto,req.user!.email),smsConfigured:Boolean(process.env.SMS_API_KEY)}}
   @Get('quotes') quotes(@Req() req:Request){if(!req.user!.permissions.includes('quotes.read'))throw new ForbiddenException('Quote access required');return this.admin.listQuotes()}
   @Patch('quotes/:id/status') updateQuote(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateQuoteStatusDto){const p=req.user!.permissions;if(!p.includes('quotes.manage')&&!(p.includes('quotes.read')&&dto.status==='Contacted'))throw new ForbiddenException('Your role cannot set this quote status');return this.admin.updateQuoteStatus(id,dto.status,req.user!.email)}
   @Post('media/artwork') @UseInterceptors(FileInterceptor('file',staffUpload)) uploadArtwork(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('Choose a file to upload');return this.storage.upload(file,{prefix:'artwork',kind:'staff'})}
-  @Post('media') @UseGuards(AdminOnlyGuard) @UseInterceptors(FileInterceptor('file',imageUpload)) upload(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('A valid JPG, PNG or WebP image is required');return this.storage.upload(file,{prefix:'catalogue',kind:'image'})}
+  @Post('media') @UseGuards(AccessGuard) @Needs('products') @UseInterceptors(FileInterceptor('file',imageUpload)) upload(@UploadedFile() file:Express.Multer.File){if(!file)throw new BadRequestException('A valid JPG, PNG or WebP image is required');return this.storage.upload(file,{prefix:'catalogue',kind:'image'})}
 }
 
 // list/one are read by any operations staff (the job panel's material picker needs them);
@@ -56,18 +56,18 @@ const artworkUpload={storage:memoryStorage(),limits:{fileSize:10*1024*1024,files
 @Controller('admin/materials') @UseGuards(AuthGuard,PasswordChangedGuard,CsrfGuard,OperationsGuard) export class MaterialController {
   constructor(private materials:MaterialService){}
   @Get() list(){return this.materials.list()}
-  @Get('reconciliation') @UseGuards(AdminOnlyGuard) reconciliation(@Query('from') from:string,@Query('to') to:string){return this.materials.reconciliation(from,to)}
-  @Get('flags/shortfalls') @UseGuards(AdminOnlyGuard) shortfalls(@Query('from') from:string,@Query('to') to:string){return this.materials.flagShortfalls(from,to)}
-  @Get('usage-report') @UseGuards(AdminOnlyGuard) usageReport(@Query('from') from:string,@Query('to') to:string){return this.materials.usageReport(from,to)}
-  @Get('purchases') @UseGuards(AdminOnlyGuard) purchases(@Query('from') from:string,@Query('to') to:string){return this.materials.purchaseReport(from,to)}
-  @Post(':id/purchases') @UseGuards(AdminOnlyGuard) recordPurchase(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordMaterialPurchaseDto){return this.materials.recordPurchase(id,dto,req.user!.email)}
+  @Get('reconciliation') @UseGuards(AccessGuard) @Needs('materials') reconciliation(@Query('from') from:string,@Query('to') to:string){return this.materials.reconciliation(from,to)}
+  @Get('flags/shortfalls') @UseGuards(AccessGuard) @Needs('materials') shortfalls(@Query('from') from:string,@Query('to') to:string){return this.materials.flagShortfalls(from,to)}
+  @Get('usage-report') @UseGuards(AccessGuard) @Needs('materials') usageReport(@Query('from') from:string,@Query('to') to:string){return this.materials.usageReport(from,to)}
+  @Get('purchases') @UseGuards(AccessGuard) @Needs('materials') purchases(@Query('from') from:string,@Query('to') to:string){return this.materials.purchaseReport(from,to)}
+  @Post(':id/purchases') @UseGuards(AccessGuard) @Needs('materials') recordPurchase(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordMaterialPurchaseDto){return this.materials.recordPurchase(id,dto,req.user!.email)}
   @Get(':id') one(@Param('id') id:string){return this.materials.one(id)}
-  @Post() @UseGuards(AdminOnlyGuard) create(@Req() req:Request,@Body() dto:CreateMaterialItemDto){return this.materials.create(dto,req.user!.email)}
-  @Patch(':id') @UseGuards(AdminOnlyGuard) update(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateMaterialItemDto){return this.materials.update(id,dto,req.user!.email)}
-  @Post(':id/rolls') @UseGuards(AdminOnlyGuard) addRolls(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:AddMaterialRollsDto){return this.materials.addRolls(id,dto,req.user!.email)}
-  @Post('rolls/:rollId/count') @UseGuards(AdminOnlyGuard) countRoll(@Req() req:Request,@Param('rollId',ParseUUIDPipe) rollId:string,@Body() dto:CountRollDto){return this.materials.countRoll(rollId,dto,req.user!.email)}
-  @Post(':id/stock') @UseGuards(AdminOnlyGuard) adjust(@Req() req:Request,@Param('id') id:string,@Body() dto:AdjustMaterialStockDto){return this.materials.adjust(id,dto,req.user!.email)}
-  @Post(':id/count') @UseGuards(AdminOnlyGuard) recordCount(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordPhysicalCountDto){return this.materials.recordPhysicalCount('material_item',id,dto.measuredQuantity,req.user!.email,dto.note,{commandId:dto.commandId!,deviceId:dto.deviceId!,expectedVersion:dto.expectedVersion})}
+  @Post() @UseGuards(AccessGuard) @Needs('materials') create(@Req() req:Request,@Body() dto:CreateMaterialItemDto){return this.materials.create(dto,req.user!.email)}
+  @Patch(':id') @UseGuards(AccessGuard) @Needs('materials') update(@Req() req:Request,@Param('id') id:string,@Body() dto:UpdateMaterialItemDto){return this.materials.update(id,dto,req.user!.email)}
+  @Post(':id/rolls') @UseGuards(AccessGuard) @Needs('materials') addRolls(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:AddMaterialRollsDto){return this.materials.addRolls(id,dto,req.user!.email)}
+  @Post('rolls/:rollId/count') @UseGuards(AccessGuard) @Needs('materials') countRoll(@Req() req:Request,@Param('rollId',ParseUUIDPipe) rollId:string,@Body() dto:CountRollDto){return this.materials.countRoll(rollId,dto,req.user!.email)}
+  @Post(':id/stock') @UseGuards(AccessGuard) @Needs('materials') adjust(@Req() req:Request,@Param('id') id:string,@Body() dto:AdjustMaterialStockDto){return this.materials.adjust(id,dto,req.user!.email)}
+  @Post(':id/count') @UseGuards(AccessGuard) @Needs('materials') recordCount(@Req() req:Request,@Param('id',ParseUUIDPipe) id:string,@Body() dto:RecordPhysicalCountDto){return this.materials.recordPhysicalCount('material_item',id,dto.measuredQuantity,req.user!.email,dto.note,{commandId:dto.commandId!,deviceId:dto.deviceId!,expectedVersion:dto.expectedVersion})}
 }
 
 @Controller('quotes') export class QuoteController {

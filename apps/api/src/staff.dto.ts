@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, Matches, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsObject, IsOptional, IsString, IsUUID, Length, Matches, ValidateIf } from 'class-validator';
 import { STAFF_ROLES, StaffRole } from '@vikipat/domain';
 
 export class CreateStaffDto {
@@ -19,4 +19,5 @@ export class UpdateStaffDto {
   @IsUUID() departmentId!: string;
   @IsBoolean() strict!: boolean;
   @IsOptional() @ValidateIf(o => o.financeWindowDays !== undefined && o.financeWindowDays !== null) @IsIn([7, 30]) financeWindowDays?: number | null;
+  @IsOptional() @IsObject() access?: Record<string, string>;
 }

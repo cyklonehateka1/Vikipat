@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from '@ne
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { PaymentService } from './payment.service';
-import { AdminOnlyGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
+import { AccessGuard, Needs, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -29,7 +29,8 @@ export class PaymentController {
 }
 
 @Controller('admin/payments')
-@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AdminOnlyGuard)
+@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AccessGuard)
+@Needs('finance', 'edit')
 export class AdminPaymentController {
   constructor(private readonly payments: PaymentService) {}
 

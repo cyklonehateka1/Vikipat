@@ -4,7 +4,7 @@ import {toast} from './toast';
 
 export const API_URL=import.meta.env.VITE_API_URL||'http://localhost:3000/api';
 let csrfToken=sessionStorage.getItem('admin-csrf')||'';
-export type ApiUser={email:string;name:string;role:string;permissions:readonly string[];mustChangePassword:boolean};
+export type ApiUser={email:string;name:string;role:string;permissions:readonly string[];access:Record<string,string>;mustChangePassword:boolean};
 export class ApiError extends Error{status:number;body?:object;constructor(status:number,message:string,body?:object){super(message);this.status=status;this.body=body}}
 async function request<T>(path:string,options:RequestInit={}){const headers=new Headers(options.headers);if(options.body&&!(options.body instanceof FormData))headers.set('Content-Type','application/json');if(!['GET','HEAD'].includes(options.method||'GET')&&csrfToken)headers.set('X-CSRF-Token',csrfToken);const response=await fetch(`${API_URL}${path}`,{...options,headers,credentials:'include'});const payload=await response.json().catch(()=>({}));if(!response.ok){const message=Array.isArray(payload.message)?payload.message.join('. '):payload.message||payload.error||'Request failed';if(response.status!==401&&!path.startsWith('/auth/me')&&path!=='/admin/orders/estimate')toast(message);throw new ApiError(response.status,message,payload)}return payload as T}
 

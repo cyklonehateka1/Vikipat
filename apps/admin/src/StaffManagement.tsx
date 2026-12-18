@@ -3,11 +3,15 @@ import { Lock, LockOpen, Plus, ShieldCheck, Palette, ClipboardList, Phone, Wrenc
 import { api } from './api';
 import { PasswordInput } from './PasswordInput';
 
+type Level = 'none'|'view'|'create'|'edit';
+const LEVELS: {value:Level;label:string}[] = [{value:'none',label:'No access'},{value:'view',label:'View only'},{value:'create',label:'View and create'},{value:'edit',label:'View, create and edit'}];
+const MENU_LABELS: [string,string][] = [['today','Today'],['overview','Overview'],['analytics','Analytics'],['orders','Orders'],['operations','Operations'],['finance','Finance'],['expenses','Expenses'],['pricing','Pricing studio'],['products','Catalogue'],['materials','Materials'],['quotes','Quote requests'],['customers','Customers'],['people','People and payroll'],['activity','Audit trail'],['settings','Settings'],['communications','Communications']];
 type Department = {id:string; code:string; name:string};
-type Staff = {id:string; name:string; email:string; role:string; isActive:boolean; mustChangePassword:boolean; departmentId:string|null; strict:boolean; financeWindowDays:number|null};
-const labels: Record<string,string> = {admin:'Administrator', designer:'Designer', office_assistant:'Office assistant', secretary:'Secretary', production_operator:'Production operator'};
-const roleIcon: Record<string,typeof ShieldCheck> = {admin:ShieldCheck, designer:Palette, office_assistant:ClipboardList, secretary:Phone, production_operator:Wrench};
+type Staff = {id:string; name:string; email:string; role:string; isActive:boolean; mustChangePassword:boolean; departmentId:string|null; strict:boolean; financeWindowDays:number|null; access:Record<string,Level>; roleAccess:Record<string,Level>};
+const labels: Record<string,string> = {admin:'Administrator', manager:'Manager', designer:'Designer', office_assistant:'Office assistant', secretary:'Secretary', production_operator:'Production operator'};
+const roleIcon: Record<string,typeof ShieldCheck> = {admin:ShieldCheck, manager:ClipboardList, designer:Palette, office_assistant:ClipboardList, secretary:Phone, production_operator:Wrench};
 const descriptions: Record<string,string> = {
+  manager:'Orders, production, customers and materials. Nothing in finance, pricing or reports.',
   designer:'Design jobs, self-review designs, and add production notes.',
   office_assistant:'Manage orders, mark jobs delivered, and add production notes.',
   secretary:'Manage orders, record client approvals, record payments, and add production notes.',
@@ -35,12 +39,17 @@ function StaffEditor({person,roles,departments,onUpdate,onClose}:{person:Staff;r
   const [departmentId,setDepartmentId] = useState(initialDepartmentId);
   const [strict,setStrict] = useState(person.strict);
   const [financeWindowDays,setFinanceWindowDays] = useState<number|null>(person.financeWindowDays);
+  const [access,setAccess] = useState<Record<string,Level>>(person.access);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  const changed = role !== person.role || active !== person.isActive || departmentId !== initialDepartmentId || strict !== person.strict || financeWindowDays !== person.financeWindowDays;
+  const roleDefaults = role === person.role ? person.roleAccess : null;
+  const levelOf = (menu:string):Level => access[menu] ?? 'none';
+  function chooseRole(next:string) { setRole(next); if (next !== person.role) setAccess(Object.fromEntries(MENU_LABELS.map(([m])=>[m,'none'])) as Record<string,Level>); }
+  const accessChanged = JSON.stringify(MENU_LABELS.map(([m])=>levelOf(m))) !== JSON.stringify(MENU_LABELS.map(([m])=>person.access[m] ?? 'none'));
+  const changed = accessChanged || role !== person.role || active !== person.isActive || departmentId !== initialDepartmentId || strict !== person.strict || financeWindowDays !== person.financeWindowDays;
   async function save() {
     setBusy(true); setError('');
-    try { onUpdate(await api.updateStaff<Staff>(person.id,{role,isActive:active,departmentId,strict,financeWindowDays:role==='secretary'?financeWindowDays:null})); onClose(); }
+    try { onUpdate(await api.updateStaff<Staff>(person.id,{role,isActive:active,departmentId,strict,financeWindowDays:role==='secretary'?financeWindowDays:null,access:role===person.role?access:undefined})); onClose(); }
     catch (error) { setError(message(error)); }
     finally { setBusy(false); }
   }
@@ -53,11 +62,17 @@ function StaffEditor({person,roles,departments,onUpdate,onClose}:{person:Staff;r
     finally { setBusy(false); }
   }
   return <div className="staff-editor">
-    <label>Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value)}>{roles.map(r=><option key={r} value={r}>{labels[r]||r}</option>)}</select></label>
+    <label>Role<select value={role} disabled={busy} onChange={e=>chooseRole(e.target.value)}>{roles.map(r=><option key={r} value={r}>{labels[r]||r}</option>)}</select></label>
     <label>Department<select value={departmentId} disabled={busy} onChange={e=>setDepartmentId(e.target.value)}>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
     <label>Coupling<select value={strict?'strict':'loose'} disabled={busy} onChange={e=>setStrict(e.target.value==='strict')}><option value="strict">Strict, own department only</option><option value="loose">Loose, can work across departments</option></select></label>
     {role==='secretary'&&<label>Finance window<select value={financeWindowDays ?? ''} disabled={busy} onChange={e=>setFinanceWindowDays(e.target.value?Number(e.target.value):null)}><option value="">None</option><option value={7}>7 days</option><option value={30}>30 days</option></select></label>}
     <label>Access<select value={active?'active':'inactive'} disabled={busy} onChange={e=>setActive(e.target.value==='active')}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+    <div className="access-matrix">
+      <h4>What this person can open and do</h4>
+      <p className="muted">{role===person.role?'Starts from the role. Change any menu below.':'Role changed. Save to apply this role\'s default access, then adjust per menu.'}</p>
+      {MENU_LABELS.map(([menu,label])=><label key={menu} className="access-row"><span>{label}{roleDefaults&&roleDefaults[menu]!==levelOf(menu)?<small> (role default: {LEVELS.find(l=>l.value===(roleDefaults[menu]??'none'))?.label})</small>:null}</span><select value={levelOf(menu)} disabled={busy||role!==person.role} onChange={e=>setAccess({...access,[menu]:e.target.value as Level})}>{LEVELS.map(l=><option key={l.value} value={l.value}>{l.label}</option>)}</select></label>)}
+      {role!==person.role&&<p className="muted">Menu access is set after the role change is saved.</p>}
+    </div>
     {person.mustChangePassword&&<div className="staff-reset">
       <label>New temporary password<PasswordInput autoComplete="new-password" minLength={12} maxLength={72} value={newPassword} disabled={busy} onChange={e=>{setNewPassword(e.target.value);setResetDone(false);}}/><small>{resetDone?'Password replaced. Share it directly; they must change it at first sign-in.':'Only available until they sign in for the first time. 12 to 72 characters.'}</small></label>
       <button className="button ghost" disabled={busy||newPassword.length<12} onClick={resetPassword}>Set new password</button>

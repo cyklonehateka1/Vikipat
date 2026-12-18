@@ -41,10 +41,16 @@ test('a pay-later order records the employee who vouches and who took it', async
   assert.equal(state.order.takenBy, 'ama@vikipat.com');
 });
 
+test('the person taking a pay-later order can vouch for it themselves', async () => {
+  const { service, state } = creation();
+  await service.createGuest(body({ payLater: true, voucherEmail: 'ama@vikipat.com' }), 'walk_in', 'ama@vikipat.com');
+  assert.equal(state.order.voucherEmail, 'ama@vikipat.com');
+  assert.equal(state.order.takenBy, 'ama@vikipat.com');
+});
+
 test('pay later needs a voucher, not the person taking the order, and is staff only', async () => {
   const { service } = creation();
   await assert.rejects(service.createGuest(body({ payLater: true }), 'walk_in', 'ama@vikipat.com'), /vouching/);
-  await assert.rejects(service.createGuest(body({ payLater: true, voucherEmail: 'ama@vikipat.com' }), 'walk_in', 'ama@vikipat.com'), /someone other/);
   await assert.rejects(service.createGuest(body({ payLater: true, voucherEmail: 'ghost@vikipat.com' }), 'walk_in', 'ama@vikipat.com'), /active staff/);
   await assert.rejects(service.createGuest(body({ payLater: true, voucherEmail: 'kofi@vikipat.com', paymentMethod: 'mobile_money' }), 'online'), /Staff-only/);
 });
@@ -126,14 +132,15 @@ const base = { id: 'o', orderNumber: 'VP-T', status: 'awaiting_payment', require
 
 test('pay-later and deposit-paid orders go into production without an override', async () => {
   const saved = [];
-  const m = releasing({ ...base, paymentStatus: 'unpaid', payLater: true, voucherName: 'Kofi' }, saved);
+  const m = releasing({ ...base, paymentStatus: 'unpaid', payLater: true, voucherName: 'Kofi', voucherEmail: 'kofi@vikipat.com' }, saved);
   const later = await releaseProductionJobs(m, 'o', 'staff');
   assert.equal(later.jobs.length, 1);
   assert.match(saved[0].reason, /vouched by Kofi/);
   assert.equal(saved[0].actorEmail, 'staff');
   const deposit = await releaseProductionJobs(releasing({ ...base, paymentStatus: 'part_paid', payLater: false }), 'o', 'staff');
   assert.equal(deposit.jobs.length, 1);
-  await assert.rejects(releaseProductionJobs(releasing({ ...base, paymentStatus: 'unpaid', payLater: false }), 'o', 'staff'), /Payment must be recorded/);
+  await assert.rejects(releaseProductionJobs(releasing({ ...base, paymentStatus: 'unpaid', payLater: false }), 'o', 'staff'), /pay later with a vouching employee/);
+  await assert.rejects(releaseProductionJobs(releasing({ ...base, paymentStatus: 'unpaid', payLater: true, voucherEmail: '' }), 'o', 'staff'), /vouching employee/);
 });
 
 function delivering(owed) {

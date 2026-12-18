@@ -45,20 +45,11 @@ function fixture({ source = 'online', paymentStatus = 'paid' } = {}) {
   return { manager, state };
 }
 
-test('a walk-in order with no payment recorded cannot be released without an override', async () => {
+test('an order with no payment and no pay-later voucher cannot be released', async () => {
   const { manager, state } = fixture({ source: 'walk_in', paymentStatus: 'unpaid' });
-  await assert.rejects(releaseProductionJobs(manager, 'order', 'staff'), /Payment must be recorded/);
+  await assert.rejects(releaseProductionJobs(manager, 'order', 'staff'), /pay later with a vouching employee/);
   assert.equal(state.jobs.length, 0);
 });
-
-test('an override reason releases an unpaid order and records who and why', async () => {
-  const { manager, state } = fixture({ source: 'walk_in', paymentStatus: 'unpaid' });
-  await releaseProductionJobs(manager, 'order', 'supervisor@vikipat.com', { reason: 'Corporate account, invoiced monthly' });
-  assert.equal(state.jobs.length > 0, true);
-  assert.equal(state.releaseOverrides[0].reason, 'Corporate account, invoiced monthly');
-  assert.equal(state.releaseOverrides[0].actorEmail, 'supervisor@vikipat.com');
-});
-
 test('a paid order releases with no override needed', async () => {
   const { manager, state } = fixture({ source: 'online', paymentStatus: 'paid' });
   await releaseProductionJobs(manager, 'order', 'staff');

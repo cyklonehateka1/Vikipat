@@ -7,7 +7,7 @@ import { ghs, minimumDeposit } from './finance';
 import { MaterialService } from './material.service';
 import { OrderService } from './order.service';
 import { ReceiptService } from './receipt.service';
-import { AdminOnlyGuard, OperationsGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
+import { AccessGuard, Needs, OperationsGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
 const trackingCookieSecure=process.env.COOKIE_SECURE==='true';
 const trackingCookie={httpOnly:true,sameSite:(trackingCookieSecure?'none':'strict') as 'none'|'strict',secure:trackingCookieSecure,maxAge:20*60*1000,path:'/api/order-tracking'};
@@ -46,6 +46,7 @@ export class AdminOrderController {
     const {payment,payments,...order}=dto;
     const parts=payments?.length?payments:payment?[payment]:[];
     if(parts.length&&!request.user!.permissions.includes('payments.record'))throw new ForbiddenException('Payment recording permission required');
+    if(!order.payLater&&!parts.length)throw new BadRequestException('Record a payment, or choose pay later with a vouching employee');
     const created=await this.orders.createGuest(order,staffSource(dto.source),request.user!.email);
     if(!parts.length)return created;
     const total=created.totalPesewas as number;
@@ -58,17 +59,17 @@ export class AdminOrderController {
       return created;
     }catch(e){return {...created,paymentError:e instanceof Error?e.message:'The payment was not recorded'}}
   }
-  @Post(':id/release') release(@Req() request:Request,@Param('id') id:string,@Body() dto:ReleaseOrderDto){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');if(dto.overrideReason&&!request.user!.permissions.includes('jobs.release_unpaid'))throw new ForbiddenException('Permission to release an unpaid order is required');return this.orders.releaseOrderToProduction(id,request.user!.email,dto.overrideReason?{reason:dto.overrideReason}:undefined,{commandId:dto.commandId,deviceId:dto.deviceId,expectedVersion:dto.expectedVersion})}
+  @Post(':id/release') release(@Req() request:Request,@Param('id') id:string,@Body() dto:ReleaseOrderDto){if(!request.user!.permissions.includes('jobs.release'))throw new ForbiddenException('Job release permission required');return this.orders.releaseOrderToProduction(id,request.user!.email,undefined,{commandId:dto.commandId,deviceId:dto.deviceId,expectedVersion:dto.expectedVersion})}
   @Patch(':id/edit') edit(@Req() request:Request,@Param('id') id:string,@Body() dto:EditOrderDto){if(!request.user!.permissions.includes('orders.manage'))throw new ForbiddenException('Order management permission required');return this.commerce.editOrder(id,dto,request.user!.email,`${request.ip||''} · ${String(request.headers['user-agent']||'').slice(0,120)}`)}
-  @Post(':id/refund') @UseGuards(AdminOnlyGuard) refund(@Req() request:Request,@Param('id') id:string,@Body() dto:RecordRefundDto){return this.commerce.refund(id,dto,request.user!.email)}
-  @Patch(':id/status') @UseGuards(AdminOnlyGuard) update(@Req() request:Request,@Param('id') id:string,@Body() dto:UpdateOrderStatusDto){return this.orders.updateStatus(id,dto.status,dto.note||'',dto.customerVisible!==false,request.user!.email)}
+  @Post(':id/refund') @UseGuards(AccessGuard) @Needs('finance','edit') refund(@Req() request:Request,@Param('id') id:string,@Body() dto:RecordRefundDto){return this.commerce.refund(id,dto,request.user!.email)}
+  @Patch(':id/status') @UseGuards(AccessGuard) @Needs('orders','edit') update(@Req() request:Request,@Param('id') id:string,@Body() dto:UpdateOrderStatusDto){return this.orders.updateStatus(id,dto.status,dto.note||'',dto.customerVisible!==false,request.user!.email)}
   @Get('production/jobs/:id/activity') jobActivity(@Req() request:Request,@Param('id') id:string){return this.orders.listProductionJobActivity(id,request.user!)}
   @Post('production/jobs/:id/activity') addJobNote(@Req() request:Request,@Param('id') id:string,@Body() dto:AddProductionJobNoteDto){if(!request.user!.permissions.includes('jobs.note'))throw new ForbiddenException('Job note permission required');return this.orders.addProductionJobNote(id,dto.note,request.user!)}
   @Patch('production/jobs/:id') updateJob(@Req() request:Request,@Param('id') id:string,@Body() dto:UpdateProductionJobDto){return this.orders.updateProductionJob(id,dto,request.user!)}
   @Get('production/jobs/:id/consumption') jobConsumption(@Req() request:Request,@Param('id') id:string){if(!request.user!.permissions.includes('operations.read'))throw new ForbiddenException('Operations access required');return this.materials.forJob(id,request.user!)}
   @Delete('production/jobs/:id/consumption/:lineId') removeConsumption(@Req() request:Request,@Param('id') id:string,@Param('lineId') lineId:string){if(!request.user!.permissions.includes('jobs.note'))throw new ForbiddenException('Job note permission required');return this.materials.removeConsumption(id,lineId,request.user!)}
   @Post('production/jobs/:id/consumption') logConsumption(@Req() request:Request,@Param('id') id:string,@Body() dto:LogMaterialConsumptionDto){if(!request.user!.permissions.includes('jobs.note'))throw new ForbiddenException('Job note permission required');return this.materials.logConsumption(id,dto,request.user!)}
-  @Get('flags/custom-priced') @UseGuards(AdminOnlyGuard) customPriced(@Query('from') from?:string,@Query('to') to?:string){return this.orders.flagCustomPricedItems(from,to)}
-  @Get('flags/late-cancellations') @UseGuards(AdminOnlyGuard) lateCancellations(@Query('from') from?:string,@Query('to') to?:string){return this.orders.flagLateCancellations(from,to)}
-  @Get('flags/unattended-jobs') @UseGuards(AdminOnlyGuard) unattendedJobs(@Query('date') date:string){return this.orders.flagUnattendedJobs(date)}
+  @Get('flags/custom-priced') @UseGuards(AccessGuard) @Needs('analytics') customPriced(@Query('from') from?:string,@Query('to') to?:string){return this.orders.flagCustomPricedItems(from,to)}
+  @Get('flags/late-cancellations') @UseGuards(AccessGuard) @Needs('analytics') lateCancellations(@Query('from') from?:string,@Query('to') to?:string){return this.orders.flagLateCancellations(from,to)}
+  @Get('flags/unattended-jobs') @UseGuards(AccessGuard) @Needs('analytics') unattendedJobs(@Query('date') date:string){return this.orders.flagUnattendedJobs(date)}
 }

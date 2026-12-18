@@ -15,10 +15,11 @@ import {
   UpdatePayrollStatusDto,
   UpdatePayslipDto,
 } from './people.dto';
-import { AdminOnlyGuard, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
+import { AccessGuard, Needs, AuthGuard, CsrfGuard, PasswordChangedGuard } from './security';
 
 @Controller('admin/people')
-@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AdminOnlyGuard)
+@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AccessGuard)
+@Needs('people')
 export class PeopleController {
   constructor(private readonly people: PeopleService) {}
 
@@ -69,7 +70,8 @@ export class PeopleController {
 }
 
 @Controller('admin/analytics')
-@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AdminOnlyGuard)
+@UseGuards(AuthGuard, PasswordChangedGuard, CsrfGuard, AccessGuard)
+@Needs('analytics')
 export class AnalyticsController {
   constructor(
     private readonly analytics: AnalyticsService,

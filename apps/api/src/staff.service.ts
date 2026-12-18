@@ -2,11 +2,22 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { hash } from 'bcryptjs';
 import { Repository } from 'typeorm';
+import { cleanAccess, defaultAccess, effectiveAccess, MENUS, type Access } from '@vikipat/domain';
+import { parseAccess } from './security';
 import { lockedFindOne } from './db';
 import { AuditLog, User } from './entities';
 import { CreateStaffDto, UpdateStaffDto } from './staff.dto';
 
-const safeStaff = ({id, email, name, role, isActive, mustChangePassword, departmentId, strict, financeWindowDays}: User) => ({id, email, name, role, isActive, mustChangePassword, departmentId, strict, financeWindowDays});
+const safeStaff = ({id, email, name, role, isActive, mustChangePassword, departmentId, strict, financeWindowDays, access}: User) => ({id, email, name, role, isActive, mustChangePassword, departmentId, strict, financeWindowDays, access: effectiveAccess(role, parseAccess(access)), roleAccess: defaultAccess(role)});
+
+// Only what differs from the role's defaults is stored, so later changes to a role's defaults still reach everyone.
+function storedOverrides(role: string, submitted: unknown): string {
+  const base = defaultAccess(role) as Access;
+  const wanted = cleanAccess(submitted);
+  const diff: Access = {};
+  for (const menu of MENUS) if (wanted[menu] && wanted[menu] !== (base[menu] ?? 'none')) diff[menu] = wanted[menu];
+  return JSON.stringify(diff);
+}
 
 @Injectable()
 export class StaffService {
@@ -56,13 +67,14 @@ export class StaffService {
       const user = await lockedFindOne(manager, User, {id});
       if (!user) throw new NotFoundException('Staff account not found');
       if (user.role === 'admin') throw new BadRequestException('Administrator accounts cannot be changed in staff management');
-      const before = {role: user.role, isActive: user.isActive, departmentId: user.departmentId, strict: user.strict, financeWindowDays: user.financeWindowDays};
+      const before = {role: user.role, isActive: user.isActive, departmentId: user.departmentId, strict: user.strict, financeWindowDays: user.financeWindowDays, access: user.access};
       user.role = dto.role;
       user.isActive = dto.isActive;
       user.departmentId = dto.departmentId;
       user.strict = dto.strict;
       user.financeWindowDays = financeWindowDays;
-      const after = {role: user.role, isActive: user.isActive, departmentId: user.departmentId, strict: user.strict, financeWindowDays: user.financeWindowDays};
+      user.access = dto.access ? storedOverrides(dto.role, dto.access) : dto.role === before.role ? user.access : '{}';
+      const after = {role: user.role, isActive: user.isActive, departmentId: user.departmentId, strict: user.strict, financeWindowDays: user.financeWindowDays, access: user.access};
       if (JSON.stringify(before) === JSON.stringify(after)) return safeStaff(user);
       user.tokenVersion += 1;
       await users.save(user);

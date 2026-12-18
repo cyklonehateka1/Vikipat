@@ -26,8 +26,6 @@ test('secretary and office_assistant can release orders to production, but only 
   assert.equal(hasPermission('secretary', 'jobs.release'), true);
   assert.equal(hasPermission('office_assistant', 'jobs.release'), true);
   assert.equal(hasPermission('admin', 'jobs.release'), true);
-  assert.equal(hasPermission('secretary', 'jobs.release_unpaid'), false);
-  assert.equal(hasPermission('admin', 'jobs.release_unpaid'), true);
 });
 
 test('secretary runs the desk: customers, quotes, expenses, pricing view, assigning', () => {
